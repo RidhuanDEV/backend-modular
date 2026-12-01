@@ -131,7 +131,7 @@ jobs:
         if: matrix.template == 'fastapi'
         with:
           python-version: '3.13.3'
-      - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         if: matrix.template == 'fastapi'
         with:
           version: '0.12.21'
@@ -175,7 +175,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13.3'
-      - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           version: '0.12.21'
       - uses: actions/download-artifact@v4
