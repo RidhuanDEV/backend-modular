@@ -4,7 +4,7 @@ Tanggal audit: **30 September 2026**
 Status: **perbaikan source diimplementasikan; hasil verifikasi dan gate rilis ada di [laporan implementasi](CLI-TEMPLATE-HARDENING-IMPLEMENTATION.md)**
 Paket publik yang diuji: **`create-ridhuan-backend@1.1.1`**
 Repository induk: **`https://github.com/RidhuanDEV/backend-modular.git`**
-Lokasi repository: `D:\Ridhuan Ngoding Moment\React\template-JS`
+Lokasi repository: `./` (`backend-modular`)
 
 ## 1. Tujuan dan batas penerimaan
 

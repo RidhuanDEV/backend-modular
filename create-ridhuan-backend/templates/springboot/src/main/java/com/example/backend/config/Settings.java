@@ -3,6 +3,7 @@ package com.example.backend.config;
 import java.net.URI;
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
@@ -40,9 +41,10 @@ public final class Settings {
     if (integer("APP_INSTANCE_COUNT", 1, 1, 1000) > 1 && rateStore() != RateStore.redis)
       invalid("RATE_LIMIT_STORE");
     if (text("APP_ENV", "development").equals("production")) {
-      if (text("JWT_SECRET", "").contains("change")
-          || text("ADMIN_PASSWORD", "").contains("change")
-          || text("ADMIN_PASSWORD", "").length() < 12) invalid("ADMIN_PASSWORD/JWT_SECRET");
+      String jwtSecret = text("JWT_SECRET", "");
+      String adminPassword = text("ADMIN_PASSWORD", "");
+      if (hasPlaceholder(jwtSecret) || hasPlaceholder(adminPassword) || adminPassword.length() < 12)
+        invalid("ADMIN_PASSWORD/JWT_SECRET");
       if (text("CORS_ORIGINS", "").isBlank()) invalid("CORS_ORIGINS");
     }
     for (String key :
@@ -187,6 +189,11 @@ public final class Settings {
   private void identifier(String key, String fallback, int max) {
     String v = text(key, fallback);
     if (!v.matches("[A-Za-z_][A-Za-z0-9_]*") || v.length() > max) invalid(key);
+  }
+
+  private static boolean hasPlaceholder(String value) {
+    String lower = value.toLowerCase(Locale.ROOT);
+    return lower.contains("change") || lower.contains("replace") || lower.contains("example");
   }
 
   private static void invalid(String key) {

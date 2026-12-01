@@ -7,13 +7,19 @@ return [
     'allowed_methods' => ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
     'allowed_origins' => array_values(
         array_filter(
-            explode(
-                ',',
-                env(
-                    'CORS_ORIGINS',
-                    'http://localhost:5173,http://localhost:3000',
+            array_map(
+                'trim',
+                explode(
+                    ',',
+                    (string) env(
+                        'CORS_ORIGINS',
+                        env('APP_ENV') === 'production'
+                            ? ''
+                            : 'http://localhost:5173,http://localhost:3000',
+                    ),
                 ),
             ),
+            static fn(string $origin): bool => $origin !== '',
         ),
     ),
     'allowed_origins_patterns' => [],

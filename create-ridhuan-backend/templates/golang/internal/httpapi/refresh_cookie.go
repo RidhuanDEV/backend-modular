@@ -3,7 +3,6 @@ package httpapi
 import (
 	"context"
 	"net/http"
-	"time"
 
 	"github.com/RidhuanDEV/golang-backend/internal/model"
 )
@@ -12,8 +11,13 @@ type writerKey struct{}
 
 const refreshCookiePath = "/api/auth"
 
-// refreshCookieMaxAge matches the refresh token lifetime; the server still enforces the real expiry.
-const refreshCookieMaxAge = 30 * 24 * time.Hour
+func (s *Server) refreshCookieMaxAge() int {
+	days := s.Config.RefreshIdleDays
+	if days <= 0 {
+		days = 30
+	}
+	return days * 24 * 60 * 60
+}
 
 // Opt-in httpOnly cookie transport for the refresh token (REFRESH_TOKEN_TRANSPORT=cookie).
 // The token never reaches JavaScript, and because browsers attach cookies automatically,
@@ -41,7 +45,7 @@ func (s *Server) issueTokens(ctx context.Context, pair model.TokenPair) TokenRes
 		return response
 	}
 	if w, ok := ctx.Value(writerKey{}).(http.ResponseWriter); ok {
-		http.SetCookie(w, s.refreshCookie(pair.RefreshToken, int(refreshCookieMaxAge.Seconds())))
+		http.SetCookie(w, s.refreshCookie(pair.RefreshToken, s.refreshCookieMaxAge()))
 	}
 	response.RefreshToken = ""
 	return response

@@ -89,6 +89,18 @@ export function rateLimiter(group: RateLimitGroup): RateLimitRequestHandler {
   return limiters[group];
 }
 
+export function extractNormalizedAccountEmail(
+  body: unknown,
+): string | undefined {
+  if (typeof body !== "object" || body === null || !("email" in body)) {
+    return undefined;
+  }
+  const email: unknown = body.email;
+  if (typeof email !== "string") return undefined;
+  const normalized = email.trim().toLowerCase();
+  return normalized.length > 0 ? normalized : undefined;
+}
+
 /**
  * Login attempts per target account, on top of the per-IP auth limit, so
  * credential stuffing spread across many IPs still hits a ceiling.
@@ -96,10 +108,5 @@ export function rateLimiter(group: RateLimitGroup): RateLimitRequestHandler {
 export const loginAccountLimiter = createLimiter(
   "auth",
   "auth-account",
-  (req) => {
-    const body: unknown = req.body;
-    if (typeof body !== "object" || body === null) return undefined;
-    const email = (body as { email?: unknown }).email;
-    return typeof email === "string" ? email : undefined;
-  },
+  (req) => extractNormalizedAccountEmail(req.body),
 );

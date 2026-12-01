@@ -61,7 +61,9 @@ builder
     .ValidateDataAnnotations()
     .Validate(
         o =>
-            !o.Secret.Contains("CHANGE_ME", StringComparison.OrdinalIgnoreCase)
+            !o.Secret.Contains("change", StringComparison.OrdinalIgnoreCase)
+            && !o.Secret.Contains("replace", StringComparison.OrdinalIgnoreCase)
+            && !o.Secret.Contains("example", StringComparison.OrdinalIgnoreCase)
             && Encoding.UTF8.GetByteCount(o.Secret) >= 32,
         "JWT secret must be generated"
     )
@@ -349,6 +351,7 @@ builder.WebHost.ConfigureKestrel(o =>
         (builder.Configuration.GetValue<long?>("Upload:MaxBytes") ?? 10485760) + 65536
 );
 builder.Services.AddSingleton<RefreshCookies>();
+builder.Services.AddSingleton<ModularBackend.Api.Controllers.NotificationStreamLimiter>();
 builder.Services.AddCors(o =>
     o.AddDefaultPolicy(p =>
     {
@@ -360,8 +363,14 @@ builder.Services.AddCors(o =>
                     : []
             );
         p.WithOrigins(origins)
-            .AllowAnyHeader()
-            .AllowAnyMethod()
+            .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
+            .WithHeaders(
+                "Authorization",
+                "Content-Type",
+                "X-Request-ID",
+                "X-Requested-With",
+                "Last-Event-ID"
+            )
             .WithExposedHeaders("X-Request-ID", "X-Next-Cursor");
         // Cookie mode sends the refresh cookie cross-origin, which needs credentialed CORS
         // with the exact origin allowlist above (never a wildcard).
@@ -418,6 +427,12 @@ app.Use(
         http.Response.Headers.XFrameOptions = "DENY";
         http.Response.Headers["Referrer-Policy"] = "no-referrer";
         http.Response.Headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()";
+        http.Response.Headers.ContentSecurityPolicy = http.Request.Path.Equals(
+            "/docs",
+            StringComparison.Ordinal
+        )
+            ? "default-src 'self'; frame-ancestors 'none'; base-uri 'self'"
+            : "default-src 'none'; frame-ancestors 'none'; base-uri 'none'";
         if (app.Environment.IsProduction())
             http.Response.Headers.StrictTransportSecurity = "max-age=31536000; includeSubDomains";
         if (!docsEnabled && http.Request.Path.StartsWithSegments("/docs"))

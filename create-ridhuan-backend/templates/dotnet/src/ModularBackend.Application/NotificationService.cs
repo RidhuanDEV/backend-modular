@@ -28,7 +28,11 @@ public sealed class NotificationService(INotificationStore store)
             throw new ApiException(401, "Unauthorized");
         title = title.Trim();
         body = body.Trim();
-        if (title.Length is < 1 or > 160 || body.Length is < 1 or > 4000)
+        if (
+            title.Length is < 1 or > 160
+            || body.Length is < 1 or > 4000
+            || title.IndexOfAny(['\r', '\n', '\0']) >= 0
+        )
             throw new ApiException(400, "Invalid notification");
         var created = await store.CreateAsync(recipientId, title, body, sendEmail, context, ct);
         return Project(created);

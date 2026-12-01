@@ -3,6 +3,8 @@ package com.example.backend.platform.mail;
 import com.example.backend.config.Settings;
 import com.example.backend.platform.observability.Telemetry;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.util.Arrays;
+import java.util.Locale;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.springframework.context.SmartLifecycle;
@@ -99,9 +101,14 @@ public class EmailWorker implements SmartLifecycle {
     org.slf4j.MDC.put("jobId", claim.id().toString());
     try (var scope = context.makeCurrent()) {
       if (!owned.get()) return;
+      String from = settings.text("SMTP_FROM", "noreply@example.com");
+      rejectHeaderInjection(from);
+      rejectHeaderInjection(claim.recipient());
+      rejectHeaderInjection(claim.title());
+      String recipient = resolveRecipient(claim.recipient());
       var message = new SimpleMailMessage();
-      message.setFrom(settings.text("SMTP_FROM", "noreply@example.com"));
-      message.setTo(claim.recipient());
+      message.setFrom(from);
+      message.setTo(recipient);
       message.setSubject(claim.title());
       message.setText(claim.body());
       telemetry.observe(
@@ -126,6 +133,37 @@ public class EmailWorker implements SmartLifecycle {
       org.slf4j.MDC.remove("requestId");
       org.slf4j.MDC.remove("jobId");
     }
+  }
+
+  private static void rejectHeaderInjection(String value) {
+    if (value.indexOf('\r') >= 0 || value.indexOf('\n') >= 0 || value.indexOf('\0') >= 0)
+      throw new IllegalArgumentException("Invalid email header characters");
+  }
+
+  private String resolveRecipient(String recipient) {
+    if (settings.text("APP_ENV", "development").equals("production")) return recipient;
+    String sink = settings.text("MAIL_SINK_ADDRESS", "").trim();
+    if (!sink.isEmpty()) {
+      rejectHeaderInjection(sink);
+      return sink;
+    }
+    int at = recipient.lastIndexOf('@');
+    String domain = at < 0 ? "" : recipient.substring(at + 1).trim().toLowerCase(Locale.ROOT);
+    boolean allowed =
+        !domain.isEmpty()
+            && Arrays.stream(
+                    settings
+                        .text(
+                            "MAIL_ALLOWED_DOMAINS",
+                            "example.com,example.org,example.net,localhost,local.test")
+                        .split(","))
+                .map(item -> item.trim().toLowerCase(Locale.ROOT))
+                .filter(item -> !item.isEmpty())
+                .anyMatch(domain::equals);
+    if (!allowed)
+      throw new IllegalStateException(
+          "Non-production email recipient blocked; configure MAIL_SINK_ADDRESS or MAIL_ALLOWED_DOMAINS");
+    return recipient;
   }
 
   @Override

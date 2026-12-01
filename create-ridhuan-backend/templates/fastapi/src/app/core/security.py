@@ -1,6 +1,7 @@
 import hashlib
 import secrets
 from datetime import timedelta
+from typing import Literal
 from uuid import UUID
 
 import jwt
@@ -20,6 +21,7 @@ class Claims(BaseModel):
     sub: UUID
     exp: int
     iat: int
+    token_use: Literal["access"]
 
 
 def access_token(id: UUID, settings: Settings) -> str:
@@ -31,6 +33,7 @@ def access_token(id: UUID, settings: Settings) -> str:
             "exp": instant + timedelta(minutes=15),
             "iss": settings.jwt_issuer,
             "aud": settings.jwt_audience,
+            "token_use": "access",
         },
         settings.jwt_secret.get_secret_value(),
         algorithm="HS256",
@@ -46,7 +49,7 @@ def verify_access(token: str, settings: Settings) -> Claims:
                 algorithms=["HS256"],
                 issuer=settings.jwt_issuer,
                 audience=settings.jwt_audience,
-                options={"require": ["exp", "iat", "sub", "iss", "aud"]},
+                options={"require": ["exp", "iat", "sub", "iss", "aud", "token_use"]},
             )
         )
     except (jwt.InvalidTokenError, ValueError) as error:

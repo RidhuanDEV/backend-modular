@@ -11,17 +11,16 @@ public sealed partial class RefreshCookies
 {
     private const string CookiePath = "/api/auth";
 
-    // Matches the refresh token lifetime; the server still enforces the real expiry.
-    private static readonly TimeSpan MaxAge = TimeSpan.FromDays(30);
-
     private readonly string name;
     private readonly SameSiteMode sameSite;
     private readonly string? domain;
     private readonly bool secure;
+    private readonly TimeSpan maxAge;
 
     public bool Enabled { get; }
+    public TimeSpan MaxAge => maxAge;
 
-    public RefreshCookies(IConfiguration configuration)
+    public RefreshCookies(IConfiguration configuration, IHostEnvironment environment)
     {
         var transport = configuration["RefreshCookie:Transport"] ?? "body";
         if (transport is not ("body" or "cookie"))
@@ -48,9 +47,15 @@ public sealed partial class RefreshCookies
         secure = configuration.GetValue<bool?>("RefreshCookie:Secure") ?? true;
         if (sameSite == SameSiteMode.None && !secure)
             throw new InvalidOperationException("SameSite=None cookies must be Secure");
+        if (environment.IsProduction() && !secure)
+            throw new InvalidOperationException("RefreshCookie:Secure must be true in production");
+        var idleDays = configuration.GetValue<int?>("RefreshToken:IdleDays") ?? 30;
+        if (idleDays < 1)
+            idleDays = 30;
+        maxAge = TimeSpan.FromDays(idleDays);
     }
 
-    private CookieOptions Options(TimeSpan? maxAge) =>
+    private CookieOptions Options(TimeSpan? cookieMaxAge) =>
         new()
         {
             HttpOnly = true,
@@ -58,7 +63,7 @@ public sealed partial class RefreshCookies
             SameSite = sameSite,
             Path = CookiePath,
             Domain = domain,
-            MaxAge = maxAge,
+            MaxAge = cookieMaxAge,
         };
 
     // Sets the cookie and strips the token from the body in cookie mode.
@@ -66,7 +71,7 @@ public sealed partial class RefreshCookies
     {
         if (!Enabled)
             return tokens;
-        response.Cookies.Append(name, tokens.RefreshToken!, Options(MaxAge));
+        response.Cookies.Append(name, tokens.RefreshToken!, Options(maxAge));
         return tokens with { RefreshToken = null };
     }
 

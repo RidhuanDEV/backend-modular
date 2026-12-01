@@ -102,21 +102,5 @@ public sealed class ResponseCache(
         return fresh;
     }
 
-    public async Task InvalidateAsync(CancellationToken ct)
-    {
-        if (!options.Value.Enabled)
-            return;
-        using var activity = BackendTelemetry.Redis.StartActivity("cache.invalidate");
-        try
-        {
-            await redis
-                .Database.StringIncrementAsync(options.Value.Prefix + ":generation")
-                .WaitAsync(ct);
-        }
-        catch (Exception ex)
-            when (ex is RedisException or RedisTimeoutException or OperationCanceledException)
-        {
-            logger.LogWarning("Cache invalidation unavailable; cached values expire at TTL");
-        }
-    }
+    public Task InvalidateAsync(CancellationToken ct) => Task.CompletedTask;
 }

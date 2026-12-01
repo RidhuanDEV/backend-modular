@@ -2,17 +2,59 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"net/http"
+	"sync"
 	"time"
 
-	"encoding/json"
-	"fmt"
 	"github.com/RidhuanDEV/golang-backend/internal/notification"
 	"github.com/RidhuanDEV/golang-backend/internal/telemetry"
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
-	"net/http"
 )
+
+const (
+	maxSSEPerUser = 2
+	maxSSEGlobal  = 32
+)
+
+type sseSlots struct {
+	mu     sync.Mutex
+	total  int
+	byUser map[string]int
+}
+
+func (l *sseSlots) acquire(userID string) int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.byUser == nil {
+		l.byUser = map[string]int{}
+	}
+	if l.byUser[userID] >= maxSSEPerUser {
+		return http.StatusTooManyRequests
+	}
+	if l.total >= maxSSEGlobal {
+		return http.StatusServiceUnavailable
+	}
+	l.byUser[userID]++
+	l.total++
+	return 0
+}
+
+func (l *sseSlots) release(userID string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.byUser[userID] > 1 {
+		l.byUser[userID]--
+	} else {
+		delete(l.byUser, userID)
+	}
+	if l.total > 0 {
+		l.total--
+	}
+}
 
 type notificationCreateInput struct{ Body notification.CreateInput }
 type notificationPageInput struct {
@@ -77,7 +119,15 @@ func (s *Server) mountNotifications() {
 			return nil, apiError(err)
 		}
 		unreadOnly := !has
+		if status := s.sse.acquire(actor.ID); status != 0 {
+			msg := "Too many notification streams"
+			if status == http.StatusServiceUnavailable {
+				msg = "Notification stream capacity reached"
+			}
+			return nil, &APIError{Status: status, Message: msg, Errors: []string{}}
+		}
 		return &huma.StreamResponse{Body: func(hctx huma.Context) {
+			defer s.sse.release(actor.ID)
 			telemetry.SSE(ctx, 1)
 			defer telemetry.SSE(ctx, -1)
 			_, w := humachi.Unwrap(hctx)

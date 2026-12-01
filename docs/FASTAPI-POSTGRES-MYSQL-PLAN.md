@@ -8,7 +8,7 @@ Status: implementasi source dan CLI di-push ke main; build lokal serta CI source
 - FastAPI menjadi framework kelima.
 - PostgreSQL dan MySQL tersedia untuk seluruh lima framework melalui CLI npm; PostgreSQL tetap default.
 - Repo FastAPI: https://github.com/RidhuanDEV/modular-fastapi.git.
-- Folder: `D:/Ridhuan Ngoding Moment/React/template-JS/modular-fastapi`, sebagai repo saudara dan submodule induk saat integrasi.
+- Folder: `./modular-fastapi`, sebagai repo saudara dan submodule induk saat integrasi.
 - Arsitektur/library mengikuti framework masing-masing; fitur backend mengikuti kontrak source template existing.
 - Engine dipilih saat generate proyek. Konfigurasi operasional dynamic tetap melalui env dan redeployment.
 - Target adalah sepuluh kombinasi framework/database yang benar-benar diuji, dengan proyek hasil CLI mandiri.

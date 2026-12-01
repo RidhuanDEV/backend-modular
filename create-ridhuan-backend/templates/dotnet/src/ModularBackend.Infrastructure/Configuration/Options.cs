@@ -109,6 +109,7 @@ public sealed class SmtpOptions
     public string User { get; set; } = "";
     public string Password { get; set; } = "";
     public string From { get; set; } = "";
+    public string Allowlist { get; set; } = "";
 }
 
 public sealed class WorkerOptions

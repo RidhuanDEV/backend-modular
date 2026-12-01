@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
@@ -29,6 +30,8 @@ import (
 )
 
 type requestIDKey struct{}
+
+var validRequestID = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
 type statusWriter struct {
 	http.ResponseWriter
 	status     int
@@ -69,6 +72,7 @@ type Server struct {
 	registered    map[EndpointID]struct{}
 	Logger        *slog.Logger
 	Notifications *notification.Service
+	sse           sseSlots
 }
 
 func NewServer(c config.Config, pool db.Connection, client *redis.Client, services app.Services, logger *slog.Logger) (*Server, error) {
@@ -117,7 +121,7 @@ func (s *Server) middleware(next http.Handler) http.Handler {
 		r = r.WithContext(traceCtx)
 		tracked := &statusWriter{ResponseWriter: w, status: http.StatusOK}
 		id := r.Header.Get("X-Request-ID")
-		if id == "" || len(id) > 128 {
+		if !validRequestID.MatchString(id) {
 			random := make([]byte, 16)
 			if _, err := rand.Read(random); err == nil {
 				id = hex.EncodeToString(random)
@@ -130,6 +134,11 @@ func (s *Server) middleware(next http.Handler) http.Handler {
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+		if r.URL.Path == "/docs" {
+			w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'")
+		} else {
+			w.Header().Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; base-uri 'none'")
+		}
 		if s.Config.Environment == "production" {
 			w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
 		}

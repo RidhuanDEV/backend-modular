@@ -3,8 +3,11 @@ import { env } from "../../config/env.js";
 import { HttpError } from "../errors/http-error.js";
 
 const COOKIE_PATH = "/api/auth";
-// Matches the refresh token lifetime; the server still enforces the real expiry.
-const COOKIE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+const MS_PER_DAY = 86_400_000;
+
+/** Matches the configured refresh token idle lifetime; the server still enforces the real expiry. */
+export const refreshCookieMaxAgeMs = (): number =>
+  env.REFRESH_TOKEN_IDLE_DAYS * MS_PER_DAY;
 
 /**
  * Opt-in httpOnly cookie transport for the refresh token (REFRESH_TOKEN_TRANSPORT=cookie).
@@ -31,7 +34,7 @@ export function issueTokens(
   if (!refreshCookieEnabled()) return tokens;
   res.cookie(env.REFRESH_COOKIE_NAME, tokens.refreshToken, {
     ...options(),
-    maxAge: COOKIE_MAX_AGE_MS,
+    maxAge: refreshCookieMaxAgeMs(),
   });
   return { token: tokens.token };
 }

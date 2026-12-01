@@ -209,7 +209,7 @@ public sealed class BackendStore(BackendDbContext db) : IBackendStore
     public async Task BeginAsync(CancellationToken ct) =>
         transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
 
-    public async Task CommitAsync(CancellationToken ct, bool invalidateCache = true)
+    public async Task CommitAsync(CancellationToken ct, bool invalidateCache = false)
     {
         await SaveAsync(ct);
         if (transaction is null)

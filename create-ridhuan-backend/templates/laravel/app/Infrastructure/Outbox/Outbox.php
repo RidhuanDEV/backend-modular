@@ -101,7 +101,8 @@ final class Outbox
                     ? 'FAILED'
                     : 'PENDING');
             $job->completed_at = $terminal ? $this->clock->now() : null;
-            $delay = [5, 30, 120, 600][$job->attempts - 1] ?? 600;
+            $baseDelay = [5, 30, 120, 600][$job->attempts - 1] ?? 600;
+            $delay = random_int(1, $baseDelay);
             $job->available_at = $this->clock->now()->addSeconds($delay);
             $job->lease_id = null;
             $job->lease_until = null;

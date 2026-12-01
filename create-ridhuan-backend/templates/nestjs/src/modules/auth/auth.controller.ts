@@ -39,6 +39,9 @@ export class AuthController {
       REFRESH_TOKEN_TRANSPORT: config.get("REFRESH_TOKEN_TRANSPORT", {
         infer: true,
       }),
+      REFRESH_TOKEN_IDLE_DAYS: config.get("REFRESH_TOKEN_IDLE_DAYS", {
+        infer: true,
+      }),
       REFRESH_COOKIE_NAME: config.get("REFRESH_COOKIE_NAME", { infer: true }),
       REFRESH_COOKIE_SAMESITE: config.get("REFRESH_COOKIE_SAMESITE", {
         infer: true,

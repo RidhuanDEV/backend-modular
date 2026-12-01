@@ -47,9 +47,19 @@ final class NotificationDeliver extends Command
             if ($job === null) {
                 throw new \RuntimeException('Lost lease');
             }
+            if (
+                preg_match('/[\r\n\0]/', $job->title) === 1 ||
+                preg_match('/[\r\n\0]/', $job->recipient) === 1
+            ) {
+                throw new \RuntimeException('Invalid email header characters');
+            }
+            $recipient = $this->resolveRecipient($job->recipient);
             DB::disconnect();
-            Mail::raw($job->body, function (Message $message) use ($job): void {
-                $message->to($job->recipient)->subject($job->title);
+            Mail::raw($job->body, function (Message $message) use (
+                $job,
+                $recipient,
+            ): void {
+                $message->to($recipient)->subject($job->title);
             });
             $delivered = true;
         } catch (Throwable) {
@@ -66,5 +76,42 @@ final class NotificationDeliver extends Command
         );
 
         return self::SUCCESS;
+    }
+
+    private function resolveRecipient(string $recipient): string
+    {
+        if (app()->environment('production')) {
+            return $recipient;
+        }
+        $sink = trim(Settings::string('backend.mail.sink'));
+        if ($sink !== '') {
+            if (preg_match('/[\r\n\0]/', $sink) === 1) {
+                throw new \RuntimeException('Invalid MAIL_SINK_ADDRESS');
+            }
+
+            return $sink;
+        }
+        $at = strrpos($recipient, '@');
+        $domain =
+            $at === false ? '' : strtolower(trim(substr($recipient, $at + 1)));
+        $allowed = array_values(
+            array_filter(
+                array_map(
+                    static fn(string $item): string => strtolower(trim($item)),
+                    explode(
+                        ',',
+                        Settings::string('backend.mail.allowedDomains'),
+                    ),
+                ),
+                static fn(string $item): bool => $item !== '',
+            ),
+        );
+        if ($domain === '' || !in_array($domain, $allowed, true)) {
+            throw new \RuntimeException(
+                'Non-production email recipient blocked; configure MAIL_SINK_ADDRESS or MAIL_ALLOWED_DOMAINS',
+            );
+        }
+
+        return $recipient;
     }
 }

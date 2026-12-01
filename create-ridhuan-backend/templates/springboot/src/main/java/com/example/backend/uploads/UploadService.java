@@ -41,9 +41,10 @@ public class UploadService {
     try (InputStream input = new BufferedInputStream(file.getInputStream())) {
       mime = new Tika().detect(input);
     }
-    if (!Arrays.asList(
+    if (Arrays.stream(
             settings.text("UPLOAD_ALLOWED_MIME", "image/png,image/jpeg,application/pdf").split(","))
-        .contains(mime)) throw new ApiException(400, "Unsupported file content");
+        .map(String::trim)
+        .noneMatch(mime::equals)) throw new ApiException(400, "Unsupported file content");
     String original =
         Objects.requireNonNullElse(file.getOriginalFilename(), "file")
             .replaceAll("[\\\\/\\r\\n\\x00-\\x1f\\x7f]", "_");

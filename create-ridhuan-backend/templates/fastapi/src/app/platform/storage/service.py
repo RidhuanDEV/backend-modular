@@ -72,7 +72,10 @@ class Storage:
                 stream,
                 self.settings.s3_bucket,
                 key,
-                ExtraArgs={"ContentType": mime},
+                ExtraArgs={
+                    "ContentType": mime,
+                    "ContentDisposition": "attachment",
+                },
                 Config=TransferConfig(use_threads=False, max_concurrency=1),
             )
         else:

@@ -11,6 +11,21 @@ import { StorageService } from "../../platform/storage/storage.service";
 import type { UploadResponseDto } from "./dto/upload.dto";
 import { isRootRole } from "../../common/auth/privilege";
 
+export function sanitizeOriginalName(raw: string): string {
+  const withoutControl = raw.replace(/[\u0000-\u001f\u007f]/g, "");
+  const base = withoutControl.split(/[/\\]/).pop() ?? "";
+  const cleaned = base.trim();
+  if (!cleaned || cleaned === "." || cleaned === "..") {
+    return "upload";
+  }
+  return cleaned.slice(0, 255);
+}
+
+interface CachedUpload {
+  uploaderId: string | null;
+  upload: UploadResponseDto;
+}
+
 function inspect(buffer: Buffer): string | undefined {
   if (buffer.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]))) return "image/png";
   if (buffer.length >= 4 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff && buffer[buffer.length - 2] === 0xff && buffer[buffer.length - 1] === 0xd9) return "image/jpeg";
@@ -39,7 +54,7 @@ export class UploadsService {
     try {
       const value = await this.audit.transact(async (tx) => {
         const next = await tx.storedFile.create({ data: { storage: stored.storage, objectKey: stored.key,
-          originalName: file.originalname.slice(0, 255), mimeType: mime, size: file.buffer.length, uploaderId: actor.id } });
+          originalName: sanitizeOriginalName(file.originalname), mimeType: mime, size: file.buffer.length, uploaderId: actor.id } });
         return [next, { endpointId: "upload.create", policy: this.policy.for("upload.create"), actor,
           behavior: "created", module: "upload", entityId: next.id,
           after: { id: next.id, originalName: next.originalName, mimeType: mime, size: next.size },
@@ -52,16 +67,30 @@ export class UploadsService {
     }
   }
   async get(id: string, actor: Actor): Promise<UploadResponseDto> {
-    const key = `uploads:get:${actor.id}:${id}`;
+    const key = `uploads:file:${id}`;
     if (this.policy.for("upload.get").cache === "read") {
-      const cached = await this.cache.get<UploadResponseDto>(key); if (cached) return cached;
+      const cached = await this.cache.get<CachedUpload>(key);
+      if (cached) {
+        if (
+          cached.uploaderId !== actor.id &&
+          !(await isRootRole(this.prisma, actor.roleId))
+        ) {
+          throw new NotFoundException("Upload not found");
+        }
+        return cached.upload;
+      }
     }
     const value = await this.prisma.storedFile.findUnique({ where: { id } });
     // Only the uploader and root users may read a file; 404 hides whether it exists.
     if (!value || (value.uploaderId !== actor.id && !(await isRootRole(this.prisma, actor.roleId))))
       throw new NotFoundException("Upload not found");
     const result = mapUpload(value);
-    if (this.policy.for("upload.get").cache === "read") await this.cache.set(key, result);
+    if (this.policy.for("upload.get").cache === "read") {
+      await this.cache.set<CachedUpload>(key, {
+        uploaderId: value.uploaderId,
+        upload: result,
+      });
+    }
     return result;
   }
 }

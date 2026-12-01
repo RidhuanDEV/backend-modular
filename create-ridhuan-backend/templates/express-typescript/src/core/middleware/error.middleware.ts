@@ -19,10 +19,12 @@ function isBodyParserError(
   return (
     typeof err === "object" &&
     err !== null &&
-    typeof (err as { type?: unknown }).type === "string" &&
-    typeof (err as { status?: unknown }).status === "number" &&
-    (err as { status: number }).status >= 400 &&
-    (err as { status: number }).status < 500
+    "type" in err &&
+    typeof err.type === "string" &&
+    "status" in err &&
+    typeof err.status === "number" &&
+    err.status >= 400 &&
+    err.status < 500
   );
 }
 
@@ -85,12 +87,16 @@ export function errorMiddleware(
     return;
   }
 
-  logger.error({
-    requestId,
-    errorType: err.name,
-    endpointId: currentEndpoint()?.endpointId ?? "unregistered",
-    method: req.method,
-  });
+  logger.error(
+    {
+      err,
+      requestId,
+      errorType: err.name,
+      endpointId: currentEndpoint()?.endpointId ?? "unregistered",
+      method: req.method,
+    },
+    "Unhandled server error",
+  );
 
   res.status(500).json({
     success: false,

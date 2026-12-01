@@ -1,7 +1,60 @@
-# Development contract
-Read README.md, docs and contracts/endpoints.json before changing behavior. Derive public contracts from records, controllers, registry and persistence. Never use raw generics, unchecked casts, entity responses or free-form secret snapshots.
-Java 25, Spring Boot 4.1.1, official Maven Wrapper. All runtime changes are env plus redeployment.
-Preserve migration checksums and local .env/data. Add migrations; never rewrite released SQL.
-Complete source and scripts before full build with tests disabled. Only then execute collecting tests. Docker fixtures must own resource names and clean/verify in finally; no global prune.
-Required audit uses the same transaction and connection. SMTP/storage happen outside retryable transactions. Test both PostgreSQL and MySQL.
-Never publish npm or bump versions without direct authorization.
+# AGENTS.md — Modular Spring Boot Engineering Contract
+
+Authoritative engineering contract for this Java 25 / Spring Boot 4.1.1 modular backend (PostgreSQL & MySQL). Read `README.md`, `docs/ARCHITECTURE.md`, `docs/REFERENCE.md`, and `contracts/endpoints.json` before editing.
+
+## 1. Governance, Typing & Bootstrap (`/shadow-monarch`, `/shadow-bootstrap`)
+
+- **Strict Java 25 & Null-Safety Rules:** Build with JDK 25 and the checked-in Maven Wrapper (`./mvnw` / `.\mvnw.cmd`). Keep `-Xlint:unchecked,rawtypes`, `-Werror`, Error Prone, and NullAway in JSpecify mode (`OnlyNullMarked=true`, `JSpecifyMode=true`) enabled with zero raw generics, unchecked casts, or warning suppressions. Keep Spotless (`google-java-format`) clean.
+- **Modular Package Boundaries:** Feature packages under `src/main/java/com/example/backend/` (`auth`, `users`, `roles`, `permissions`, `notifications`, `uploads`) own controllers, public Java `record` DTOs, transactional services, and repositories; `config`, `operations`, and `platform` own cross-cutting infrastructure. Keep `spring.jpa.open-in-view=false`.
+- **Fail-Fast Config & Probes:** Validate startup settings fail-fast; reject placeholder (`change`, `replace`, `example` case-insensitively) or short secrets (`JWT_SECRET`, `ADMIN_PASSWORD` >= 12 chars) when `APP_ENV=production`. Never auto-migrate or seed during `--app.mode=http` startup. Keep `/live`, `/ready` (DB + required distributed quota store), and `/health` separate, with bounded graceful `SIGTERM` shutdown.
+- **Structured Logging:** Emit structured JSON logs to stdout/stderr with `X-Request-ID` / MDC propagation and recursive redaction of `Authorization`, `Cookie`, passwords, tokens, secrets, and sensitive PII. Never log credentials or uploaded bytes.
+- **Safe Git, Hygiene & Readiness:** Default to read-only Git; never run unrequested `commit`, `push`, `merge`, `rebase`, `reset --hard`, `clean -fd`, version bumps, or artifact publishing. Keep diffs minimal, remove dead code, and report readiness strictly as `IMPLEMENTED -> VERIFIED-LOCAL -> REVIEWED -> READY-TO-MERGE` with exact commands, exit codes, and untested surfaces (`PASS | FAIL | NOT_RUN | BLOCKED | NOT_APPLICABLE`).
+
+## 2. Security & Authentication (`/shadow-sec`, `/shadow-auth`)
+
+- **OWASP ASVS 5.0 Data & File Safety:** Use JPA repositories and parameterized JDBC queries exclusively (zero SQL string interpolation). Enforce canonical path containment (`Path.toRealPath` / normalized prefix check) on local uploads, Apache Tika magic-byte + MIME validation, and `UPLOAD_MAX_BYTES` limits.
+- **CORS & Docs Hardening:** Enforce exact-origin CORS (`CORS_ORIGINS`) with explicit allowed methods and headers, failing closed in production. Serve `/docs` UI with strict `Content-Security-Policy` and Subresource Integrity (SRI) on external assets.
+- **JWT & Live RBAC:** Pin allowed JWT signing algorithms (`HS256`) and validate `iss`, `aud`, `exp`, and `token_use`. Authorize protected endpoints against live database user/role/permission grants — never trust stale token permissions — and enforce anti-privilege-escalation checks on role/permission mutations.
+- **Refresh Sessions & Cookies:** Issue rotating opaque refresh tokens locked by token family; replay revokes the entire family in a committed transaction outside the failed response. Enforce `REFRESH_TOKEN_IDLE_DAYS` and `REFRESH_TOKEN_ABSOLUTE_DAYS` (`ABSOLUTE >= IDLE`). When `REFRESH_TOKEN_TRANSPORT=cookie`, enforce `HttpOnly`, mandatory `Secure` in production, configured `SameSite`, and require the `X-Requested-With` CSRF header on refresh/logout.
+- **Abuse Controls:** Enforce timing-safe unknown-user login verification, password max-length / byte-limit DoS bounds before hashing, and per-IP + per-normalized-account login rate limiting (Redis store required when `APP_INSTANCE_COUNT > 1`).
+
+## 3. API Contracts & OpenAPI (`/shadow-api`)
+
+- **Authoritative OpenAPI Source:** Controllers, public Java `record` DTOs, `EndpointRegistry` (verified against `contracts/endpoints.json` at startup), and SpringDoc (`springdoc-openapi-starter-webmvc-ui`) are authoritative, exposing `/docs`, `/docs/openapi.json`, and `/docs/specs/*`. Verify contract parity with `./mvnw -B test` (`CoreTest` / `SystemsTest`).
+- **Strict Deserialization & Envelopes:** Reject unknown JSON properties on public request DTOs (`FAIL_ON_UNKNOWN_PROPERTIES`). Serialize explicit response `record` DTOs only — never raw JPA entities or credential hashes. Enforce bounded pagination (`limit <= 100`) and leak-free 5xx error envelopes.
+- **Docs Gating & Idempotency:** Gate `/docs`, `/docs/openapi.json`, and `/docs/specs/*` behind `DOCS_ENABLED=false` by default in production. Design retryable write endpoints with idempotency keys or natural unique constraints.
+
+## 4. Database, Migrations & Data Integrity (`/shadow-db`, `/shadow-data`)
+
+- **Independent Flyway Histories:** Maintain separate Flyway migration histories under `src/main/resources/db/migration/postgresql` and `src/main/resources/db/migration/mysql` with zero SQLite fallback. Never edit released SQL migrations or break Flyway checksums.
+- **Lock-Safe Schema Evolution:** Author future production migrations with lock-safe DDL (`SET lock_timeout`, PostgreSQL `CREATE INDEX CONCURRENTLY`, `NOT VALID` -> `VALIDATE CONSTRAINT`, Expand-Contract) and explicit indexes on foreign keys.
+- **Transactions & Seeding:** Commit required audit entries on the same JPA-managed `DataSource` transaction as mutations (use a savepoint for optional audit fault isolation on PostgreSQL) with redacted snapshots. Never run SMTP, S3, or external network I/O inside retryable DB transactions. Keep `--app.mode=seed` idempotent with normalized identifiers and reject placeholder admin passwords in production.
+
+## 5. Cache, Jobs, Realtime & Email (`/shadow-cache`, `/shadow-concurrency`, `/shadow-realtime`, `/shadow-email`)
+
+- **Response Caching:** Key every cached response by route path (always including `{id}` / path variables), canonical query string, authenticated principal/role scope, and cache generation/version. Re-check authorization and apply security headers on cache hits; enforce finite TTLs; never call `KEYS *` or `FLUSHDB`; avoid global lock contention on unrelated writes.
+- **Durable Outbox Worker:** `--app.mode=email-worker` drains SQL outbox rows with at-least-once delivery, `FOR UPDATE SKIP LOCKED` lease claiming, renewable leases, full-jitter exponential backoff, bounded `EMAIL_WORKER_CONCURRENCY`, and clean `SIGTERM` drain.
+- **SSE Streams:** Emit `X-Accel-Buffering: no` and `Cache-Control: no-cache, no-transform`, enforce per-user and per-instance connection caps, check active auth/revocation mid-stream, never pass JWTs in URL query strings, and abort open streams cleanly on `SIGTERM`.
+- **Email Safety:** Reject `\r`, `\n`, and `\0` in all headers (`From`, `To`, `Subject`/notification title), enforce a non-production sink/allowlist guard when `SMTP_ENABLED=true`, and keep SMTP strictly outside DB transactions.
+
+## 6. Operations, Containers & Verification (`/shadow-ops`)
+
+- **Hardened Containers & Compose:** Keep non-root `USER` in `Dockerfile`, zero secrets in `Dockerfile` `ENV`, and pinned base image versions. Every Compose service (`compose.yaml`, `compose.mysql.yaml`) MUST set `mem_limit`, `json-file` log rotation (`max-size`/`max-file`), fail-closed `:?` required credentials, and localhost-only bindings for dev dependency ports.
+- **Owned-Only Cleanup:** Label every test container with an owned identifier (`ridhuan.test.owner`) and remove + verify absence in `finally`. Never run global Docker prunes or blanket process kills.
+
+```sh
+# Package (compile + NullAway + -Werror) and Spotless format check (Windows: use .\mvnw.cmd)
+./mvnw -B -Dmaven.test.skip=true package
+./mvnw -B spotless:check
+
+# Verification suites (CoreTest/StorageScopeTest/StreamConnectionTest are service-free; SchemaTest/SystemsTest use Docker)
+./mvnw -B test
+pwsh -File scripts/verify-stage.ps1        # add -SkipDocker for host-only checks
+pwsh -File scripts/verify-dependencies.ps1
+
+# Explicit operational modes (never auto-migrate or seed during HTTP startup)
+java -jar target/app.jar --app.mode=initialize
+java -jar target/app.jar --app.mode=migrate
+java -jar target/app.jar --app.mode=seed
+java -jar target/app.jar --app.mode=email-worker
+```

@@ -1,12 +1,16 @@
 import { z } from "zod";
 
-export const createPermissionSchema = z.object({
-  name: z.string().min(1).max(128),
-});
+export const createPermissionSchema = z
+  .object({
+    name: z.string().min(1).max(128),
+  })
+  .strict();
 
-export const updatePermissionSchema = z.object({
-  name: z.string().min(1).max(128).optional(),
-});
+export const updatePermissionSchema = z
+  .object({
+    name: z.string().min(1).max(128).optional(),
+  })
+  .strict();
 
 export const permissionIdSchema = z.object({
   id: z.uuid(),

@@ -3,9 +3,9 @@ import { HttpException, Logger, ValidationPipe } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { NestFactory } from "@nestjs/core";
 import { ModulesContainer } from "@nestjs/core";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import helmet from "helmet";
-import type { Express } from "express";
 import type { NextFunction, Response } from "express";
 import { AppModule } from "./app.module";
 import {
@@ -15,16 +15,20 @@ import {
 import { documentContract } from "./common/endpoint/openapi-contract";
 import { requestContext } from "./common/http/request-context";
 import { accessLog } from "./common/http/access-log.middleware";
+import { JsonLoggerService } from "./common/observability/json-logger.service";
 import type { AppConfig } from "./config/env.validation";
 import { DocsService } from "./modules/docs/docs.service";
 import { RateLimitService } from "./common/rate-limit/rate-limit.service";
 import type { ApiRequest } from "./common/http/request-context";
 
 export async function createApp() {
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  const logger = new JsonLoggerService();
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    logger,
+  });
+  app.useLogger(logger);
   const config = app.get<ConfigService<AppConfig, true>>(ConfigService);
-  const express = app.getHttpAdapter().getInstance() as Express;
-  express.set("trust proxy", config.get("TRUST_PROXY_HOPS", { infer: true }));
+  app.set("trust proxy", config.get("TRUST_PROXY_HOPS", { infer: true }));
   app.use(helmet());
   app.use(requestContext);
   app.use(accessLog);

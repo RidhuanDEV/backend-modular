@@ -71,6 +71,7 @@ type Config struct {
 	SMTPUser               string
 	SMTPPassword           string
 	SMTPFrom               string
+	SMTPAllowlist          string
 }
 
 var (
@@ -125,6 +126,7 @@ func Load() (Config, error) {
 		SMTPUser:          os.Getenv("SMTP_USER"),
 		SMTPPassword:      os.Getenv("SMTP_PASSWORD"),
 		SMTPFrom:          os.Getenv("SMTP_FROM"),
+		SMTPAllowlist:     os.Getenv("SMTP_ALLOWLIST"),
 	}
 	var err error
 	if c.Port, err = integer("PORT", 8080); err != nil {
@@ -212,6 +214,9 @@ func Load() (Config, error) {
 	if c.RefreshCookieSameSite == http.SameSiteNoneMode && !c.RefreshCookieSecure {
 		return c, errors.New("SameSite=None cookies must be Secure")
 	}
+	if c.Environment == "production" && !c.RefreshCookieSecure {
+		return c, errors.New("REFRESH_COOKIE_SECURE must be true in production")
+	}
 	if c.S3PathStyle, err = boolean("S3_FORCE_PATH_STYLE", true); err != nil {
 		return c, fmt.Errorf("S3_FORCE_PATH_STYLE: %w", err)
 	}
@@ -266,8 +271,13 @@ func Load() (Config, error) {
 	if c.DatabaseURL == "" || len(c.JWTSecret) < 32 {
 		return c, errors.New("DATABASE_URL and JWT_SECRET (minimum 32 characters) are required")
 	}
-	if c.Environment == "production" && strings.Contains(strings.ToLower(c.JWTSecret), "replace") {
-		return c, errors.New("JWT_SECRET must be a generated secret in production")
+	if c.Environment == "production" {
+		lowerSecret := strings.ToLower(c.JWTSecret)
+		for _, marker := range []string{"replace", "change", "secret", "example"} {
+			if strings.Contains(lowerSecret, marker) {
+				return c, errors.New("JWT_SECRET must be a generated secret in production")
+			}
+		}
 	}
 	if c.DatabaseProvider != "postgresql" && c.DatabaseProvider != "mysql" {
 		return c, errors.New("DB_PROVIDER must be postgresql or mysql")

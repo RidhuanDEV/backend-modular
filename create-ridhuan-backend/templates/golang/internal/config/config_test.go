@@ -31,11 +31,40 @@ func TestProviderIdentifierLimits(t *testing.T) {
 func TestProductionRequiresCORS(t *testing.T) {
 	t.Setenv("NODE_ENV", "production")
 	t.Setenv("DATABASE_URL", "postgres://fixture_user:fixture_password@localhost:5432/fixture_db")
-	t.Setenv("JWT_SECRET", "this_is_a_long_test_secret_over_32_chars")
+	t.Setenv("JWT_SECRET", strings.Repeat("k", 40))
 	t.Setenv("CORS_ORIGINS", "")
 	if _, err := Load(); err == nil {
 		t.Fatal("production allowed empty CORS_ORIGINS")
 	}
+}
+
+func TestProductionHardeningChecks(t *testing.T) {
+	for _, secret := range []string{
+		"CHANGE_ME_with_at_least_32_characters_long",
+		"replace_this_token_with_a_real_value_1234",
+		"my_super_secret_key_for_testing_123456789",
+		"example_key_value_for_local_dev_123456789",
+	} {
+		t.Run(secret[:10], func(t *testing.T) {
+			t.Setenv("NODE_ENV", "production")
+			t.Setenv("DATABASE_URL", "postgres://fixture_user:fixture_password@localhost:5432/fixture_db")
+			t.Setenv("CORS_ORIGINS", "https://app.example.com")
+			t.Setenv("JWT_SECRET", secret)
+			if _, err := Load(); err == nil {
+				t.Fatalf("production accepted placeholder JWT_SECRET %q", secret)
+			}
+		})
+	}
+	t.Run("refresh-cookie-secure-required", func(t *testing.T) {
+		t.Setenv("NODE_ENV", "production")
+		t.Setenv("DATABASE_URL", "postgres://fixture_user:fixture_password@localhost:5432/fixture_db")
+		t.Setenv("CORS_ORIGINS", "https://app.example.com")
+		t.Setenv("JWT_SECRET", strings.Repeat("k", 40))
+		t.Setenv("REFRESH_COOKIE_SECURE", "false")
+		if _, err := Load(); err == nil {
+			t.Fatal("production accepted REFRESH_COOKIE_SECURE=false")
+		}
+	})
 }
 func TestMultiInstanceRequiresRedis(t *testing.T) {
 	t.Setenv("DATABASE_URL", "postgres://fixture_user:fixture_password@localhost:5432/fixture_db")

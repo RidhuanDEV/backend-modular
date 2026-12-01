@@ -50,7 +50,7 @@ try {
   assert.deepEqual(await readFile(join(project, 'composer.lock')), sourceLock, 'Consumer changed dependency lock');
   const identity = JSON.parse(await readFile(join(project, 'composer.json'), 'utf8')); assert.equal(identity.name, 'app/verified-api');
   const env = await readFile(join(project, '.env'), 'utf8'); const key = /^APP_KEY=(.*)$/m.exec(env)?.[1]; const jwt = /^JWT_SECRET=(.*)$/m.exec(env)?.[1]; assert(key?.startsWith('base64:')); assert(jwt && key !== jwt); assert.match(env, /^RATE_LIMIT_STORE=file$/m); assert.match(env, /^APP_PORT=8000$/m);
-  const manifest = JSON.parse(await readFile(join(project, 'template-manifest.json'), 'utf8'));
+  const manifest = JSON.parse(await readFile(join(scratch, 'node_modules/create-ridhuan-backend/templates/laravel/template-manifest.json'), 'utf8'));
   for (const path of Object.keys(manifest.files)) assert(!/(^|\/)(vendor\/|node_modules\/|\.env$|storage\/framework\/(?!.*(?:\.gitignore|gitignore\.template)$)|storage\/logs\/(?!.*(?:\.gitignore|gitignore\.template)$)|bootstrap\/cache\/(?!(?:\.gitignore|gitignore\.template)$))/.test(path), 'Private runtime path in payload');
   results.push({ id: 'archive-provenance', exitCode: 0 });
   if (runtime) {

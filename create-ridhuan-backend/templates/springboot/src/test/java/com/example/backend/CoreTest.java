@@ -1,19 +1,42 @@
 package com.example.backend;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
 
 import com.example.backend.auth.*;
 import com.example.backend.config.Settings;
+import com.example.backend.notifications.*;
+import com.example.backend.operations.DocsController;
+import com.example.backend.platform.audit.AuditService;
+import com.example.backend.platform.cache.UserCache;
 import com.example.backend.platform.endpoint.*;
+import com.example.backend.platform.http.*;
+import com.example.backend.platform.jobs.Db;
+import com.example.backend.platform.observability.Telemetry;
+import com.example.backend.platform.ratelimit.Quota;
+import com.example.backend.platform.security.Access;
 import com.example.backend.platform.storage.LocalStorage;
 import com.example.backend.platform.time.Zones;
+import com.example.backend.roles.*;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import io.micrometer.observation.ObservationRegistry;
 import java.io.*;
 import java.nio.file.*;
 import java.time.*;
 import java.util.*;
+import java.util.concurrent.locks.ReentrantLock;
+import org.apache.tomcat.util.net.NioEndpoint;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.mock.env.MockEnvironment;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.web.method.HandlerMethod;
 import tools.jackson.databind.json.JsonMapper;
 
 class CoreTest {
@@ -88,6 +111,30 @@ class CoreTest {
     assertThrows(
         IllegalArgumentException.class,
         () -> settings(Map.of("APP_ENV", "production", "ADMIN_PASSWORD", "change-me")));
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            settings(
+                Map.of(
+                    "APP_ENV",
+                    "production",
+                    "CORS_ORIGINS",
+                    "https://app.example.com",
+                    "ADMIN_PASSWORD",
+                    "REPLACE-THIS-PASSWORD")));
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            settings(
+                Map.of(
+                    "APP_ENV",
+                    "production",
+                    "CORS_ORIGINS",
+                    "https://app.example.com",
+                    "ADMIN_PASSWORD",
+                    "StrongProdPassword!123",
+                    "JWT_SECRET",
+                    "EXAMPLE-ONLY-SECRET-32-BYTES-MIN-VALUE")));
     for (var lifetimes :
         List.of(
             Map.of("REFRESH_TOKEN_IDLE_DAYS", "0"),
@@ -200,5 +247,140 @@ class CoreTest {
     var cleared = new org.springframework.mock.web.MockHttpServletResponse();
     cookies.clear(cleared);
     assertTrue(Objects.requireNonNull(cleared.getHeader("Set-Cookie")).contains("Max-Age=0"));
+
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            new RefreshCookies(
+                settings(
+                    Map.of(
+                        "APP_ENV",
+                        "production",
+                        "CORS_ORIGINS",
+                        "https://app.example.com",
+                        "ADMIN_PASSWORD",
+                        "StrongProdPassword!123",
+                        "JWT_SECRET",
+                        "prod-unique-random-secret-32-bytes-minimum",
+                        "REFRESH_COOKIE_SAMESITE",
+                        "lax",
+                        "REFRESH_COOKIE_SECURE",
+                        "false"))));
+    var sevenDayCookies =
+        new RefreshCookies(
+            settings(
+                Map.of(
+                    "REFRESH_TOKEN_TRANSPORT",
+                    "cookie",
+                    "REFRESH_COOKIE_SECURE",
+                    "false",
+                    "REFRESH_TOKEN_IDLE_DAYS",
+                    "7")));
+    var sevenDayResponse = new MockHttpServletResponse();
+    sevenDayCookies.issue(sevenDayResponse, tokens);
+    assertTrue(
+        Objects.requireNonNull(sevenDayResponse.getHeader("Set-Cookie"))
+            .contains("Max-Age=604800"));
+  }
+
+  @Test
+  void docsModuleSpecBlockedWhenDocsDisabled() throws Exception {
+    Settings disabled = settings(Map.of("DOCS_ENABLED", "false"));
+    var mapper = JsonMapper.builder().build();
+    var registry = new EndpointRegistry(disabled, mapper);
+    var metrics = new SimpleMeterRegistry();
+    var telemetry = new Telemetry(ObservationRegistry.NOOP, disabled);
+    var quota = new Quota(disabled, mock(StringRedisTemplate.class), Clock.systemUTC(), telemetry);
+    var interceptor = new PolicyInterceptor(registry, mock(Access.class), quota, metrics, disabled);
+    var method =
+        DocsController.class.getMethod(
+            "module", String.class, jakarta.servlet.http.HttpServletRequest.class);
+    var handler = new HandlerMethod(mock(DocsController.class), method);
+    var request = new MockHttpServletRequest("GET", "/docs/specs/auth.json");
+    var response = new MockHttpServletResponse();
+    ApiException failure =
+        assertThrows(ApiException.class, () -> interceptor.preHandle(request, response, handler));
+    assertEquals(404, failure.status());
+  }
+
+  @Test
+  void roleServiceTrimsSystemNamesBeforeGuard() {
+    var repository = mock(RoleRepository.class);
+    var audit = mock(AuditService.class);
+    var access = mock(Access.class);
+    var db = mock(Db.class);
+    var cache = mock(UserCache.class);
+    UUID actor = UUID.randomUUID();
+    when(access.actor()).thenReturn(actor);
+    var service = new RoleService(repository, audit, access, Clock.systemUTC(), db, cache);
+    assertEquals(
+        403,
+        assertThrows(ApiException.class, () -> service.create(new RoleDto.Create("  ADMIN  ")))
+            .status());
+    assertEquals(
+        403,
+        assertThrows(ApiException.class, () -> service.create(new RoleDto.Create(" user ")))
+            .status());
+    var created = service.create(new RoleDto.Create("  EDITOR  "));
+    assertEquals("EDITOR", created.name());
+  }
+
+  @Test
+  void sseEmitsProxyHeadersAndEnforcesPerUserCap() {
+    var notificationService = mock(NotificationService.class);
+    when(notificationService.cursor(any(), any())).thenReturn(0L);
+    when(notificationService.batch(any(), anyLong(), anyBoolean())).thenReturn(List.of());
+    var socket = mock(NioEndpoint.NioSocketWrapper.class);
+    when(socket.getLock()).thenReturn(new ReentrantLock());
+    var transport = mock(StreamTransport.class);
+    when(transport.bind(any())).thenReturn(new StreamConnection(socket));
+    var streams =
+        new NotificationStreams(
+            notificationService, Clock.systemUTC(), transport, new SimpleMeterRegistry());
+    var access = mock(Access.class);
+    var controller = new NotificationController(notificationService, streams, access);
+    UUID userA = UUID.randomUUID();
+    UUID userB = UUID.randomUUID();
+    Instant expiry = Instant.now().plusSeconds(600);
+    try {
+      Jwt jwtA =
+          Jwt.withTokenValue("tok-a")
+              .header("alg", "HS256")
+              .subject(userA.toString())
+              .expiresAt(expiry)
+              .build();
+      SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwtA));
+      when(access.actor()).thenReturn(userA);
+
+      var firstResponse = new MockHttpServletResponse();
+      assertNotNull(controller.stream(null, new MockHttpServletRequest(), firstResponse));
+      assertEquals("no", firstResponse.getHeader("X-Accel-Buffering"));
+      assertEquals("no-cache, no-transform", firstResponse.getHeader("Cache-Control"));
+
+      assertNotNull(
+          controller.stream(null, new MockHttpServletRequest(), new MockHttpServletResponse()));
+
+      ApiException capped =
+          assertThrows(
+              ApiException.class,
+              () ->
+                  controller.stream(
+                      null, new MockHttpServletRequest(), new MockHttpServletResponse()));
+      assertEquals(429, capped.status());
+
+      Jwt jwtB =
+          Jwt.withTokenValue("tok-b")
+              .header("alg", "HS256")
+              .subject(userB.toString())
+              .expiresAt(expiry)
+              .build();
+      SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwtB));
+      when(access.actor()).thenReturn(userB);
+      assertNotNull(
+          controller.stream(null, new MockHttpServletRequest(), new MockHttpServletResponse()));
+    } finally {
+      SecurityContextHolder.clearContext();
+      streams.shutdown();
+    }
   }
 }

@@ -28,7 +28,18 @@ function s3Connection(): { client: S3Client; bucket: string } {
   return { client, bucket };
 }
 function filePath(key: string): string {
-  return path.join(path.resolve(env.UPLOAD_LOCAL_DIR), key);
+  if (!key || key.includes("\0")) {
+    throw new Error("Invalid storage key");
+  }
+  const baseDir = path.resolve(env.UPLOAD_LOCAL_DIR);
+  const resolved = path.resolve(baseDir, key);
+  const boundary = baseDir.endsWith(path.sep)
+    ? baseDir
+    : `${baseDir}${path.sep}`;
+  if (!resolved.startsWith(boundary)) {
+    throw new Error("Invalid storage key: path escapes upload directory");
+  }
+  return resolved;
 }
 
 export class StorageService {

@@ -177,6 +177,13 @@ class PolicyMiddleware:
                         "duration_ms": round((time.monotonic() - started) * 1000, 2),
                     },
                 )
+                csp = (
+                    b"default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+                    b"style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+                    b"img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'"
+                    if scope["path"] == "/docs"
+                    else b"default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+                )
                 message["headers"] = (
                     list(message.get("headers", []))
                     + [
@@ -184,6 +191,7 @@ class PolicyMiddleware:
                         (b"x-content-type-options", b"nosniff"),
                         (b"x-frame-options", b"DENY"),
                         (b"referrer-policy", b"no-referrer"),
+                        (b"content-security-policy", csp),
                         (
                             b"permissions-policy",
                             b"geolocation=(), microphone=(), camera=()",

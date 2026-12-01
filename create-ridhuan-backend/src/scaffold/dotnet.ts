@@ -29,7 +29,6 @@ export async function scaffoldDotnet(source: string, answers: ProjectAnswers): P
   });
   const manifest = await copyTemplate(source, answers);
   await transformText(answers.targetDirectory, (content, name) => {
-    if (name === "template-manifest.json") return content;
     const updated = content.replaceAll(manifest.identity, answers.namespace)
       .replaceAll(manifest.identity.toLowerCase(), answers.namespace.toLowerCase());
     return name === "launchSettings.json" ? updated.replaceAll(`localhost:${templateRegistry.dotnet.defaultPort}`, `localhost:${answers.appPort}`) : updated;

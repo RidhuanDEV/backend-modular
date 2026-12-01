@@ -4,6 +4,10 @@ import { env } from "../config/env.js";
 import { prisma, disconnectPrisma } from "../config/prisma.js";
 import { logger } from "../core/logger/logger.js";
 import { runEmailWorker } from "../core/jobs/operations.js";
+import {
+  assertNonProdEmailAllowed,
+  assertSafeEmailHeaders,
+} from "../core/jobs/email-safety.js";
 
 try {
   await runEmailWorker(
@@ -11,8 +15,24 @@ try {
     env.DB_PROVIDER,
     env.SMTP_ENABLED,
     async (payload) => {
+      const host = env.SMTP_HOST;
+      const from = env.SMTP_FROM;
+      if (!host || !from) {
+        throw new Error("SMTP host and sender must be configured");
+      }
+      assertSafeEmailHeaders({
+        from,
+        to: payload.recipient,
+        subject: payload.title,
+      });
+      assertNonProdEmailAllowed({
+        nodeEnv: env.NODE_ENV,
+        smtpHost: host,
+        recipient: payload.recipient,
+        allowlist: env.EMAIL_DEV_ALLOWLIST,
+      });
       const transport = nodemailer.createTransport({
-        host: env.SMTP_HOST,
+        host,
         port: env.SMTP_PORT,
         secure: env.SMTP_SECURE,
         connectionTimeout: 5000,
@@ -26,7 +46,7 @@ try {
       try {
         await Promise.race([
           transport.sendMail({
-            from: env.SMTP_FROM,
+            from,
             to: payload.recipient,
             subject: payload.title,
             text: payload.body,

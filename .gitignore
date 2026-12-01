@@ -51,6 +51,12 @@ nestjs-prototype-snapshot-*.zip
 !**/.env.mysql.example
 
 # ==========================================
+# Local Audit & Export Dumps
+# ==========================================
+hasil-audit.md
+repomix-output.xml
+
+# ==========================================
 # Temporary & Cache Files
 # ==========================================
 .tmp-*

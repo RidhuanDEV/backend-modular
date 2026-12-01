@@ -1,6 +1,12 @@
 services:
   migrate:
     build: .
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
     entrypoint:
     - dotnet
     - /app/migrator/ModularBackend.Migrator.dll
@@ -13,6 +19,12 @@ services:
     restart: 'no'
   app:
     build: .
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
     env_file: .env
     environment:
       ASPNETCORE_ENVIRONMENT: Production
@@ -51,6 +63,12 @@ services:
     restart: unless-stopped
   seeder:
     build: .
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
     profiles:
     - seed
     entrypoint:
@@ -66,6 +84,12 @@ services:
     restart: 'no'
   redis:
     image: redis:8.6.1-alpine
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
     profiles:
     - redis
     ports:
@@ -80,6 +104,12 @@ services:
       retries: 20
   s3mock:
     image: adobe/s3mock:5.2.2
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
     profiles:
     - s3
     environment:
@@ -98,6 +128,12 @@ services:
       retries: 20
   mysql:
     image: mysql:8.4@sha256:6ea90827b1100f8f2ae306a539f86d2c264a26ed435a2a9f75551dd5c3aeb242
+    mem_limit: 768m
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
     command:
     - --character-set-server=utf8mb4
     - --collation-server=utf8mb4_bin
@@ -125,6 +161,12 @@ services:
     - /opt/template/mysql-entrypoint.sh
   worker:
     build: .
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
     env_file: .env
     environment:
       ASPNETCORE_ENVIRONMENT: Production
@@ -147,6 +189,12 @@ services:
     stop_grace_period: 60s
   otel-collector:
     image: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector:0.162.0
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
     profiles:
     - telemetry
     command:

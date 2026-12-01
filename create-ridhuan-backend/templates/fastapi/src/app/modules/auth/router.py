@@ -18,6 +18,7 @@ async def register(dto: Register, ctx: RequestContext) -> Success[AuthUser]:
 async def login(
     dto: Login, ctx: RequestContext, run: AppRuntime, response: Response
 ) -> Success[PublicTokens]:
+    await run.limiter.check(ctx.policy, f"account:{str(dto.email).strip().lower()}")
     tokens = await service.login(ctx, dto, run.settings)
     return Success(data=refresh_cookie.issue(response, tokens, run.settings))
 

@@ -269,3 +269,65 @@ func TestOpenAPIErrorsFollowPipeline(t *testing.T) {
 		t.Fatal("path lookup, auth rate store or login permission errors are wrong")
 	}
 }
+
+func TestRequestIDAllowlistAndCSPHeaders(t *testing.T) {
+	server, err := newTestServer(testConfig(), nil, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	validID := "req_01.AB-cd"
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/live", nil)
+	req.Header.Set("X-Request-ID", validID)
+	server.Router.ServeHTTP(rec, req)
+	if got := rec.Header().Get("X-Request-ID"); got != validID {
+		t.Fatalf("valid X-Request-ID = %q, want %q", got, validID)
+	}
+	if got := rec.Header().Get("Content-Security-Policy"); got != "default-src 'none'; frame-ancestors 'none'; base-uri 'none'" {
+		t.Fatalf("api CSP = %q", got)
+	}
+
+	for _, bad := range []string{"bad id with spaces", "bad\r\ninject", "bad/slash", strings.Repeat("a", 65)} {
+		rec = httptest.NewRecorder()
+		req = httptest.NewRequest(http.MethodGet, "/live", nil)
+		req.Header.Set("X-Request-ID", bad)
+		server.Router.ServeHTTP(rec, req)
+		got := rec.Header().Get("X-Request-ID")
+		if got == bad || !validRequestID.MatchString(got) {
+			t.Fatalf("invalid X-Request-ID %q was not regenerated cleanly: %q", bad, got)
+		}
+	}
+
+	docsRec := httptest.NewRecorder()
+	server.Router.ServeHTTP(docsRec, httptest.NewRequest(http.MethodGet, "/docs", nil))
+	if csp := docsRec.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "https://cdn.jsdelivr.net") {
+		t.Fatalf("docs CSP = %q, want jsdelivr allowed", csp)
+	}
+}
+
+func TestSSESlotCaps(t *testing.T) {
+	var slots sseSlots
+	for i := 0; i < maxSSEPerUser; i++ {
+		if status := slots.acquire("user-a"); status != 0 {
+			t.Fatalf("acquire %d for user-a returned %d, want 0", i, status)
+		}
+	}
+	if status := slots.acquire("user-a"); status != http.StatusTooManyRequests {
+		t.Fatalf("exceeding per-user cap returned %d, want 429", status)
+	}
+	slots.release("user-a")
+	if status := slots.acquire("user-a"); status != 0 {
+		t.Fatalf("acquire after release returned %d, want 0", status)
+	}
+	// Fill remaining global capacity across distinct users.
+	remaining := maxSSEGlobal - maxSSEPerUser
+	for i := 0; i < remaining; i++ {
+		uid := "u-" + string(rune('a'+i%26)) + string(rune('0'+i/26))
+		if status := slots.acquire(uid); status != 0 {
+			t.Fatalf("global fill %d (%s) returned %d, want 0", i, uid, status)
+		}
+	}
+	if status := slots.acquire("overflow-user"); status != http.StatusServiceUnavailable {
+		t.Fatalf("exceeding global cap returned %d, want 503", status)
+	}
+}

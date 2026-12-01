@@ -4,6 +4,7 @@ import com.example.backend.config.Settings;
 import com.example.backend.platform.jobs.Db;
 import java.time.*;
 import java.util.*;
+import java.util.concurrent.ThreadLocalRandom;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -97,7 +98,9 @@ public class EmailJobs {
     boolean terminal = sent || claim.attempts() >= 5;
     String status = sent ? "SENT" : terminal ? "FAILED" : "PENDING";
     long[] delays = {5, 30, 120, 600};
-    Instant available = now.plusSeconds(delays[Math.min(claim.attempts() - 1, 3)]);
+    long baseDelay = delays[Math.min(Math.max(claim.attempts() - 1, 0), 3)];
+    long jittered = ThreadLocalRandom.current().nextLong(1, baseDelay + 1);
+    Instant available = now.plusSeconds(jittered);
     int changed =
         db.update(
             "UPDATE email_jobs SET status=?,available_at=?,completed_at=?,lease_id=NULL,lease_until=NULL WHERE id=? AND lease_id=? AND status='LEASED' AND lease_until>?",

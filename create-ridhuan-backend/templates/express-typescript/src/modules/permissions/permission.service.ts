@@ -6,7 +6,11 @@ import { permissionCacheSchema } from "../../core/cache/cache-schemas.js";
 import { z } from "zod";
 import { auditService } from "../../core/audit/audit.service.js";
 import { AuditAction } from "../../constants/audit.constants.js";
-import { PERMISSION_MODULE } from "../../constants/modules.constants.js";
+import {
+  PERMISSION_MODULE,
+  ROLE_MODULE,
+  USER_MODULE,
+} from "../../constants/modules.constants.js";
 import type {
   CreatePermissionDto,
   UpdatePermissionDto,
@@ -76,6 +80,9 @@ export class PermissionService {
     });
 
     await cacheService.invalidatePattern(`${CACHE_PREFIX}:*`);
+    await cacheService.invalidatePattern(`${ROLE_MODULE}:*`);
+    await cacheService.invalidatePattern("permissions:*");
+    await cacheService.invalidatePattern(`${USER_MODULE}:*`);
     return permission;
   }
 
@@ -121,8 +128,10 @@ export class PermissionService {
 
     await cacheService.del(`${CACHE_PREFIX}:${id}`);
     await cacheService.invalidatePattern(`${CACHE_PREFIX}:*`);
-    // Renaming a permission invalidates all user permission caches
+    await cacheService.invalidatePattern(`${ROLE_MODULE}:*`);
+    // Renaming a permission invalidates all user and permission caches
     await cacheService.invalidatePattern("permissions:*");
+    await cacheService.invalidatePattern(`${USER_MODULE}:*`);
     return permission;
   }
 
@@ -152,6 +161,8 @@ export class PermissionService {
 
     await cacheService.del(`${CACHE_PREFIX}:${id}`);
     await cacheService.invalidatePattern(`${CACHE_PREFIX}:*`);
+    await cacheService.invalidatePattern(`${ROLE_MODULE}:*`);
     await cacheService.invalidatePattern("permissions:*");
+    await cacheService.invalidatePattern(`${USER_MODULE}:*`);
   }
 }

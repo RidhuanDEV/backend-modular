@@ -16,7 +16,7 @@ Tambahkan Spring Boot sebagai pilihan Java pada `create-ridhuan-backend`. Proyek
 - Testing menjadi task terakhir setelah implementasi dan full build tanpa test execution. Semua script satu tahap selesai ditulis sebelum tahap tersebut dijalankan; otorisasi testing sudah diberikan pengguna.
 - Command `doctor`, SDK client, idempotency, verifikasi email/reset password dan multi-tenancy merupakan roadmap berikutnya dengan rencana tersendiri.
 
-Target folder: `D:/Ridhuan Ngoding Moment/React/template-JS/modular-springboot`. Repo Git terpisah dengan remote yang diberikan pengguna: `https://github.com/RidhuanDEV/modular-springboot.git`. Integrasi submodule dilakukan setelah source commit/push; repo framework existing dipertahankan.
+Target folder: `./modular-springboot`. Repo Git terpisah dengan remote yang diberikan pengguna: `https://github.com/RidhuanDEV/modular-springboot.git`. Integrasi submodule dilakukan setelah source commit/push; repo framework existing dipertahankan.
 
 ## 2. Baseline source dan kontrak
 

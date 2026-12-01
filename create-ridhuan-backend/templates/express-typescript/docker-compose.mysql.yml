@@ -1,3 +1,9 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
 services:
   app:
     build:
@@ -5,6 +11,8 @@ services:
       args:
         DB_PROVIDER: mysql
     env_file: .env
+    mem_limit: 512m
+    logging: *default-logging
     environment:
       PORT: '3000'
       DATABASE_URL: ${DATABASE_URL_DOCKER:?Set DATABASE_URL_DOCKER}
@@ -39,6 +47,8 @@ services:
     - ${APP_PORT:-3000}:3000
   migrate:
     env_file: .env
+    mem_limit: 512m
+    logging: *default-logging
     environment:
       DATABASE_URL: ${DATABASE_URL_DOCKER:?Set DATABASE_URL_DOCKER}
       DB_PROVIDER: mysql
@@ -59,6 +69,8 @@ services:
     image: redis:8.6.1-alpine
     profiles:
     - redis
+    mem_limit: 256m
+    logging: *default-logging
     volumes:
     - redis_data:/data
     healthcheck:
@@ -74,10 +86,12 @@ services:
   minio:
     profiles:
     - minio
+    mem_limit: 512m
+    logging: *default-logging
     command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID:?Set S3_ACCESS_KEY_ID}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY:?Set S3_SECRET_ACCESS_KEY}
     volumes:
     - minio_data:/data
     build:
@@ -105,13 +119,15 @@ services:
       target: client
     profiles:
     - minio
+    mem_limit: 128m
+    logging: *default-logging
     entrypoint:
     - /bin/sh
     - /init-bucket.sh
     environment:
       MC_CONFIG_DIR: /tmp/mc
-      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID}
-      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?Set S3_ACCESS_KEY_ID}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?Set S3_SECRET_ACCESS_KEY}
       S3_BUCKET: ${S3_BUCKET:-uploads}
     volumes:
     - ./scripts/init-bucket.sh:/init-bucket.sh:ro
@@ -121,6 +137,8 @@ services:
     restart: 'no'
   mysql:
     image: mysql:8.4@sha256:6ea90827b1100f8f2ae306a539f86d2c264a26ed435a2a9f75551dd5c3aeb242
+    mem_limit: 1g
+    logging: *default-logging
     command:
     - --character-set-server=utf8mb4
     - --collation-server=utf8mb4_bin
@@ -152,6 +170,8 @@ services:
       args:
         DB_PROVIDER: mysql
     env_file: .env
+    mem_limit: 512m
+    logging: *default-logging
     environment:
       PORT: '3000'
       DATABASE_URL: ${DATABASE_URL_DOCKER:?Set DATABASE_URL_DOCKER}
@@ -175,6 +195,8 @@ services:
     image: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector:0.162.0
     profiles:
     - telemetry
+    mem_limit: 512m
+    logging: *default-logging
     command:
     - --config=/etc/otelcol/config.yaml
     volumes:

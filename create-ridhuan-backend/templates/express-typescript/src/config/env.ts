@@ -124,6 +124,16 @@ const envSchema = z
       .union([z.email(), z.literal("")])
       .optional()
       .transform((value) => value || undefined),
+    EMAIL_DEV_ALLOWLIST: z
+      .string()
+      .optional()
+      .transform(
+        (value) =>
+          value
+            ?.split(",")
+            .map((entry) => entry.trim().toLowerCase())
+            .filter(Boolean) ?? [],
+      ),
     NODE_ENV: z
       .enum(["development", "production", "test"])
       .default("development"),
@@ -207,6 +217,13 @@ const envSchema = z
         code: "custom",
         path: ["REFRESH_COOKIE_SECURE"],
         message: "SameSite=None cookies must be Secure",
+      });
+    }
+    if (value.NODE_ENV === "production" && !value.REFRESH_COOKIE_SECURE) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["REFRESH_COOKIE_SECURE"],
+        message: "REFRESH_COOKIE_SECURE must be true in production",
       });
     }
     if (value.NODE_ENV === "production" && value.CORS_ORIGINS.length === 0) {

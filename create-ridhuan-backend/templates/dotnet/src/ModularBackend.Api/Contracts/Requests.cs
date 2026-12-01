@@ -5,12 +5,12 @@ namespace ModularBackend.Api.Contracts;
 
 public sealed record RegisterRequest(
     [Required, EmailAddress] string Email,
-    [Required, MinLength(6)] string Password
+    [Required, MinLength(6), MaxLength(128)] string Password
 );
 
 public sealed record LoginRequest(
     [Required, EmailAddress] string Email,
-    [Required, MinLength(1)] string Password
+    [Required, MinLength(1), MaxLength(128)] string Password
 );
 
 // Optional so cookie mode can read the httpOnly cookie instead; the controller enforces presence.
@@ -18,7 +18,7 @@ public sealed record RefreshTokenRequest([MinLength(32), MaxLength(128)] string?
 
 public sealed record CreateUserRequest(
     [Required, EmailAddress] string Email,
-    [Required, MinLength(6)] string Password,
+    [Required, MinLength(6), MaxLength(128)] string Password,
     [Required, NonEmptyGuid] Guid RoleId
 );
 

@@ -1,3 +1,9 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
 services:
   migrate:
     build:
@@ -5,6 +11,8 @@ services:
       target: migration
       args:
         DB_PROVIDER: mysql
+    mem_limit: 512m
+    logging: *default-logging
     environment:
       DATABASE_URL: ${DATABASE_URL_DOCKER:?Set DATABASE_URL_DOCKER}
       DB_PROVIDER: mysql
@@ -21,6 +29,8 @@ services:
       context: .
       args:
         DB_PROVIDER: mysql
+    mem_limit: 512m
+    logging: *default-logging
     environment:
       NODE_ENV: production
       PORT: '3000'
@@ -55,8 +65,8 @@ services:
       S3_ENDPOINT: ${S3_ENDPOINT_DOCKER:-http://minio:9000}
       S3_REGION: ${S3_REGION:-us-east-1}
       S3_BUCKET: ${S3_BUCKET:-uploads}
-      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-minioadmin}
-      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-minioadmin}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
       S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
       SMTP_ENABLED: ${SMTP_ENABLED:-false}
       SMTP_HOST: ${SMTP_HOST:-}
@@ -94,6 +104,8 @@ services:
     image: redis:8.6.1-alpine
     profiles:
     - redis
+    mem_limit: 256m
+    logging: *default-logging
     volumes:
     - redis_data:/data
     healthcheck:
@@ -113,14 +125,16 @@ services:
       target: server
     profiles:
     - s3
+    mem_limit: 512m
+    logging: *default-logging
     command:
     - server
     - /data
     - --console-address
     - :9001
     environment:
-      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID:?Set S3_ACCESS_KEY_ID}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY:?Set S3_SECRET_ACCESS_KEY}
     volumes:
     - minio_data:/data
     ports:
@@ -144,13 +158,15 @@ services:
       target: client
     profiles:
     - s3
+    mem_limit: 128m
+    logging: *default-logging
     entrypoint:
     - /bin/sh
     - /init-bucket.sh
     environment:
       MC_CONFIG_DIR: /tmp/mc
-      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID}
-      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?Set S3_ACCESS_KEY_ID}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?Set S3_SECRET_ACCESS_KEY}
       S3_BUCKET: ${S3_BUCKET:-uploads}
     volumes:
     - ./scripts/init-bucket.sh:/init-bucket.sh:ro
@@ -160,13 +176,15 @@ services:
     restart: 'no'
   mysql:
     image: mysql:8.4@sha256:6ea90827b1100f8f2ae306a539f86d2c264a26ed435a2a9f75551dd5c3aeb242
+    mem_limit: 1g
+    logging: *default-logging
     command:
     - --character-set-server=utf8mb4
     - --collation-server=utf8mb4_bin
     - --default-time-zone=+00:00
     environment:
       MYSQL_DATABASE: ${MYSQL_DATABASE:-backend}
-      MYSQL_USER: ${MYSQL_USER:-backend}
+      MYSQL_USER: ${MYSQL_USER:?Set MYSQL_USER}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD}
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD}
     ports:
@@ -190,6 +208,8 @@ services:
       context: .
       args:
         DB_PROVIDER: mysql
+    mem_limit: 512m
+    logging: *default-logging
     environment:
       NODE_ENV: production
       PORT: '3000'
@@ -224,8 +244,8 @@ services:
       S3_ENDPOINT: ${S3_ENDPOINT_DOCKER:-http://minio:9000}
       S3_REGION: ${S3_REGION:-us-east-1}
       S3_BUCKET: ${S3_BUCKET:-uploads}
-      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-minioadmin}
-      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-minioadmin}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
       S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
       SMTP_ENABLED: ${SMTP_ENABLED:-false}
       SMTP_HOST: ${SMTP_HOST:-}
@@ -251,6 +271,8 @@ services:
     image: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector:0.162.0
     profiles:
     - telemetry
+    mem_limit: 512m
+    logging: *default-logging
     command:
     - --config=/etc/otelcol/config.yaml
     volumes:

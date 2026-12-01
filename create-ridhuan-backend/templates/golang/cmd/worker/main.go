@@ -16,7 +16,7 @@ import (
 
 func main() {
 	if err := run(); err != nil {
-		slog.Error("worker stopped")
+		slog.Error("worker stopped", "error", err)
 		os.Exit(1)
 	}
 }

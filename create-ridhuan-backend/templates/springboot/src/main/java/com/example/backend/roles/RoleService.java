@@ -81,10 +81,11 @@ public class RoleService {
 
   @Transactional
   public RoleDto.Base create(RoleDto.Create input) {
-    Access.notSystemName(Access.SYSTEM_ROLES, "role", input.name());
+    String name = input.name().trim();
+    Access.notSystemName(Access.SYSTEM_ROLES, "role", name);
     RoleEntity e = new RoleEntity();
     e.id = UUID.randomUUID();
-    e.name = input.name();
+    e.name = name;
     e.createdAt = clock.instant();
     e.updatedAt = e.createdAt;
     repository.saveAndFlush(e);
@@ -96,13 +97,14 @@ public class RoleService {
   @Transactional
   public RoleDto.Base update(UUID id, RoleDto.Update input) {
     RoleEntity e = entity(id);
-    if (input.name() != null && !input.name().equals(e.name)) {
+    String name = input.name() == null ? null : input.name().trim();
+    if (name != null && !name.equals(e.name)) {
       Access.notSystemName(Access.SYSTEM_ROLES, "role", e.name);
-      Access.notSystemName(Access.SYSTEM_ROLES, "role", input.name());
+      Access.notSystemName(Access.SYSTEM_ROLES, "role", name);
     }
     access.within(access.actor(), e.id);
     Snapshot before = snapshot(e);
-    if (input.name() != null) e.name = input.name();
+    if (name != null) e.name = name;
     e.updatedAt = clock.instant();
     repository.flush();
     audit.write(EndpointId.ROLE_UPDATE, access.actor(), "UPDATE", e.id, before, snapshot(e));

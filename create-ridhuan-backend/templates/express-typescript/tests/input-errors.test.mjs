@@ -89,3 +89,129 @@ test("expected client failures are not reported as 500", async () => {
   errorMiddleware(new Error("boom"), request, unexpected, () => {});
   assert.equal(unexpected.statusCode, 500);
 });
+
+test("strict schemas reject unknown fields on auth, user, role, permission, and notification inputs", async () => {
+  const { registerSchema, loginSchema, refreshSchema } =
+    await import("../dist/modules/auth/auth.schema.js");
+  const { createUserSchema, updateUserSchema, searchUserSchema } =
+    await import("../dist/modules/user/user.schema.js");
+  const { createRoleSchema } =
+    await import("../dist/modules/roles/role.schema.js");
+  const { createPermissionSchema } =
+    await import("../dist/modules/permissions/permission.schema.js");
+  const { createNotification } =
+    await import("../dist/core/http/endpoint-registry.js");
+
+  assert.equal(
+    registerSchema.safeParse({
+      email: "a@example.com",
+      password: "secret1",
+      roleId: "injected",
+    }).success,
+    false,
+  );
+  assert.equal(
+    loginSchema.safeParse({
+      email: "a@example.com",
+      password: "secret1",
+      extra: true,
+    }).success,
+    false,
+  );
+  assert.equal(
+    refreshSchema.safeParse({ refreshToken: "tok", extra: 1 }).success,
+    false,
+  );
+  assert.equal(
+    createUserSchema.safeParse({
+      email: "a@example.com",
+      password: "secret1",
+      roleId: "00000000-0000-4000-8000-000000000001",
+      isAdmin: true,
+    }).success,
+    false,
+  );
+  assert.equal(
+    updateUserSchema.safeParse({ email: "a@example.com", unexpected: 1 })
+      .success,
+    false,
+  );
+  assert.equal(
+    searchUserSchema.safeParse({ page: "1", injected: "bad" }).success,
+    false,
+  );
+  assert.equal(
+    createRoleSchema.safeParse({ name: "editor", extra: true }).success,
+    false,
+  );
+  assert.equal(
+    createPermissionSchema.safeParse({ name: "read_x", extra: true }).success,
+    false,
+  );
+  assert.equal(
+    createNotification.safeParse({
+      recipientId: "00000000-0000-4000-8000-000000000001",
+      title: "Hello",
+      body: "World",
+      extra: true,
+    }).success,
+    false,
+  );
+});
+
+test("notification titles and email safety guard reject CR/LF/NUL and external non-prod SMTP", async () => {
+  const { createNotification } =
+    await import("../dist/core/http/endpoint-registry.js");
+  const { assertSafeEmailHeaders, assertNonProdEmailAllowed } =
+    await import("../dist/core/jobs/email-safety.js");
+
+  for (const badTitle of ["Hi\r\nBcc: evil@example.com", "Hi\nThere", "Hi\0"]) {
+    assert.equal(
+      createNotification.safeParse({
+        recipientId: "00000000-0000-4000-8000-000000000001",
+        title: badTitle,
+        body: "Body",
+      }).success,
+      false,
+    );
+  }
+
+  assert.throws(
+    () =>
+      assertSafeEmailHeaders({
+        from: "noreply@example.com",
+        to: "user@example.com",
+        subject: "Test\r\nBcc: spy@example.com",
+      }),
+    /Unsafe email header/,
+  );
+
+  assert.throws(
+    () =>
+      assertNonProdEmailAllowed({
+        nodeEnv: "development",
+        smtpHost: "smtp.sendgrid.net",
+        recipient: "real.customer@gmail.com",
+        allowlist: [],
+      }),
+    /Blocked non-production email/,
+  );
+
+  assert.doesNotThrow(() =>
+    assertNonProdEmailAllowed({
+      nodeEnv: "development",
+      smtpHost: "mailpit",
+      recipient: "anyone@example.com",
+      allowlist: [],
+    }),
+  );
+
+  assert.doesNotThrow(() =>
+    assertNonProdEmailAllowed({
+      nodeEnv: "development",
+      smtpHost: "smtp.sendgrid.net",
+      recipient: "qa@internal.test",
+      allowlist: ["@internal.test"],
+    }),
+  );
+});

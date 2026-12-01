@@ -11,6 +11,7 @@ use App\Support\Audit\Audit;
 use App\Support\Config\Settings;
 use App\Support\Endpoint\EndpointRegistry;
 use App\Support\Http\ApiException;
+use App\Support\Http\SecurityHeaders;
 use App\Support\Observability\Telemetry;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -165,7 +166,9 @@ final class EndpointMiddleware
                         ':' .
                         ($user === null ? 'public' : $user->id) .
                         ':' .
-                        $request->getQueryString(),
+                        $request->getPathInfo() .
+                        ':' .
+                        ($request->getQueryString() ?? ''),
                 );
             if ($cacheable) {
                 try {
@@ -173,6 +176,7 @@ final class EndpointMiddleware
                     if (is_array($cached)) {
                         $response = response()->json($cached);
                         $response->headers->set('X-Request-ID', $requestId);
+                        SecurityHeaders::apply($response, $name === 'docs.ui');
                         $status = 200;
 
                         return $response;
@@ -218,19 +222,7 @@ final class EndpointMiddleware
                 }
             }
             $response->headers->set('X-Request-ID', $requestId);
-            $response->headers->set('X-Content-Type-Options', 'nosniff');
-            $response->headers->set('X-Frame-Options', 'DENY');
-            $response->headers->set('Referrer-Policy', 'no-referrer');
-            $response->headers->set(
-                'Permissions-Policy',
-                'geolocation=(), microphone=(), camera=()',
-            );
-            if (app()->environment('production')) {
-                $response->headers->set(
-                    'Strict-Transport-Security',
-                    'max-age=31536000; includeSubDomains',
-                );
-            }
+            SecurityHeaders::apply($response, $name === 'docs.ui');
 
             return $response;
         } catch (Throwable $error) {

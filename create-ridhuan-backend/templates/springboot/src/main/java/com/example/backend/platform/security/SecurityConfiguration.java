@@ -95,7 +95,20 @@ public class SecurityConfiguration {
                                 org.springframework.security.web.header.writers
                                     .ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
                     .permissionsPolicyHeader(
-                        p -> p.policy("geolocation=(), microphone=(), camera=()")))
+                        p -> p.policy("geolocation=(), microphone=(), camera=()"))
+                    .addHeaderWriter(
+                        (request, response) -> {
+                          String uri = request.getRequestURI();
+                          boolean docs =
+                              uri.equals("/docs")
+                                  || uri.startsWith("/docs/")
+                                  || uri.startsWith("/swagger-ui");
+                          response.setHeader(
+                              "Content-Security-Policy",
+                              docs
+                                  ? "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'"
+                                  : "default-src 'none'; frame-ancestors 'none'");
+                        }))
         .authorizeHttpRequests(
             c ->
                 c.dispatcherTypeMatchers(

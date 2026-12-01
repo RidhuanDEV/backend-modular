@@ -1,13 +1,22 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
 x-runtime: &runtime
   build:
     context: .
     target: app
   env_file: [.env]
   dns_opt: ["timeout:1", "attempts:2"]
+  mem_limit: 512m
+  logging: *default-logging
   environment:
       APP_ENV: ${APP_ENV:-local}
       DB_HOST: mysql
       DB_PORT: 3306
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
       REDIS_HOST: redis
       REDIS_PORT: 6379
       S3_ENDPOINT: ${S3_ENDPOINT_DOCKER:-http://minio:9000}
@@ -18,6 +27,8 @@ x-runtime: &runtime
 services:
   mysql:
     image: mysql:8.4.8
+    mem_limit: 512m
+    logging: *default-logging
     entrypoint: ["/bin/bash", "/mysql-entrypoint.sh"]
     command: ["mysqld"]
     environment:
@@ -57,6 +68,8 @@ services:
     build:
       context: .
       target: web
+    mem_limit: 128m
+    logging: *default-logging
     ports: ["127.0.0.1:${APP_PORT:-8000}:8080"]
     depends_on:
       app: {condition: service_healthy}
@@ -83,6 +96,8 @@ services:
   redis:
     image: redis:8.6.1-alpine
     profiles: [redis]
+    mem_limit: 256m
+    logging: *default-logging
     ports: ["127.0.0.1:${REDIS_PORT:-6379}:6379"]
     volumes: ["redis_data:/data"]
     healthcheck:
@@ -93,10 +108,12 @@ services:
   minio:
     build: {context: ., dockerfile: scripts/minio.Dockerfile, target: server}
     profiles: [s3]
+    mem_limit: 512m
+    logging: *default-logging
     command: [server, /data]
     environment:
-      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID}
-      MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY}
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID:?Set S3_ACCESS_KEY_ID}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY:?Set S3_SECRET_ACCESS_KEY}
     ports: ["127.0.0.1:${MINIO_PORT:-9000}:9000"]
     volumes: ["minio_data:/data"]
     healthcheck:
@@ -107,10 +124,12 @@ services:
   minio-init:
     build: {context: ., dockerfile: scripts/minio.Dockerfile, target: client}
     profiles: [s3]
+    mem_limit: 128m
+    logging: *default-logging
     entrypoint: [/bin/sh, /init-bucket.sh]
     environment:
-      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID}
-      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?Set S3_ACCESS_KEY_ID}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?Set S3_SECRET_ACCESS_KEY}
       S3_BUCKET: ${S3_BUCKET:-uploads}
       MC_CONFIG_DIR: /tmp/mc
     volumes: ["./scripts/init-bucket.sh:/init-bucket.sh:ro"]
@@ -119,6 +138,8 @@ services:
   otel-collector:
     image: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector:0.162.0
     profiles: [telemetry]
+    mem_limit: 256m
+    logging: *default-logging
     command: [--config=/etc/otelcol/config.yaml]
     volumes: ["./scripts/otel-collector.yaml:/etc/otelcol/config.yaml:ro"]
 volumes:

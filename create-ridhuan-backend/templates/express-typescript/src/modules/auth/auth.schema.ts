@@ -14,20 +14,26 @@ export const newPasswordField = () =>
       "Password must be at most 72 bytes",
     );
 
-export const registerSchema = z.object({
-  email: emailField(),
-  password: newPasswordField(),
-});
+export const registerSchema = z
+  .object({
+    email: emailField(),
+    password: newPasswordField(),
+  })
+  .strict();
 
-export const loginSchema = z.object({
-  email: emailField(),
-  password: z.string().min(1, "Password is required"),
-});
+export const loginSchema = z
+  .object({
+    email: emailField(),
+    password: z.string().min(1, "Password is required"),
+  })
+  .strict();
 
 // Optional so cookie mode can read the httpOnly cookie instead; the controller enforces presence.
-export const refreshSchema = z.object({
-  refreshToken: z.string().min(1).optional(),
-});
+export const refreshSchema = z
+  .object({
+    refreshToken: z.string().min(1).optional(),
+  })
+  .strict();
 
 export const logoutSchema = refreshSchema;
 

@@ -6,7 +6,7 @@ import { roleCacheSchema } from "../../core/cache/cache-schemas.js";
 import { z } from "zod";
 import { auditService } from "../../core/audit/audit.service.js";
 import { AuditAction } from "../../constants/audit.constants.js";
-import { ROLE_MODULE } from "../../constants/modules.constants.js";
+import { ROLE_MODULE, USER_MODULE } from "../../constants/modules.constants.js";
 import {
   SYSTEM_ROLES,
   assertNotSystemName,
@@ -111,6 +111,7 @@ export class RoleService {
 
     await cacheService.del(`${CACHE_PREFIX}:${id}`);
     await cacheService.invalidatePattern(`${CACHE_PREFIX}:*`);
+    await cacheService.invalidatePattern(`${USER_MODULE}:*`);
     return role;
   }
 
@@ -136,8 +137,9 @@ export class RoleService {
 
     await cacheService.del(`${CACHE_PREFIX}:${id}`);
     await cacheService.invalidatePattern(`${CACHE_PREFIX}:*`);
-    // Invalidate all permission caches (users with this role need refresh)
+    // Invalidate all permission and user caches (users with this role need refresh)
     await cacheService.invalidatePattern("permissions:*");
+    await cacheService.invalidatePattern(`${USER_MODULE}:*`);
   }
 
   async assignPermissions(
@@ -179,8 +181,9 @@ export class RoleService {
 
     await cacheService.del(`${CACHE_PREFIX}:${id}`);
     await cacheService.invalidatePattern(`${CACHE_PREFIX}:*`);
-    // Invalidate permission caches for all users with this role
+    // Invalidate permission and user caches for all users with this role
     await cacheService.invalidatePattern("permissions:*");
+    await cacheService.invalidatePattern(`${USER_MODULE}:*`);
 
     return updatedRole;
   }

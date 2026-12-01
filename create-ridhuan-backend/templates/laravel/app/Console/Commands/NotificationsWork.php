@@ -148,9 +148,7 @@ final class NotificationsWork extends Command
                 }
                 if (
                     $this->stopping &&
-                    ($children === [] ||
-                        ($shutdownAt !== null &&
-                            microtime(true) >= $shutdownAt))
+                    ($children === [] || microtime(true) >= $shutdownAt)
                 ) {
                     break;
                 }

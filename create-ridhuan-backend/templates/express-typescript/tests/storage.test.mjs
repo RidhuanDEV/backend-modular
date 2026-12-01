@@ -30,3 +30,29 @@ test("local upload adapter writes and removes an object", async () => {
     await rmdir(directory);
   }
 });
+
+test("local upload adapter rejects path traversal keys", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "starter-upload-guard-"));
+  process.env.UPLOAD_LOCAL_DIR = directory;
+  const { storageService } =
+    await import("../dist/modules/upload/storage.service.js");
+  try {
+    for (const badKey of [
+      "../outside.txt",
+      "..\\outside.txt",
+      "sub/../../outside.txt",
+      "/etc/passwd",
+      ".",
+      "",
+      "bad\0key",
+    ]) {
+      await assert.rejects(
+        storageService.remove(badKey, "local"),
+        /Invalid storage key/,
+        `expected rejection for key: ${badKey}`,
+      );
+    }
+  } finally {
+    await rmdir(directory);
+  }
+});

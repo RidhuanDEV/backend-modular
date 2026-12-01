@@ -136,6 +136,7 @@ class EnvironmentInput {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(104857600)
   UPLOAD_MAX_BYTES!: number;
   @IsString()
   @MinLength(1)
@@ -171,6 +172,7 @@ class EnvironmentInput {
   @IsString() @IsOptional() SMTP_USER?: string;
   @IsString() @IsOptional() SMTP_PASSWORD?: string;
   @IsString() @IsOptional() SMTP_FROM?: string;
+  @IsString() @IsOptional() EMAIL_DEV_ALLOWLIST?: string;
 }
 
 export interface AppConfig {
@@ -225,6 +227,7 @@ export interface AppConfig {
   SMTP_USER?: string;
   SMTP_PASSWORD?: string;
   SMTP_FROM?: string;
+  EMAIL_DEV_ALLOWLIST: string[];
 }
 
 const defaults: Record<string, string> = {
@@ -302,10 +305,22 @@ export function validateEnvironment(raw: Record<string, unknown>): AppConfig {
   const input = plainToInstance(EnvironmentInput, merged, {
     enableImplicitConversion: false,
   });
-  const username = decodeURIComponent(new URL(input.DATABASE_URL).username);
-  const database = decodeURIComponent(
-    new URL(input.DATABASE_URL).pathname.slice(1),
-  );
+  const errors = validateSync(input, {
+    skipMissingProperties: false,
+    whitelist: true,
+  });
+  if (errors.length) {
+    const keys = errors.map((error) => error.property).join(", ");
+    throw new Error(`Invalid environment configuration: ${keys}`);
+  }
+  let parsedDatabaseUrl: URL;
+  try {
+    parsedDatabaseUrl = new URL(input.DATABASE_URL);
+  } catch {
+    throw new Error("DATABASE_URL must be a valid URL");
+  }
+  const username = decodeURIComponent(parsedDatabaseUrl.username);
+  const database = decodeURIComponent(parsedDatabaseUrl.pathname.slice(1));
   const databaseMaximum = input.DB_PROVIDER === "mysql" ? 64 : 63;
   if (
     !/^[A-Za-z_][A-Za-z0-9_]*$/.test(database) ||
@@ -319,14 +334,6 @@ export function validateEnvironment(raw: Record<string, unknown>): AppConfig {
     throw new Error(
       `${input.DB_PROVIDER} username must be an ASCII SQL identifier (maximum ${maximum} characters)`,
     );
-  const errors = validateSync(input, {
-    skipMissingProperties: false,
-    whitelist: true,
-  });
-  if (errors.length) {
-    const keys = errors.map((error) => error.property).join(", ");
-    throw new Error(`Invalid environment configuration: ${keys}`);
-  }
   if (
     input.PORT > 65535 ||
     !(
@@ -355,6 +362,12 @@ export function validateEnvironment(raw: Record<string, unknown>): AppConfig {
     input.REFRESH_COOKIE_SECURE !== "true"
   ) {
     throw new Error("SameSite=None cookies must be Secure");
+  }
+  if (
+    input.NODE_ENV === "production" &&
+    input.REFRESH_COOKIE_SECURE !== "true"
+  ) {
+    throw new Error("REFRESH_COOKIE_SECURE must be true in production");
   }
   if (input.APP_INSTANCE_COUNT > 1 && input.RATE_LIMIT_STORE !== "redis") {
     throw new Error(
@@ -454,5 +467,9 @@ export function validateEnvironment(raw: Record<string, unknown>): AppConfig {
     ...(input.SMTP_USER ? { SMTP_USER: input.SMTP_USER } : {}),
     ...(input.SMTP_PASSWORD ? { SMTP_PASSWORD: input.SMTP_PASSWORD } : {}),
     ...(input.SMTP_FROM ? { SMTP_FROM: input.SMTP_FROM } : {}),
+    EMAIL_DEV_ALLOWLIST: (input.EMAIL_DEV_ALLOWLIST ?? "")
+      .split(",")
+      .map((entry) => entry.trim().toLowerCase())
+      .filter(Boolean),
   };
 }

@@ -1,9 +1,67 @@
-# Engineering rules
+# AGENTS.md — Modular FastAPI Engineering Contract
 
-Read README.md, DEPENDENCIES.md and contracts before editing. Trace Pydantic DTO -> router -> service -> repository -> SQLAlchemy mapping -> Alembic migration. Use strict Pyright and explicit types; no Any or ORM entity serialization. Platform SDK boundaries must validate unknown values before passing them to application code.
+This repository is a standalone, typed **FastAPI + Pydantic v2 + Async SQLAlchemy 2 + Alembic** backend supporting **PostgreSQL** and **MySQL** via `uv`. Every AI agent and contributor must follow these rules.
 
-Keep required audit and business mutations in one transaction. Optional audit failures must be logged. Authorization reads live grants. Session instances must never be shared between concurrent tasks. Commit before returning success. SSE uses short sessions, ordered persisted cursors and bounded batches.
+## 1. Engineering Discipline & Bootstrap (`/shadow-monarch`, `/shadow-bootstrap`)
 
-Configuration is environment plus redeployment. Preserve PostgreSQL migration history. Database provider is chosen during generation; changing env alone does not convert existing data. API startup never migrates or seeds. Keep secrets out of logs, tests and Git.
+- **Strict Static Typing:** Keep `pyright` (`typeCheckingMode = "strict"`) and `ruff` clean across `src`, `tests`, and `scripts`. Never introduce `Any` or untyped dicts in domain/API code; validate external SDK values at `src/app/platform/` boundaries before passing them inward.
+- **Architectural Boundaries:** Trace `Pydantic DTO -> router -> service -> repository -> SQLAlchemy model -> Alembic migration` before editing. Routers handle HTTP, Pydantic DTOs define explicit field allowlists, services own use cases and transaction boundaries, and repositories own queries.
+- **Minimal Reversible Changes & Dead Code Hygiene:** Keep diffs surgical and remove unused imports, helpers, schemas, models, and dead code during every change.
+- **Read-Only Git Default:** Never run unrequested `commit`, `push`, `merge`, `rebase`, `reset --hard`, or `clean -fd`.
+- **Fail-Fast Startup Config:** Validate settings via `pydantic-settings` in `src/app/core/settings.py` at startup and reject placeholder secrets (case-insensitively) in production. Store all instants in UTC and format only at presentation boundaries.
+- **Observability & Lifecycle:** Emit structured JSON logs with `X-Request-ID` propagation and recursive secret/PII/cookie redaction (zero `print()` in request paths). Keep `/health`, `/live`, and `/ready` separate and drain ASGI lifespan/workers cleanly on `SIGTERM`.
+- **Honest Readiness Tiers:** Report status strictly as `IMPLEMENTED -> VERIFIED-LOCAL -> REVIEWED -> READY-TO-MERGE` with exact commands, exit codes, and `PASS | FAIL | NOT_RUN | BLOCKED | NOT_APPLICABLE` surfaces. Never infer DB or production readiness from service-free checks alone.
 
-Run scripts/verify.py for service-free checks; database acceptance requires actual PostgreSQL and MySQL. Distinguish local checks, Compose tests and deployment evidence. Never claim production completion from compilation alone.
+## 2. Security & Authentication (`/shadow-sec`, `/shadow-auth`)
+
+- **OWASP ASVS 5.0 Baseline:** Use parameterized SQLAlchemy queries only (zero string-interpolated SQL). Enforce canonical path containment for local storage and magic-byte + MIME + size validation on uploads.
+- **Browser & Docs Defenses:** Configure exact-origin CORS (fail-closed in production) and apply strict `Content-Security-Policy` + SRI on `/docs`.
+- **JWT & Passwords:** Pin JWT signing algorithms in PyJWT and verify `token_use`. Hash passwords with Argon2id (`pwdlib[argon2]`) and preserve timing-safe verification for unknown accounts.
+- **Refresh Sessions & Cookies:** Rotate opaque refresh tokens on every refresh, revoke the token family on replay/reuse, and enforce `REFRESH_TOKEN_IDLE_DAYS` and `REFRESH_TOKEN_ABSOLUTE_DAYS`. Set refresh cookies with `HttpOnly`, mandatory `Secure` in production, and `SameSite`, backed by the `X-Requested-With` CSRF guard.
+- **RBAC & Rate Limiting:** Authorize against live database role/permission grants (never stale client claims) and enforce anti-privilege-escalation invariants. Rate-limit login by both IP and normalized account identifier; require shared Redis rate limiting across multiple replicas.
+
+## 3. API & Contract Governance (`/shadow-api`)
+
+- **Authoritative OpenAPI Source:** Register every route and policy in `src/app/api/registry.py` backed by explicit Pydantic DTOs. Compile and verify the OpenAPI spec (`/docs/openapi.json`) via `uv run --locked backend openapi` and `uv run --locked python scripts/verify.py`.
+- **Input & Output Contracts:** Reject unknown request fields (`extra="forbid"`), serialize via explicit Response DTOs (never raw SQLAlchemy ORM models, password hashes, or token hashes), and bound pagination (`limit <= 100`).
+- **Errors, Docs Gating & Idempotency:** Return leak-free 5xx error envelopes, gate `/docs` and `/docs/specs/*` behind `DOCS_ENABLED=false` in production, and design retryable mutations for idempotent handling.
+
+## 4. Database & Data Lifecycle (`/shadow-db`, `/shadow-data`)
+
+- **Independent Provider Histories:** Keep PostgreSQL (`migrations/postgresql/versions/`) and MySQL (`migrations/mysql/versions/`) Alembic histories strictly separate. Never edit or rewrite released revisions, and never auto-migrate or seed during HTTP startup.
+- **Lock-Safe Evolution:** Write future production migrations with `lock_timeout`, `CREATE INDEX CONCURRENTLY`, `NOT VALID` followed by `VALIDATE CONSTRAINT`, and Expand-Contract steps. Index foreign keys explicitly.
+- **Session & Transaction Hygiene:** Bind one `AsyncSession` per request/task (never share across concurrent tasks) and commit before returning success. Write required audit logs in the same DB transaction as the mutation, and keep storage/SMTP/network I/O outside open DB transactions.
+- **Seeding:** Keep `backend seed` idempotent and reject demo/placeholder admin passwords in production.
+
+## 5. Cache, Jobs, Realtime & Email (`/shadow-cache`, `/shadow-concurrency`, `/shadow-realtime`, `/shadow-email`)
+
+- **Caching:** Key cached responses by route path (including `{id}` params), query string, principal/role scope, and version/generation. Re-check authorization on sensitive cache hits, apply security headers on cached responses, set finite TTLs, avoid global single-row lock contention on unrelated writes, and never run `KEYS *` or `FLUSHDB`.
+- **Durable Email Outbox:** Enqueue email jobs inside the DB transaction and process via `uv run --locked backend worker` using `FOR UPDATE SKIP LOCKED` leases, full-jitter exponential backoff, bounded concurrency, and graceful `SIGTERM` draining.
+- **SSE Streams:** Send `X-Accel-Buffering: no` and `Cache-Control: no-cache, no-transform`, enforce per-user and per-instance connection caps, check active auth/revocation mid-stream, never pass long-lived JWTs in URL query strings, use short query sessions (no open tx while streaming), and abort open streams cleanly on `SIGTERM`.
+- **Email Safety:** Reject `\r`, `\n`, and `\0` in `From`, `To`, `Subject`, and notification titles. Enforce non-production sink/allowlist guards whenever `SMTP_ENABLED=true`, and never send SMTP synchronously inside a DB transaction.
+
+## 6. Operations & Containers (`/shadow-ops`)
+
+- Run `Dockerfile` as a non-root `USER`, pin base images, and never bake secrets into `Dockerfile` `ENV` layers.
+- Enforce `mem_limit`, `json-file` log rotation (`max-size`/`max-file`), and fail-closed `:?` credential interpolation in Compose manifests; never bind internal DB/Redis ports on `0.0.0.0` in production.
+- Use disposable test databases and owned resource names/labels with `try/finally` teardown; never run global Docker prunes or blanket process kills.
+
+## 7. Verification & Runtime Commands
+
+```sh
+# Service-free verification
+uv run --locked ruff format --check src tests scripts   # Formatting check
+uv run --locked ruff check .                            # Lint check
+uv run --locked pyright                                 # Strict typecheck
+uv run --locked backend openapi                         # Compile OpenAPI document
+uv run --locked python scripts/verify.py                # Full service-free gate (ruff + pyright + unit + openapi)
+
+# Database & runtime operations
+uv run --locked backend check-migrations                # Verify migrations against selected real DB
+TEST_DB_PROVIDER=postgresql TEST_DATABASE_URL=... uv run --locked pytest  # Full suite (disposable DB)
+uv run --locked backend migrate                         # Apply released Alembic revisions explicitly
+uv run --locked backend seed                            # Idempotent system seed
+uv run --locked backend serve                           # Start HTTP API
+uv run --locked backend worker                          # Run outbox email worker
+uv run --locked backend cleanup --dry-run               # Preview orphan upload cleanup
+```

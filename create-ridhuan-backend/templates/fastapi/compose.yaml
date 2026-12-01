@@ -1,6 +1,12 @@
 services:
   postgres:
     image: postgres:18.3-alpine
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-backend}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
@@ -25,6 +31,12 @@ services:
       context: .
       args:
         DB_PROVIDER: postgresql
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
     env_file: .env
     environment:
       DB_PROVIDER: postgresql
@@ -42,6 +54,12 @@ services:
       context: .
       args:
         DB_PROVIDER: postgresql
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
     env_file: .env
     environment:
       ENVIRONMENT: production
@@ -77,6 +95,12 @@ services:
     restart: unless-stopped
   redis:
     image: redis:8.6.1-alpine
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
     profiles:
     - redis
     ports:
@@ -96,6 +120,12 @@ services:
       context: .
       dockerfile: scripts/minio.Dockerfile
       target: server
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
     profiles:
     - s3
     command:
@@ -127,6 +157,12 @@ services:
       context: .
       dockerfile: scripts/minio.Dockerfile
       target: client
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
     profiles:
     - s3
     entrypoint:
@@ -148,6 +184,12 @@ services:
       context: .
       args:
         DB_PROVIDER: postgresql
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
     env_file: .env
     environment:
       ENVIRONMENT: production
@@ -170,6 +212,12 @@ services:
     stop_grace_period: 60s
   otel-collector:
     image: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector:0.162.0
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
     profiles:
     - telemetry
     command:

@@ -1,3 +1,9 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
 x-runtime: &runtime
   image: ${COMPOSE_PROJECT_NAME:-modular-springboot}-app:local
   env_file: .env
@@ -14,9 +20,11 @@ x-runtime: &runtime
     - uploads:/app/uploads
   mem_limit: 768m
   stop_grace_period: 35s
+  logging: *default-logging
 services:
   postgres:
     image: postgres:18@sha256:5a5a84b19854a9ffaa54082c166ff4ec27473a361e496e5ea167f298f2da9722
+    logging: *default-logging
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-backend}
       POSTGRES_USER: ${POSTGRES_USER:-backend}
@@ -74,6 +82,7 @@ services:
   redis:
     image: redis:8-alpine
     profiles: [redis]
+    logging: *default-logging
     ports: ["127.0.0.1:${REDIS_PORT:-6379}:6379"]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -87,6 +96,7 @@ services:
       dockerfile: scripts/minio.Dockerfile
       target: server
     profiles: [s3]
+    logging: *default-logging
     command: server /data --console-address :9001
     environment:
       MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID:-development}
@@ -100,6 +110,7 @@ services:
       dockerfile: scripts/minio.Dockerfile
       target: client
     profiles: [s3]
+    logging: *default-logging
     environment:
       S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-development}
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY}
@@ -110,6 +121,7 @@ services:
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.152.0@sha256:f41d7995565df3733b7568702073a9c490792f9c6ac60684fe6a4da21a313f8d
     profiles: [telemetry]
+    logging: *default-logging
     command: ["--config=/etc/otelcol/config.yaml"]
     volumes: ["./scripts/otel-collector.yaml:/etc/otelcol/config.yaml:ro"]
     mem_limit: 256m

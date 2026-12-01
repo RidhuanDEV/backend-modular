@@ -19,6 +19,7 @@ import {
   validateGoModule,
 } from "../dist/arguments.js";
 import { serializeEnvValue } from "../dist/scaffold/env.js";
+import { rewriteGoModuleReferences } from "../dist/scaffold/golang.js";
 const root = resolve(import.meta.dirname, "..");
 const scratch = await mkdtemp(join(tmpdir(), "ridhuan consumer with spaces-"));
 const keep = process.argv.includes("--keep");
@@ -284,6 +285,29 @@ try {
   assert.throws(() => validateGoModule("foo/../bar"));
   assert.throws(() => parseCliArgs(["--redis", "--no-redis"]));
   assert.throws(() => serializeEnvValue("line\nbreak"));
+  assert.equal(
+    rewriteGoModuleReferences(
+      'module github.com/RidhuanDEV/golang-backend\nimport "github.com/RidhuanDEV/golang-backend/internal/auth"\n`github.com/RidhuanDEV/golang-backend/internal/app`',
+      "github.com/RidhuanDEV/golang-backend",
+      "example.org/team/app",
+    ),
+    'module example.org/team/app\nimport "example.org/team/app/internal/auth"\n`example.org/team/app/internal/app`',
+  );
+  for (const unchanged of [
+    "https://github.com/RidhuanDEV/golang-backend",
+    "https://github.com/RidhuanDEV/golang-backend.git",
+    "https://github.com/RidhuanDEV/golang-backend/actions/workflows/ci.yml/badge.svg?branch=main",
+    "github.com/RidhuanDEV/golang-backend-extra",
+  ]) {
+    assert.equal(
+      rewriteGoModuleReferences(
+        unchanged,
+        "github.com/RidhuanDEV/golang-backend",
+        "example.org/team/app",
+      ),
+      unchanged,
+    );
+  }
   const baseFixtures = [
     ["express-typescript", "Custom.Express", 3000],
     ["nestjs", "Custom.Nest", 3000],
@@ -326,6 +350,19 @@ try {
       await readFile(join(project, "backend-template.json"), "utf8"),
     );
     assert.equal(marker.databaseProvider, database);
+    if (id === "golang") {
+      assert.equal(
+        marker.source.repository,
+        "https://github.com/RidhuanDEV/golang-backend.git",
+      );
+    }
+    assert.match(
+      env,
+      id === "dotnet"
+        ? /^Upload__AccessKey=[0-9a-f]{32}$/m
+        : /^S3_ACCESS_KEY_ID=[0-9a-f]{32}$/m,
+      `${id}/${database}: default S3 access key must be a random 32-char hex string`,
+    );
     const compose = await readFile(
       join(
         project,
@@ -381,6 +418,10 @@ try {
           `${directory}/.gitignore must be committable so a clone keeps the directory`,
         );
     assert(!files.includes("node_modules"));
+    assert(
+      !files.includes("template-manifest.json"),
+      `${id}/${database}: stale template-manifest.json must not remain in generated project`,
+    );
     const guide = await readFile(join(project, "GETTING-STARTED.md"), "utf8");
     assert.match(guide, /migrat/i);
     assert.match(guide, new RegExp(`localhost:${port}`));
@@ -503,6 +544,162 @@ try {
     await readFile(join(scratch, "custom-options/go.mod"), "utf8"),
     /^module example.org\/team\/custom-api/m,
   );
+  const customGoMain = await readFile(
+    join(scratch, "custom-options/cmd/api/main.go"),
+    "utf8",
+  );
+  assert.match(customGoMain, /"example\.org\/team\/custom-api\//);
+  assert.doesNotMatch(customGoMain, /github\.com\/RidhuanDEV\/golang-backend/);
+  const customGoProvenance = JSON.parse(
+    await readFile(join(scratch, "custom-options/backend-template.json"), "utf8"),
+  );
+  assert.equal(
+    customGoProvenance.source.repository,
+    "https://github.com/RidhuanDEV/golang-backend.git",
+  );
+  const customGoReadme = await readFile(
+    join(scratch, "custom-options/README.md"),
+    "utf8",
+  );
+  assert(
+    customGoReadme.includes("https://github.com/RidhuanDEV/golang-backend"),
+    "Go README must preserve upstream GitHub URLs",
+  );
+  assert.doesNotMatch(customGoReadme, /https:\/\/example\.org\/team\/custom-api/);
+  const customGoReference = await readFile(
+    join(scratch, "custom-options/docs/REFERENCE.md"),
+    "utf8",
+  );
+  assert(
+    customGoReference.includes("https://github.com/RidhuanDEV/golang-backend.git"),
+    "Go docs/REFERENCE.md must preserve upstream clone URL",
+  );
+
+  for (const [folder, javaPackage, expectedGroupId, topLevelDirs] of [
+    ["spring-parent-pkg", "com.example", "com", ["com"]],
+    [
+      "spring-child-pkg",
+      "com.example.backend.api",
+      "com.example.backend",
+      ["com"],
+    ],
+    ["spring-disjoint-pkg", "org.acme.app", "org.acme", ["org"]],
+  ]) {
+    run(process.execPath, [
+      executable,
+      folder,
+      "--template",
+      "springboot",
+      "--java-package",
+      javaPackage,
+      "--yes",
+      "--no-install",
+    ]);
+    const pkgPath = join(...javaPackage.split("."));
+    const appJava = await readFile(
+      join(scratch, folder, "src/main/java", pkgPath, "BackendApplication.java"),
+      "utf8",
+    );
+    assert.match(appJava, new RegExp(`^package ${javaPackage.replaceAll(".", "\\.")};$`, "m"));
+    assert.deepEqual(
+      await readdir(join(scratch, folder, "src/main/java")),
+      topLevelDirs,
+      `${folder}: unexpected leftover directories in src/main/java`,
+    );
+    assert.deepEqual(
+      await readdir(join(scratch, folder, "src/test/java")),
+      topLevelDirs,
+      `${folder}: unexpected leftover directories in src/test/java`,
+    );
+    assert((await readdir(join(scratch, folder, "src/test/java", pkgPath))).length > 0);
+    if (javaPackage === "com.example") {
+      assert(
+        !(await readdir(join(scratch, folder, "src/main/java/com/example"))).includes(
+          "backend",
+        ),
+        "spring-parent-pkg: original backend directory must not remain under com/example",
+      );
+    }
+    const pom = await readFile(join(scratch, folder, "pom.xml"), "utf8");
+    assert(pom.includes(`<groupId>${expectedGroupId}</groupId>`));
+    assert(pom.includes(`<mainClass>${javaPackage}.BackendApplication</mainClass>`));
+  }
+
+  const invalidS3Endpoint = command(
+    process.execPath,
+    [
+      executable,
+      "invalid-s3-endpoint",
+      "--template",
+      "express",
+      "--storage",
+      "s3",
+      "--s3-endpoint",
+      "not-a-url",
+      "--yes",
+      "--no-install",
+    ],
+    scratch,
+  );
+  assert.notEqual(invalidS3Endpoint.status, 0);
+  assert.match(
+    invalidS3Endpoint.stderr,
+    /S3 endpoint must be a valid HTTP\(S\) URL without credentials/,
+  );
+  assert.doesNotMatch(invalidS3Endpoint.stderr, /TypeError|Invalid URL/);
+  assert(!(await readdir(scratch)).includes("invalid-s3-endpoint"));
+
+  const invalidS3Docker = command(
+    process.execPath,
+    [
+      executable,
+      "invalid-s3-docker",
+      "--template",
+      "express",
+      "--storage",
+      "s3",
+      "--s3-docker-endpoint",
+      "ftp://objects.example.test",
+      "--yes",
+      "--no-install",
+    ],
+    scratch,
+  );
+  assert.notEqual(invalidS3Docker.status, 0);
+  assert.match(
+    invalidS3Docker.stderr,
+    /S3 Docker endpoint must be an HTTP\(S\) URL without credentials/,
+  );
+  assert(!(await readdir(scratch)).includes("invalid-s3-docker"));
+
+  const emptyEnvSecrets = command(
+    process.execPath,
+    [
+      executable,
+      "empty-env-secrets",
+      "--template",
+      "express",
+      "--storage",
+      "s3",
+      "--yes",
+      "--no-install",
+    ],
+    scratch,
+    false,
+    { RIDHUAN_DB_PASSWORD: "", RIDHUAN_S3_SECRET_KEY: "" },
+  );
+  assert.equal(
+    emptyEnvSecrets.status,
+    0,
+    `Empty env secret fallback failed: ${emptyEnvSecrets.stderr || emptyEnvSecrets.stdout}`,
+  );
+  const emptyEnvFile = await readFile(
+    join(scratch, "empty-env-secrets/.env"),
+    "utf8",
+  );
+  assert.match(emptyEnvFile, /^POSTGRES_PASSWORD=[A-Za-z0-9_-]{20,}$/m);
+  assert.match(emptyEnvFile, /^S3_SECRET_ACCESS_KEY=[A-Za-z0-9_-]{20,}$/m);
+  assert.match(emptyEnvFile, /^S3_ACCESS_KEY_ID=[0-9a-f]{32}$/m);
   const provider = [
     "provider-net",
     "--template",

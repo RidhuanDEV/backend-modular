@@ -90,15 +90,14 @@ final class NotificationController
             throw new ApiException(401, 'Missing access expiry');
         }
         // Validation and admission happen before response headers.
-        $handle = $this->slots->acquire();
+        $handles = $this->slots->acquire($actor->id);
         $deadline = min(
             time() + Settings::integer('backend.sse.seconds', 1, 840),
             $expiry,
         );
         $requestId = $request->attributes->get('requestId');
         if (!is_string($requestId)) {
-            flock($handle, LOCK_UN);
-            fclose($handle);
+            $this->slots->release($handles);
             throw new \LogicException('Missing request context');
         }
 
@@ -107,7 +106,7 @@ final class NotificationController
                 $actor,
                 $after,
                 $cursor,
-                $handle,
+                $handles,
                 $deadline,
                 $requestId,
             ): void {
@@ -183,14 +182,13 @@ final class NotificationController
                     );
                     Log::flushSharedContext();
                     DB::disconnect();
-                    flock($handle, LOCK_UN);
-                    fclose($handle);
+                    $this->slots->release($handles);
                 }
             },
             200,
             [
                 'Content-Type' => 'text/event-stream',
-                'Cache-Control' => 'no-cache',
+                'Cache-Control' => 'no-cache, no-transform',
                 'X-Accel-Buffering' => 'no',
             ],
         );

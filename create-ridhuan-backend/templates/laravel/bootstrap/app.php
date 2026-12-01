@@ -6,6 +6,7 @@ use App\Http\Middleware\ConfiguredProxies;
 use App\Http\Middleware\EndpointMiddleware;
 use App\Support\Http\ApiException;
 use App\Support\Http\ErrorEnvelope;
+use App\Support\Http\SecurityHeaders;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -92,6 +93,7 @@ $application = Application::configure(basePath: dirname(__DIR__))
             if ($status === 429) {
                 $response->headers->set('Retry-After', '60');
             }
+            SecurityHeaders::apply($response);
 
             return $response;
         });

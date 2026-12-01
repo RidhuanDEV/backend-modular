@@ -6,7 +6,14 @@ import { HttpError } from "../errors/http-error.js";
 const MAX_STREAMS_PER_USER = 4;
 const MAX_STREAMS_TOTAL = 128;
 const streamsByUser = new Map<string, number>();
+const activeStreams = new Set<() => void>();
 let streamsTotal = 0;
+
+export function closeAllNotificationStreams(): void {
+  for (const terminate of [...activeStreams]) {
+    terminate();
+  }
+}
 
 function acquireStreamSlot(userId: string): () => void {
   const current = streamsByUser.get(userId) ?? 0;
@@ -84,11 +91,13 @@ export async function serveNotifications<T extends NotificationEvent>(
   const close = (): void => {
     stop.abort();
   };
-  response.once("close", close);
-  const expiry = setTimeout(() => {
+  const terminate = (): void => {
     close();
     if (!response.destroyed) response.end();
-  }, lifetime);
+  };
+  activeStreams.add(terminate);
+  response.once("close", close);
+  const expiry = setTimeout(terminate, lifetime);
   const heartbeat = setInterval(() => {
     if (
       !stop.signal.aborted &&
@@ -123,6 +132,7 @@ export async function serveNotifications<T extends NotificationEvent>(
   } catch {
     report();
   } finally {
+    activeStreams.delete(terminate);
     release();
     sseConnection(-1);
     clearTimeout(expiry);

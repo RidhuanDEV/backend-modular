@@ -10,6 +10,7 @@ import (
 	"github.com/RidhuanDEV/golang-backend/internal/telemetry"
 	"github.com/google/uuid"
 	"log/slog"
+	"math/rand/v2"
 	"sync"
 	"time"
 )
@@ -20,6 +21,21 @@ type Sender func(context.Context, Payload) error
 func instant(value time.Time) sql.NullTime { return sql.NullTime{Time: value.UTC(), Valid: true} }
 
 var retries = []time.Duration{5 * time.Second, 30 * time.Second, 120 * time.Second, 600 * time.Second}
+
+func retryDelay(attempt int) time.Duration {
+	index := attempt - 1
+	if index < 0 {
+		index = 0
+	}
+	if index >= len(retries) {
+		index = len(retries) - 1
+	}
+	capDelay := retries[index]
+	if capDelay <= time.Second {
+		return capDelay
+	}
+	return time.Second + time.Duration(rand.Int64N(int64(capDelay-time.Second)+1))
+}
 
 type Worker struct {
 	Pool   db.Connection
@@ -118,14 +134,7 @@ func (w *Worker) deliver(ctx context.Context, job sqlc.EmailJob) error {
 			}
 			completed = instant(now)
 		} else {
-			index := int(job.Attempts) - 1
-			if index < 0 {
-				index = 0
-			}
-			if index >= len(retries) {
-				index = len(retries) - 1
-			}
-			available = now.Add(retries[index])
+			available = now.Add(retryDelay(int(job.Attempts)))
 		}
 		if err = q.CompleteEmail(finish, sqlc.CompleteEmailParams{ID: job.ID, Status: status, AvailableAt: instant(available), CompletedAt: completed}); err != nil {
 			return err

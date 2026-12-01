@@ -40,13 +40,29 @@ async function secret(
   supplied: string | undefined,
   auto: boolean,
 ): Promise<string> {
-  if (supplied !== undefined) return supplied;
+  if (supplied !== undefined && supplied.length > 0) return supplied;
   if (auto) return randomBytes(24).toString("base64url");
   const entered = await passwordPrompt({
     message: `${label} (empty generates a new secret)`,
     mask: "*",
   });
   return entered || randomBytes(24).toString("base64url");
+}
+function parseS3EndpointUrl(endpoint: string, label = "S3 endpoint"): URL {
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    throw new Error(`${label} must be a valid HTTP(S) URL without credentials`);
+  }
+  if (
+    !["http:", "https:"].includes(url.protocol) ||
+    url.username ||
+    url.password
+  ) {
+    throw new Error(`${label} must be an HTTP(S) URL without credentials`);
+  }
+  return url;
 }
 function emptyTarget(target: string): void {
   if (existsSync(target) && lstatSync(target).isSymbolicLink())
@@ -88,15 +104,8 @@ function validateAnswers(answers: ProjectAnswers): void {
     )
   )
     throw new Error("Invalid database host");
-  for (const endpoint of [answers.s3Endpoint, answers.s3DockerEndpoint]) {
-    const url = new URL(endpoint);
-    if (
-      !["http:", "https:"].includes(url.protocol) ||
-      url.username ||
-      url.password
-    )
-      throw new Error("S3 endpoint must be an HTTP(S) URL without credentials");
-  }
+  parseS3EndpointUrl(answers.s3Endpoint, "S3 endpoint");
+  parseS3EndpointUrl(answers.s3DockerEndpoint, "S3 Docker endpoint");
   if (!/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(answers.s3Bucket))
     throw new Error("Invalid S3 bucket name");
   if (
@@ -256,7 +265,7 @@ export async function runCli(): Promise<void> {
           automatic,
         )
       : `http://127.0.0.1:${descriptor.storagePort}`);
-  const selectedS3 = new URL(s3Endpoint);
+  const selectedS3 = parseS3EndpointUrl(s3Endpoint, "S3 endpoint");
   const isDefaultFixture =
     selectedS3.protocol === "http:" &&
     ["localhost", "127.0.0.1", "[::1]"].includes(selectedS3.hostname) &&
@@ -316,7 +325,7 @@ export async function runCli(): Promise<void> {
       args.s3AccessKey ??
       (await textPrompt(
         "S3 access key",
-        "development",
+        randomBytes(16).toString("hex"),
         automatic || uploadStorage !== "s3",
       )),
     s3SecretKey: await secret(

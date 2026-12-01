@@ -1,0 +1,70 @@
+# AGENTS.md — Modular NestJS Engineering Contract
+
+This repository is a standalone, modular **NestJS 12 + TypeScript + Prisma** backend supporting **PostgreSQL** and **MySQL**. Every AI agent and contributor must follow these rules.
+
+## 1. Engineering Discipline & Bootstrap (`/shadow-monarch`, `/shadow-bootstrap`)
+
+- **Strict TypeScript:** Keep `npm run typecheck` (`tsc --noEmit`) clean. Never introduce `any` or unsafe assertions (`as Type`, `!`); allow `unknown` strictly at external boundaries and narrow immediately via DTO validation or type guards.
+- **Architectural Boundaries:** Trace `endpoint.registry.ts -> controller -> class DTO -> service -> platform adapter -> Prisma schema -> migration` before editing. Controllers handle HTTP via validated class DTOs, services own use cases and transactions, and `src/platform/` owns external I/O.
+- **Minimal Reversible Changes & Dead Code Hygiene:** Keep diffs surgical and remove unused imports, DTOs, providers, helpers, and dead code during every change.
+- **Read-Only Git Default:** Never run unrequested `commit`, `push`, `merge`, `rebase`, `reset --hard`, or `clean -fd`.
+- **Fail-Fast Startup Config:** Validate environment variables in `src/config/` at startup and reject placeholder secrets (case-insensitively) in production. Store all instants in UTC and format only at presentation boundaries.
+- **Observability & Lifecycle:** Emit structured JSON logs with `X-Request-ID` propagation and recursive secret/PII/cookie redaction (zero raw `console.log` in request paths). Keep `/health`, `/live`, and `/ready` separate and drain HTTP/workers cleanly on `SIGTERM`.
+- **Honest Readiness Tiers:** Report status strictly as `IMPLEMENTED -> VERIFIED-LOCAL -> REVIEWED -> READY-TO-MERGE` with exact commands, exit codes, and `PASS | FAIL | NOT_RUN | BLOCKED | NOT_APPLICABLE` surfaces. Never infer DB or production readiness from service-free checks alone.
+
+## 2. Security & Authentication (`/shadow-sec`, `/shadow-auth`)
+
+- **OWASP ASVS 5.0 Baseline:** Use parameterized Prisma queries only (zero string-interpolated SQL). Enforce canonical path containment for local storage and magic-byte + MIME + size validation on uploads.
+- **Browser & Docs Defenses:** Configure exact-origin CORS (fail-closed in production) and apply strict `Content-Security-Policy` + SRI on `/docs`.
+- **JWT & Passwords:** Pin JWT signing algorithms and verify `token_use`. Hash passwords with strong bcrypt cost and preserve timing-safe verification for unknown accounts.
+- **Refresh Sessions & Cookies:** Rotate opaque refresh tokens on every refresh, revoke the token family on replay/reuse, and enforce `REFRESH_TOKEN_IDLE_DAYS` and `REFRESH_TOKEN_ABSOLUTE_DAYS`. Set refresh cookies with `HttpOnly`, mandatory `Secure` in production, and `SameSite`, backed by the `X-Requested-With` CSRF guard.
+- **RBAC & Rate Limiting:** Authorize against live database role/permission grants (never stale client claims) and enforce anti-privilege-escalation invariants. Rate-limit login by both IP and normalized account identifier; require shared Redis rate limiting across multiple replicas.
+
+## 3. API & Contract Governance (`/shadow-api`)
+
+- **Authoritative OpenAPI Source:** Register every HTTP route in `src/common/endpoint/endpoint.registry.ts` using `@Endpoint` and define contracts with `class-validator`, `class-transformer`, `ValidationPipe`, and `@nestjs/swagger` (do not add Zod or JSDoc API contracts). Export with `npm run api-docs` and check with `npm run verify:contract`.
+- **Input & Output Contracts:** Reject unknown request fields (`forbidNonWhitelisted`), serialize via explicit Response DTOs (never raw Prisma entities, password hashes, or token hashes), and bound pagination (`limit <= 100`).
+- **Errors, Docs Gating & Idempotency:** Return leak-free 5xx error envelopes, gate `/docs` and `/docs/specs/*` behind `DOCS_ENABLED=false` in production, and design retryable mutations for idempotent handling.
+
+## 4. Database & Data Lifecycle (`/shadow-db`, `/shadow-data`)
+
+- **Independent Provider Histories:** Keep PostgreSQL (`prisma/migrations/`) and MySQL (`prisma/mysql/`) histories strictly separate. Never edit or rewrite released migrations, and never auto-migrate or seed during HTTP startup.
+- **Lock-Safe Evolution:** Write future production migrations with `lock_timeout`, `CREATE INDEX CONCURRENTLY`, `NOT VALID` followed by `VALIDATE CONSTRAINT`, and Expand-Contract steps. Index foreign keys explicitly.
+- **Transaction Boundaries:** Commit required audit logs in the same Prisma `$transaction` as the business mutation. Keep local/S3 storage, SMTP, and external HTTP I/O outside open DB transactions.
+- **Seeding:** Keep `src/tools/seed.ts` idempotent and reject demo/placeholder admin passwords in production.
+
+## 5. Cache, Jobs, Realtime & Email (`/shadow-cache`, `/shadow-concurrency`, `/shadow-realtime`, `/shadow-email`)
+
+- **Caching:** Key cached responses by route path (including `{id}` params), query string, principal/role scope, and version/generation. Re-check authorization on sensitive cache hits, apply security headers on cached responses, set finite TTLs, avoid global single-row lock contention on unrelated writes, and never run `KEYS *` or `FLUSHDB`.
+- **Durable Email Outbox:** Enqueue email jobs inside the DB transaction and process via `npm run worker` using `FOR UPDATE SKIP LOCKED` leases, full-jitter exponential backoff, bounded concurrency, and graceful `SIGTERM` draining.
+- **SSE Streams:** Send `X-Accel-Buffering: no` and `Cache-Control: no-cache, no-transform`, enforce per-user and per-instance connection caps, check active auth/revocation mid-stream, never pass long-lived JWTs in URL query strings, use short DB reads (no open tx while streaming), and abort open streams cleanly on `SIGTERM`.
+- **Email Safety:** Reject `\r`, `\n`, and `\0` in `From`, `To`, `Subject`, and notification titles. Enforce non-production sink/allowlist guards whenever `SMTP_ENABLED=true`, and never send SMTP synchronously inside a DB transaction.
+
+## 6. Operations & Containers (`/shadow-ops`)
+
+- Run `Dockerfile` as a non-root `USER`, pin base images, and never bake secrets into `Dockerfile` `ENV` layers.
+- Enforce `mem_limit`, `json-file` log rotation (`max-size`/`max-file`), and fail-closed `:?` credential interpolation in Compose manifests; never bind internal DB/Redis ports on `0.0.0.0` in production.
+- Use disposable test databases and owned resource names/labels with `try/finally` teardown; never run global Docker prunes or blanket process kills.
+
+## 7. Verification & Runtime Commands
+
+```sh
+# Service-free verification
+npm run format:check          # Prettier formatting check
+npm run build                 # prisma generate + nest build
+npm run typecheck             # Strict tsc --noEmit
+npm run prisma:validate       # Validate Prisma schema
+npm run api-docs              # Export openapi.json from live NestJS DocsService
+npm run verify:contract       # Verify endpoint registry and OpenAPI contract
+npm run verify:template       # Full service-free gate (build + typecheck + prisma + contract + unit)
+
+# Database, optional services & runtime operations
+npm run test:database         # Real PostgreSQL/MySQL integration suite (disposable DB required)
+npm run test:redis            # Optional Redis integration suite
+npm run test:s3               # Optional S3 integration suite
+npm run prisma:migrate:deploy # Apply released migrations explicitly
+npm run seed                  # Idempotent system seed
+npm start                     # Start compiled HTTP API
+npm run worker                # Run outbox email worker
+npm run uploads:cleanup       # Run orphan upload cleanup (dry-run first)
+```

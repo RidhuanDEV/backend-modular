@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { readFile, writeFile, mkdir, rename, readdir, chmod } from "node:fs/promises";
-import { join } from "node:path";
+import { readFile, writeFile, mkdir, rename, readdir, rmdir, chmod } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
 import type { ProjectAnswers, ScaffoldResult } from "../types.js";
 import { copyTemplate } from "./files.js";
 import { replaceEnv, databaseEnv, composeProfiles, environmentFile } from "./env.js";
@@ -25,6 +25,18 @@ async function renameJava(root: string, namespace: string): Promise<void> {
     }
   }
 }
+async function pruneEmptyParents(directory: string, stopAt: string): Promise<void> {
+  const boundary = resolve(stopAt);
+  let current = resolve(directory);
+  while (current !== boundary) {
+    const entries = await readdir(current);
+    if (entries.length > 0) break;
+    await rmdir(current);
+    const parent = dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+}
 export async function scaffoldSpringboot(source: string, answers: ProjectAnswers): Promise<ScaffoldResult> {
   validateJavaPackage(answers.javaPackage);
   await copyTemplate(source, answers);
@@ -34,8 +46,13 @@ export async function scaffoldSpringboot(source: string, answers: ProjectAnswers
     await renameJava(base, answers.javaPackage);
     const original = join(base, "com", "example", "backend");
     const renamed = join(base, ...answers.javaPackage.split("."));
-    await mkdir(join(renamed, ".."), { recursive: true });
-    if (original !== renamed) await rename(original, renamed);
+    if (resolve(original) !== resolve(renamed)) {
+      const staging = join(base, `.package-move-${randomBytes(8).toString("hex")}`);
+      await rename(original, staging);
+      await pruneEmptyParents(dirname(original), base);
+      await mkdir(dirname(renamed), { recursive: true });
+      await rename(staging, renamed);
+    }
   }
   await renameJava(join(answers.targetDirectory, "src", "main", "resources", "templates"), answers.javaPackage);
   const pom = join(answers.targetDirectory, "pom.xml");

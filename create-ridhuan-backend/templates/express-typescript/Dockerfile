@@ -2,16 +2,14 @@ FROM node:24.15.0-alpine AS builder
 WORKDIR /app
 ARG DB_PROVIDER=postgresql
 ENV DB_PROVIDER=$DB_PROVIDER
-ENV DATABASE_URL=${DB_PROVIDER}://build:build@localhost/build
-ENV JWT_SECRET=build_only_secret_do_not_use_at_runtime_1234567890
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY prisma ./prisma
 COPY prisma.config.ts ./
-RUN npx prisma generate
+RUN DATABASE_URL="${DB_PROVIDER}://build:build@localhost/build" npx prisma generate
 COPY tsconfig.json ./
 COPY src ./src
-RUN npm run build
+RUN DATABASE_URL="${DB_PROVIDER}://build:build@localhost/build" JWT_SECRET="build_only_secret_do_not_use_at_runtime_1234567890" npm run build
 
 FROM node:24.15.0-alpine
 WORKDIR /app

@@ -1,5 +1,5 @@
 import { ForbiddenException } from "@nestjs/common";
-import type { Prisma } from "../../generated/prisma/client";
+import { Prisma } from "../../generated/prisma/client";
 import { endpointRegistry } from "../endpoint/endpoint.registry";
 
 type Reader = Pick<Prisma.TransactionClient, "role" | "rolePermission">;
@@ -100,10 +100,12 @@ export async function guardSystemPermissionHolders(
   tx: Prisma.TransactionClient,
 ): Promise<() => Promise<void>> {
   const names = [...SYSTEM_PERMISSIONS];
-  // Names come from the endpoint registry, never from input.
-  await tx.$queryRawUnsafe(
-    `SELECT id FROM permissions WHERE name IN (${names.map((name) => `'${name}'`).join(",")}) FOR UPDATE`,
-  );
+  // Names come from the endpoint registry; still bound via Prisma.sql parameters.
+  if (names.length > 0) {
+    await tx.$queryRaw(
+      Prisma.sql`SELECT id FROM permissions WHERE name IN (${Prisma.join(names)}) FOR UPDATE`,
+    );
+  }
   const unheld = async () =>
     (
       await tx.permission.findMany({

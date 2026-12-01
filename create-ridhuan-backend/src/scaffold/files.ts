@@ -44,6 +44,7 @@ export async function copyTemplate(source: string, answers: ProjectAnswers): Pro
     if (normalized !== text) await writeFile(path, normalized);
   }
   await writeFile(join(answers.targetDirectory, "backend-template.json"), JSON.stringify({ schemaVersion: 1, template: answers.templateId, databaseProvider: answers.databaseProvider, source: manifest.source }, null, 2) + "\n", { flag: "wx" });
+  await unlink(join(answers.targetDirectory, "template-manifest.json"));
   return manifest;
 }
 export async function updateNodePackage(target: string, name: string): Promise<void> {
@@ -59,13 +60,22 @@ export async function updateNodePackage(target: string, name: string): Promise<v
     await writeFile(join(target, file), `${JSON.stringify(record, null, 2)}\n`);
   }
 }
-export async function transformText(dir: string, transform: (content: string, name: string) => string): Promise<void> {
+export async function transformText(
+  dir: string,
+  transform: (content: string, name: string, relativePath: string) => string,
+  rootDir: string = dir,
+): Promise<void> {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) await transformText(path, transform);
-    else if (entry.isFile() && /\.(go|cs|csproj|slnx|props|json|ya?ml|md|sh|ps1|py|example)$/.test(entry.name) || entry.isFile() && ["go.mod", "Dockerfile", "Makefile"].includes(entry.name)) {
+    if (entry.isDirectory()) {
+      await transformText(path, transform, rootDir);
+      continue;
+    }
+    const relativePath = relative(rootDir, path).replaceAll("\\", "/");
+    if (relativePath === "backend-template.json" || relativePath === "template-manifest.json") continue;
+    if (entry.isFile() && (/\.(go|cs|csproj|slnx|props|json|ya?ml|md|sh|ps1|py|example)$/.test(entry.name) || ["go.mod", "Dockerfile", "Makefile"].includes(entry.name))) {
       const text = await readFile(path, "utf8");
-      const transformed = transform(text, entry.name);
+      const transformed = transform(text, entry.name, relativePath);
       if (text !== transformed) await writeFile(path, transformed);
     }
   }

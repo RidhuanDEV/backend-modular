@@ -172,6 +172,60 @@ public sealed class HttpContractTests
     }
 
     [TestMethod]
+    public async Task EnforcesPasswordMaxLengthCspAndExplicitCors()
+    {
+        await using var host = new TestHost();
+        using var client = host.CreateClient();
+
+        using var tooLong = await client.PostAsJsonAsync(
+            "/api/auth/register",
+            new { email = "longpass@example.test", password = new string('a', 129) }
+        );
+        Assert.AreEqual(HttpStatusCode.BadRequest, tooLong.StatusCode);
+
+        using var live = await client.GetAsync("/live");
+        Assert.AreEqual(
+            "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+            live.Headers.GetValues("Content-Security-Policy").Single()
+        );
+
+        using var docs = await client.GetAsync("/docs");
+        Assert.AreEqual(
+            "default-src 'self'; frame-ancestors 'none'; base-uri 'self'",
+            docs.Headers.GetValues("Content-Security-Policy").Single()
+        );
+
+        using var preflight = new HttpRequestMessage(HttpMethod.Options, "/api/auth/login");
+        preflight.Headers.Add("Origin", "http://localhost:5173");
+        preflight.Headers.Add("Access-Control-Request-Method", "POST");
+        preflight.Headers.Add("Access-Control-Request-Headers", "X-Unlisted-Custom-Header");
+        using var preflightRes = await client.SendAsync(preflight);
+        var allowedHeaders = preflightRes.Headers.TryGetValues(
+            "Access-Control-Allow-Headers",
+            out var values
+        )
+            ? string.Join(",", values)
+            : "";
+        Assert.IsFalse(
+            allowedHeaders.Contains("X-Unlisted-Custom-Header", StringComparison.OrdinalIgnoreCase),
+            allowedHeaders
+        );
+        StringAssert.Contains(allowedHeaders, "Authorization");
+    }
+
+    [TestMethod]
+    [DataRow("replace_me_with_a_32_character_secret_1234")]
+    [DataRow("example_jwt_secret_for_development_123456")]
+    [DataRow("change_this_secret_before_deployment_1234")]
+    public async Task RejectsPlaceholderJwtSecrets(string secret)
+    {
+        await using var host = new TestHost(
+            new Dictionary<string, string?> { ["Jwt:Secret"] = secret }
+        );
+        Assert.Throws<Exception>(() => host.CreateClient());
+    }
+
+    [TestMethod]
     public void UnknownPolicyAndUnsupportedRequiredGetFailStartup()
     {
         foreach (

@@ -55,7 +55,7 @@ foreach (var p in await db.Permissions.ToArrayAsync(ct))
                 PermissionId = p.Id,
             }
         );
-var email = Environment.GetEnvironmentVariable("Bootstrap__Email");
+var email = Environment.GetEnvironmentVariable("Bootstrap__Email")?.Trim().ToLowerInvariant();
 var password = Environment.GetEnvironmentVariable("Bootstrap__Password");
 if (
     !string.IsNullOrWhiteSpace(email)

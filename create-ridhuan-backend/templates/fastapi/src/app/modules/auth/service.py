@@ -56,7 +56,7 @@ async def register(ctx: Context, dto: Register) -> AuthUser:
     ctx.session.add(user)
     await ctx.session.flush()
     response = public_user(user)
-    await ctx.commit(user.id, after=response, actor=user.id)
+    await ctx.commit(user.id, after=response, invalidate_cache=False, actor=user.id)
     return response
 
 

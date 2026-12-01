@@ -15,8 +15,13 @@ final class CreateNotificationRequest extends BackendRequest
     {
         return [
             'recipientId' => ['required', 'uuid'],
-            // Titles become email subjects: line breaks are rejected to prevent header injection.
-            'title' => ['required', 'string', 'max:160', 'not_regex:/[\r\n]/'],
+            // Titles become email subjects: line breaks and NUL bytes are rejected to prevent header injection.
+            'title' => [
+                'required',
+                'string',
+                'max:160',
+                'not_regex:/[\r\n\0]/',
+            ],
             'body' => ['required', 'string', 'max:4000'],
             'sendEmail' => ['sometimes', 'boolean'],
         ];

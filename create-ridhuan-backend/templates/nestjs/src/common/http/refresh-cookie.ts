@@ -1,14 +1,14 @@
 import { BadRequestException, ForbiddenException } from "@nestjs/common";
-import type { Request, Response } from "express";
+import type { CookieOptions, Request, Response } from "express";
 import type { AppConfig } from "../../config/env.validation";
 
 const COOKIE_PATH = "/api/auth";
-// Matches the refresh token lifetime; the server still enforces the real expiry.
-const COOKIE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+const MS_PER_DAY = 86_400_000;
 
 type CookieConfig = Pick<
   AppConfig,
   | "REFRESH_TOKEN_TRANSPORT"
+  | "REFRESH_TOKEN_IDLE_DAYS"
   | "REFRESH_COOKIE_NAME"
   | "REFRESH_COOKIE_SAMESITE"
   | "REFRESH_COOKIE_DOMAIN"
@@ -42,13 +42,15 @@ export class RefreshCookie {
 
   /** Sets the cookie and strips the token from the body in cookie mode. */
   issue(
-    response: Response,
+    response: {
+      cookie(name: string, val: string, options: CookieOptions): unknown;
+    },
     tokens: { token: string; refreshToken: string },
   ): { token: string; refreshToken?: string } {
     if (!this.enabled) return tokens;
     response.cookie(this.config.REFRESH_COOKIE_NAME, tokens.refreshToken, {
       ...this.options(),
-      maxAge: COOKIE_MAX_AGE_MS,
+      maxAge: this.config.REFRESH_TOKEN_IDLE_DAYS * MS_PER_DAY,
     });
     return { token: tokens.token };
   }

@@ -1,5 +1,14 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using ModularBackend.Api.Controllers;
+using ModularBackend.Api.Endpoints;
 using ModularBackend.Application;
 using ModularBackend.Domain;
+using ModularBackend.Infrastructure.Configuration;
+using ModularBackend.Infrastructure.Mail;
 using ModularBackend.Infrastructure.Persistence;
 using ModularBackend.Infrastructure.Security;
 
@@ -78,5 +87,84 @@ public sealed class SecurityTests
     {
         Assert.IsFalse(UploadService.ValidSignature("hello"u8, "image/png"));
         Assert.IsTrue(UploadService.ValidSignature("%PDF-test"u8, "application/pdf"));
+    }
+
+    [TestMethod]
+    public void SseStreamLimiterEnforcesPerUserAndGlobalCaps()
+    {
+        var limiter = new NotificationStreamLimiter();
+        var userA = Guid.NewGuid();
+        for (var i = 0; i < NotificationStreamLimiter.MaxPerUser; i++)
+            Assert.IsTrue(limiter.TryAcquire(userA, out _));
+        Assert.IsFalse(limiter.TryAcquire(userA, out var userStatus));
+        Assert.AreEqual(429, userStatus);
+
+        limiter.Release(userA);
+        Assert.IsTrue(limiter.TryAcquire(userA, out _));
+
+        var remaining = NotificationStreamLimiter.MaxGlobal - NotificationStreamLimiter.MaxPerUser;
+        for (var i = 0; i < remaining; i++)
+            Assert.IsTrue(limiter.TryAcquire(Guid.NewGuid(), out _));
+
+        Assert.IsFalse(limiter.TryAcquire(Guid.NewGuid(), out var globalStatus));
+        Assert.AreEqual(503, globalStatus);
+    }
+
+    [TestMethod]
+    public void RefreshCookiesDeriveMaxAgeAndRequireSecureInProduction()
+    {
+        var dev = new StubEnvironment("Development");
+        var prod = new StubEnvironment("Production");
+        var cfg = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?> { ["RefreshToken:IdleDays"] = "14" }
+            )
+            .Build();
+        var cookies = new RefreshCookies(cfg, dev);
+        Assert.AreEqual(TimeSpan.FromDays(14), cookies.MaxAge);
+
+        var insecureProdCfg = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?> { ["RefreshCookie:Secure"] = "false" }
+            )
+            .Build();
+        Assert.ThrowsExactly<InvalidOperationException>(() =>
+            new RefreshCookies(insecureProdCfg, prod)
+        );
+    }
+
+    [TestMethod]
+    public async Task SmtpSenderRejectsCrlfAndSuppressesNonProdExternalRecipients()
+    {
+        var sender = new SmtpNotificationSender(
+            Options.Create(
+                new SmtpOptions
+                {
+                    Enabled = true,
+                    Host = "smtp.external.invalid",
+                    From = "sender@example.test",
+                }
+            ),
+            new StubEnvironment("Development"),
+            NullLogger<SmtpNotificationSender>.Instance
+        );
+        await Assert.ThrowsExactlyAsync<ArgumentException>(() =>
+            sender.SendAsync(
+                "recipient@example.test",
+                "Bad\r\nBcc: evil@example.test",
+                "Body",
+                CancellationToken.None
+            )
+        );
+        // Non-production external recipient is suppressed without attempting network connect.
+        await sender.SendAsync("real.user@gmail.com", "Hello", "Body", CancellationToken.None);
+    }
+
+    private sealed class StubEnvironment(string environmentName) : IHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = environmentName;
+        public string ApplicationName { get; set; } = "Test";
+        public string ContentRootPath { get; set; } = "";
+        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
     }
 }

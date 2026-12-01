@@ -16,10 +16,13 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @Service
 public class NotificationStreams {
+  private static final int MAX_PER_USER = 2;
+
   private final NotificationService service;
   private final Clock clock;
   private final StreamTransport transport;
   private final Semaphore budget = new Semaphore(16);
+  private final Map<UUID, Integer> perUser = new HashMap<>();
   private final ExecutorService executor =
       new ThreadPoolExecutor(16, 16, 0, TimeUnit.SECONDS, new SynchronousQueue<>());
   private final Set<SseEmitter> active = ConcurrentHashMap.newKeySet();
@@ -40,10 +43,16 @@ public class NotificationStreams {
       UUID actor, @Nullable UUID cursor, Instant expiry, HttpServletRequest request) {
     long start = service.cursor(actor, cursor);
     var connection = transport.bind(request);
-    if (!budget.tryAcquire()) throw new ApiException(503, "Stream connection limit reached");
+    if (!acquireUser(actor))
+      throw new ApiException(429, "Per-user stream connection limit reached");
+    if (!budget.tryAcquire()) {
+      releaseUser(actor);
+      throw new ApiException(503, "Stream connection limit reached");
+    }
     long lifetime = Math.min(840000, Duration.between(clock.instant(), expiry).toMillis());
     if (lifetime <= 0) {
       budget.release();
+      releaseUser(actor);
       throw ApiException.unauthorized();
     }
     SseEmitter emitter = new SseEmitter(lifetime);
@@ -54,6 +63,7 @@ public class NotificationStreams {
           if (done.compareAndSet(false, true)) {
             active.remove(emitter);
             budget.release();
+            releaseUser(actor);
           }
         };
     emitter.onCompletion(finish);
@@ -111,6 +121,23 @@ public class NotificationStreams {
       throw new ApiException(503, "Stream connection limit reached");
     }
     return emitter;
+  }
+
+  private boolean acquireUser(UUID actor) {
+    synchronized (perUser) {
+      int current = perUser.getOrDefault(actor, 0);
+      if (current >= MAX_PER_USER) return false;
+      perUser.put(actor, current + 1);
+      return true;
+    }
+  }
+
+  private void releaseUser(UUID actor) {
+    synchronized (perUser) {
+      int current = perUser.getOrDefault(actor, 0);
+      if (current <= 1) perUser.remove(actor);
+      else perUser.put(actor, current - 1);
+    }
   }
 
   @PreDestroy

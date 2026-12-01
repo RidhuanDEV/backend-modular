@@ -58,7 +58,10 @@ final class UploadService
         if (
             !in_array(
                 $mime,
-                explode(',', Settings::string('backend.upload.mime')),
+                array_map(
+                    'trim',
+                    explode(',', Settings::string('backend.upload.mime')),
+                ),
                 true,
             ) ||
             $file->getSize() > Settings::integer('backend.upload.max', 1)

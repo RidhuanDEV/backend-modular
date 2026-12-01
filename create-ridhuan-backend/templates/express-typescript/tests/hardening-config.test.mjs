@@ -89,3 +89,55 @@ test("refresh lifetimes are configurable and validated at startup", () => {
   ])
     assert.notEqual(sessionStartup(idle, absolute).status, 0);
 });
+
+test("refresh cookie maxAge derives from REFRESH_TOKEN_IDLE_DAYS and production requires secure cookies", () => {
+  const maxAgeRun = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `const { issueTokens, refreshCookieMaxAgeMs } = await import("./dist/core/http/refresh-cookie.js");
+       let captured;
+       const res = { cookie: (_name, _val, opts) => { captured = opts; } };
+       issueTokens(res, { token: "t", refreshToken: "r" });
+       if (refreshCookieMaxAgeMs() !== 7 * 86_400_000 || captured?.maxAge !== 7 * 86_400_000) process.exit(2);`,
+    ],
+    {
+      cwd,
+      encoding: "utf8",
+      windowsHide: true,
+      env: {
+        ...process.env,
+        NODE_ENV: "test",
+        DB_PROVIDER: "postgresql",
+        DATABASE_URL: "postgresql://fixture:fixture@localhost:5432/fixture",
+        JWT_SECRET: "identifier_fixture_secret_0123456789abcdef",
+        REFRESH_TOKEN_TRANSPORT: "cookie",
+        REFRESH_TOKEN_IDLE_DAYS: "7",
+        REFRESH_TOKEN_ABSOLUTE_DAYS: "14",
+      },
+    },
+  );
+  assert.equal(maxAgeRun.status, 0, maxAgeRun.stderr);
+
+  const prodInsecureCookie = spawnSync(
+    process.execPath,
+    ["--input-type=module", "-e", 'await import("./dist/config/env.js");'],
+    {
+      cwd,
+      encoding: "utf8",
+      windowsHide: true,
+      env: {
+        ...process.env,
+        NODE_ENV: "production",
+        CORS_ORIGINS: "https://app.example.test",
+        DB_PROVIDER: "postgresql",
+        DATABASE_URL: "postgresql://fixture:fixture@localhost:5432/fixture",
+        JWT_SECRET: "prod_fixture_secret_0123456789abcdef012345",
+        REFRESH_COOKIE_SECURE: "false",
+      },
+    },
+  );
+  assert.notEqual(prodInsecureCookie.status, 0);
+  assert.match(prodInsecureCookie.stderr, /REFRESH_COOKIE_SECURE/);
+});

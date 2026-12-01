@@ -9,13 +9,63 @@ using ModularBackend.Infrastructure.Observability;
 
 namespace ModularBackend.Api.Controllers;
 
+public sealed class NotificationStreamLimiter
+{
+    public const int MaxPerUser = 2;
+    public const int MaxGlobal = 32;
+
+    private readonly Lock sync = new();
+    private readonly Dictionary<Guid, int> byUser = [];
+    private int total;
+
+    public bool TryAcquire(Guid actorId, out int statusCode)
+    {
+        lock (sync)
+        {
+            if (byUser.TryGetValue(actorId, out var count) && count >= MaxPerUser)
+            {
+                statusCode = StatusCodes.Status429TooManyRequests;
+                return false;
+            }
+            if (total >= MaxGlobal)
+            {
+                statusCode = StatusCodes.Status503ServiceUnavailable;
+                return false;
+            }
+            byUser[actorId] = count + 1;
+            total++;
+            statusCode = 0;
+            return true;
+        }
+    }
+
+    public void Release(Guid actorId)
+    {
+        lock (sync)
+        {
+            if (byUser.TryGetValue(actorId, out var count))
+            {
+                if (count > 1)
+                    byUser[actorId] = count - 1;
+                else
+                    byUser.Remove(actorId);
+            }
+            if (total > 0)
+                total--;
+        }
+    }
+}
+
 [ApiController, Route("api/notifications")]
 public sealed class NotificationsController(
     NotificationService service,
     EndpointRegistry registry,
+    NotificationStreamLimiter streamLimiter,
     ILogger<NotificationsController> logger
 ) : ControllerBase
 {
+    private static readonly JsonSerializerOptions StreamJson = new(JsonSerializerDefaults.Web);
+
     private OperationContext Context =>
         EndpointFilter.Context(HttpContext, registry.Get(HttpContext));
 
@@ -88,68 +138,84 @@ public sealed class NotificationsController(
             rawCursor.Length == 0 ? null : Guid.Parse(rawCursor),
             ct
         );
-        Response.StatusCode = 200;
-        Response.Headers.ContentType = "text/event-stream";
-        Response.Headers.CacheControl = "no-cache, no-transform";
-        Response.Headers["X-Accel-Buffering"] = "no";
-        await Response.StartAsync(ct);
-        using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        lifetime.CancelAfter(
-            TimeSpan.FromMinutes(14) < expiresAt - TimeProvider.System.GetUtcNow()
-                ? TimeSpan.FromMinutes(14)
-                : TimeSpan.FromTicks(
-                    Math.Max(1, (expiresAt - TimeProvider.System.GetUtcNow()).Ticks)
-                )
-        );
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(3));
-        var lastHeartbeat = TimeProvider.System.GetUtcNow();
-        BackendTelemetry.Sse.Add(1);
+        if (!streamLimiter.TryAcquire(actorId, out var rejectionStatus))
+            throw new ApiException(
+                rejectionStatus,
+                rejectionStatus == StatusCodes.Status429TooManyRequests
+                    ? "Too many notification streams"
+                    : "Notification stream capacity reached"
+            );
         try
         {
-            do
-            {
-                var rows = await service.StreamBatchAsync(
-                    actorId,
-                    cursor,
-                    lifetime.Token,
-                    unreadOnly
-                );
-                if (rows is null)
-                    break;
-                foreach (var row in rows)
-                {
-                    await Response.WriteAsync(
-                        $"id: {row.Item.Id}\nevent: notification\ndata: {JsonSerializer.Serialize(row.Item, new JsonSerializerOptions(JsonSerializerDefaults.Web))}\n\n",
-                        lifetime.Token
-                    );
-                    await Response.Body.FlushAsync(lifetime.Token);
-                    cursor = row.Sequence;
-                }
-                if (TimeProvider.System.GetUtcNow() - lastHeartbeat >= TimeSpan.FromSeconds(15))
-                {
-                    await Response.WriteAsync(": heartbeat\n\n", lifetime.Token);
-                    lastHeartbeat = TimeProvider.System.GetUtcNow();
-                }
-                await Response.Body.FlushAsync(lifetime.Token);
-                if (rows.Count == 50)
-                    continue;
-                if (!await timer.WaitForNextTickAsync(lifetime.Token))
-                    break;
-            } while (!lifetime.IsCancellationRequested);
-        }
-        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
-        catch (Exception ex) when (ex is DbException || ex.InnerException is DbException)
-        {
-            // Headers have already been sent. End the stream cleanly so the
-            // client can resume from its last UUID once persistence recovers.
-            logger.LogWarning(
-                "Notification stream closed: persistence unavailable; {ErrorType}",
-                ex.GetType().Name
+            Response.StatusCode = 200;
+            Response.Headers.ContentType = "text/event-stream";
+            Response.Headers.CacheControl = "no-cache, no-transform";
+            Response.Headers["X-Accel-Buffering"] = "no";
+            await Response.StartAsync(ct);
+            using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            lifetime.CancelAfter(
+                TimeSpan.FromMinutes(14) < expiresAt - TimeProvider.System.GetUtcNow()
+                    ? TimeSpan.FromMinutes(14)
+                    : TimeSpan.FromTicks(
+                        Math.Max(1, (expiresAt - TimeProvider.System.GetUtcNow()).Ticks)
+                    )
             );
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(3));
+            var lastHeartbeat = TimeProvider.System.GetUtcNow();
+            BackendTelemetry.Sse.Add(1);
+            try
+            {
+                do
+                {
+                    var rows = await service.StreamBatchAsync(
+                        actorId,
+                        cursor,
+                        lifetime.Token,
+                        unreadOnly
+                    );
+                    if (rows is null)
+                        break;
+                    foreach (var row in rows)
+                    {
+                        await Response.WriteAsync(
+                            $"id: {row.Item.Id}\nevent: notification\ndata: {JsonSerializer.Serialize(row.Item, StreamJson)}\n\n",
+                            lifetime.Token
+                        );
+                        await Response.Body.FlushAsync(lifetime.Token);
+                        cursor = row.Sequence;
+                    }
+                    if (
+                        TimeProvider.System.GetUtcNow() - lastHeartbeat >= TimeSpan.FromSeconds(15)
+                    )
+                    {
+                        await Response.WriteAsync(": heartbeat\n\n", lifetime.Token);
+                        lastHeartbeat = TimeProvider.System.GetUtcNow();
+                    }
+                    await Response.Body.FlushAsync(lifetime.Token);
+                    if (rows.Count == 50)
+                        continue;
+                    if (!await timer.WaitForNextTickAsync(lifetime.Token))
+                        break;
+                } while (!lifetime.IsCancellationRequested);
+            }
+            catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+            catch (Exception ex) when (ex is DbException || ex.InnerException is DbException)
+            {
+                // Headers have already been sent. End the stream cleanly so the
+                // client can resume from its last UUID once persistence recovers.
+                logger.LogWarning(
+                    "Notification stream closed: persistence unavailable; {ErrorType}",
+                    ex.GetType().Name
+                );
+            }
+            finally
+            {
+                BackendTelemetry.Sse.Add(-1);
+            }
         }
         finally
         {
-            BackendTelemetry.Sse.Add(-1);
+            streamLimiter.Release(actorId);
         }
     }
 }

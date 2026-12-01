@@ -11,7 +11,6 @@ import java.util.*;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.*;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
@@ -52,7 +51,7 @@ public final class UserCache {
   }
 
   public Api.@Nullable Success<List<UserDto.Projection>> get(String key) {
-    if (!settings.bool("CACHE_ENABLED", false)) return null;
+    if (!settings.bool("CACHE_ENABLED", false) || key.endsWith(":unavailable")) return null;
     try {
       String value =
           telemetry.observe(Telemetry.Operation.redis_query, () -> redis.opsForValue().get(key));
@@ -65,7 +64,7 @@ public final class UserCache {
   }
 
   public void put(String key, Api.Success<List<UserDto.Projection>> value) {
-    if (!settings.bool("CACHE_ENABLED", false)) return;
+    if (!settings.bool("CACHE_ENABLED", false) || key.endsWith(":unavailable")) return;
     try {
       String json = mapper.writeValueAsString(value);
       if (json.length() <= 1048576) redis.opsForValue().set(key, json, Duration.ofSeconds(60));
@@ -76,20 +75,6 @@ public final class UserCache {
 
   public void invalidate() {
     db.update("UPDATE operation_state SET generation=generation+1 WHERE name='user_cache'");
-    if (!settings.bool("CACHE_ENABLED", false)) return;
-    TransactionSynchronizationManager.registerSynchronization(
-        new TransactionSynchronization() {
-          @Override
-          public void afterCommit() {
-            try {
-              redis
-                  .opsForValue()
-                  .increment(settings.text("REDIS_NAMESPACE", "backend") + ":users:version");
-            } catch (RuntimeException e) {
-              org.slf4j.LoggerFactory.getLogger(getClass()).warn("cache_invalidation_unavailable");
-            }
-          }
-        });
   }
 
   private String versioned(String key) {

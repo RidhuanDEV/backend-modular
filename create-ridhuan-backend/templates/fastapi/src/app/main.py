@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
@@ -32,6 +33,8 @@ from app.platform.rate_limit.service import Limiter
 from app.platform.redis import redis_client
 from app.platform.storage.service import Storage
 from app.platform.telemetry import setup, shutdown
+
+logger = logging.getLogger(__name__)
 
 # Pinned with Subresource Integrity so a CDN compromise cannot run script on the docs page.
 # Hashes match the swagger-ui-dist@5.34.1 npm tarball; update version and hashes together.
@@ -217,6 +220,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Unexpected errors keep the envelope instead of Starlette's plain-text 500.
     @app.exception_handler(Exception)
     async def unexpected_error(request: Request, error: Exception) -> JSONResponse:
+        logger.error(
+            "Unhandled application error",
+            extra={
+                "request_id": request.headers.get("x-request-id", ""),
+                "method": request.method,
+                "status": 500,
+                "error_type": type(error).__name__,
+            },
+        )
         return JSONResponse(
             {"success": False, "message": "Internal server error"}, status_code=500
         )
@@ -224,6 +236,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.exception_handler(DBAPIError)
     async def database_error(request: Request, error: DBAPIError) -> JSONResponse:
         status = database_status(error)
+        if status >= 500:
+            logger.error(
+                "Database error",
+                extra={
+                    "request_id": request.headers.get("x-request-id", ""),
+                    "method": request.method,
+                    "status": status,
+                    "error_type": type(error).__name__,
+                },
+            )
         return JSONResponse(
             {
                 "success": False,

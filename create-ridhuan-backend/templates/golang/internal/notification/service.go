@@ -10,6 +10,7 @@ import (
 	"github.com/RidhuanDEV/golang-backend/internal/db/sqlc"
 	"github.com/google/uuid"
 	mail "github.com/wneessen/go-mail"
+	"log/slog"
 	"strings"
 	"time"
 )
@@ -48,7 +49,7 @@ func project(row sqlc.Notification) Item {
 	return Item{ID: row.ID, RecipientID: row.RecipientID, Title: row.Title, Body: row.Body, EmailStatus: row.EmailStatus, ReadAt: read, CreatedAt: row.CreatedAt.Time.UTC()}
 }
 func (s *Service) Create(ctx context.Context, policy audit.Policy, actor *audit.Actor, input CreateInput) (Item, error) {
-	if strings.TrimSpace(input.Title) == "" || strings.TrimSpace(input.Body) == "" || len(input.Title) > 160 || len(input.Body) > 4000 {
+	if strings.TrimSpace(input.Title) == "" || strings.TrimSpace(input.Body) == "" || len(input.Title) > 160 || len(input.Body) > 4000 || strings.ContainsAny(input.Title, "\r\n\x00") {
 		return Item{}, ErrInvalid
 	}
 	_, err := s.Pool.Queries().FindActiveUserByID(ctx, input.RecipientID)
@@ -104,7 +105,48 @@ func (s *Service) Create(ctx context.Context, policy audit.Policy, actor *audit.
 	return value, err
 }
 
+func nonProdRecipientAllowed(cfg config.Config, recipient string) bool {
+	switch strings.ToLower(strings.TrimSpace(cfg.SMTPHost)) {
+	case "localhost", "127.0.0.1", "::1", "mailhog", "mailpit", "mailcatcher":
+		return true
+	}
+	normalized := strings.ToLower(strings.TrimSpace(recipient))
+	_, domain, ok := strings.Cut(normalized, "@")
+	if ok {
+		switch domain {
+		case "example.com", "example.org", "example.net":
+			return true
+		}
+		for _, suffix := range []string{".test", ".example", ".invalid", ".localhost"} {
+			if strings.HasSuffix(domain, suffix) {
+				return true
+			}
+		}
+	}
+	for _, raw := range strings.Split(cfg.SMTPAllowlist, ",") {
+		entry := strings.ToLower(strings.TrimSpace(raw))
+		if entry == "" {
+			continue
+		}
+		if strings.HasPrefix(entry, "@") {
+			if ok && domain == entry[1:] {
+				return true
+			}
+		} else if normalized == entry {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Service) Send(ctx context.Context, to, title, body string) error {
+	if strings.ContainsAny(s.SMTP.SMTPFrom, "\r\n\x00") || strings.ContainsAny(to, "\r\n\x00") || strings.ContainsAny(title, "\r\n\x00") {
+		return ErrInvalid
+	}
+	if s.SMTP.Environment != "production" && !nonProdRecipientAllowed(s.SMTP, to) {
+		slog.Warn("email suppressed by non-production sink guard")
+		return nil
+	}
 	options := []mail.Option{mail.WithPort(s.SMTP.SMTPPort), mail.WithTimeout(25 * time.Second)}
 	if s.SMTP.SMTPSecure {
 		options = append(options, mail.WithSSL())

@@ -88,6 +88,14 @@ final class Settings
                 'SameSite=None cookies must be Secure',
             );
         }
+        if (
+            self::string('app.env') === 'production' &&
+            !self::boolean('backend.refresh.secure')
+        ) {
+            throw new InvalidArgumentException(
+                'Production refresh cookies must be Secure',
+            );
+        }
     }
 
     public static function validate(): void
@@ -158,10 +166,13 @@ final class Settings
                 'SSE budget must reserve HTTP workers',
             );
         }
-        if (
-            self::string('app.env') === 'production' &&
-            self::string('backend.cors') === ''
-        ) {
+        $corsOrigins = array_values(
+            array_filter(
+                array_map('trim', explode(',', self::string('backend.cors'))),
+                static fn(string $origin): bool => $origin !== '',
+            ),
+        );
+        if (self::string('app.env') === 'production' && $corsOrigins === []) {
             throw new InvalidArgumentException('CORS_ORIGINS is mandatory');
         }
         foreach (
@@ -191,6 +202,7 @@ final class Settings
                 'Invalid worker lease renewal budget',
             );
         }
+        self::integer('backend.sse.perUser', 1, 64);
         self::integer('backend.sse.seconds', 1, 840);
         self::integer('backend.sse.poll', 1, 15);
         self::integer('backend.cleanup.batch', 1, 10000);
@@ -202,10 +214,7 @@ final class Settings
                 throw new InvalidArgumentException("Invalid setting: {$key}");
             }
         }
-        foreach (
-            array_filter(explode(',', self::string('backend.cors')))
-            as $origin
-        ) {
+        foreach ($corsOrigins as $origin) {
             $parsed = parse_url($origin);
             if (
                 !is_array($parsed) ||
@@ -246,7 +255,10 @@ final class Settings
                 );
             }
         }
-        foreach (explode(',', self::string('backend.upload.mime')) as $mime) {
+        foreach (
+            array_map('trim', explode(',', self::string('backend.upload.mime')))
+            as $mime
+        ) {
             if (
                 !in_array(
                     $mime,

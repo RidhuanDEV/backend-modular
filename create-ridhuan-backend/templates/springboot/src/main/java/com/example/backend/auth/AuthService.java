@@ -119,8 +119,11 @@ public class AuthService {
     AuthDto.Tokens result =
         transaction.execute(
             status -> {
-              Family family = lockFamily(initial.getFirst().familyId());
-              Token old = token(hashed).getFirst();
+              Family family =
+                  lockFamily(initial.getFirst().familyId()).orElseThrow(ApiException::unauthorized);
+              List<Token> current = token(hashed);
+              if (current.isEmpty()) throw ApiException.unauthorized();
+              Token old = current.getFirst();
               Instant now = clock.instant();
               if (family.revokedAt() != null || !family.expiresAt().isAfter(now)) return null;
               UserEntity user = users.lock(family.userId()).orElseThrow(ApiException::unauthorized);
@@ -159,8 +162,9 @@ public class AuthService {
     if (initial.isEmpty()) return;
     transaction.executeWithoutResult(
         status -> {
-          Family family = lockFamily(initial.getFirst().familyId());
-          if (family.revokedAt() == null) revoke(family, EndpointId.AUTH_LOGOUT, "LOGOUT");
+          Optional<Family> locked = lockFamily(initial.getFirst().familyId());
+          if (locked.isPresent() && locked.get().revokedAt() == null)
+            revoke(locked.get(), EndpointId.AUTH_LOGOUT, "LOGOUT");
         });
   }
 
@@ -175,8 +179,9 @@ public class AuthService {
         new Snapshot(family.id(), null, null, null, null));
   }
 
-  private Family lockFamily(UUID id) {
-    return db.query(
+  private Optional<Family> lockFamily(UUID id) {
+    List<Family> found =
+        db.query(
             "SELECT * FROM refresh_families WHERE id=? FOR UPDATE",
             (r, i) ->
                 new Family(
@@ -184,8 +189,8 @@ public class AuthService {
                     Db.uuid(r, "user_id"),
                     Db.instant(r, "expires_at"),
                     Db.optionalInstant(r, "revoked_at")),
-            id)
-        .getFirst();
+            id);
+    return found.isEmpty() ? Optional.empty() : Optional.of(found.getFirst());
   }
 
   private List<Token> token(String hash) {

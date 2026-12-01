@@ -51,7 +51,10 @@ async def create(
         if len(filename) > 255 or any(ord(char) < 32 for char in filename):
             raise ApiError(400, "Invalid file name")
         key = f"{uuid4()}.{extension}"
+        actor_id = ctx.require_actor().id
         await upload.seek(0)
+        # Release the auth read transaction before blocking/network storage I/O.
+        await ctx.session.rollback()
         try:
             await storage.put(key, upload.file, mime)
             row = StoredFile(
@@ -60,12 +63,14 @@ async def create(
                 original_name=filename,
                 mime_type=mime,
                 size=size,
-                uploader_id=ctx.require_actor().id,
+                uploader_id=actor_id,
             )
             ctx.session.add(row)
             await ctx.session.flush()
             response = public_file(row)
-            await ctx.commit(row.id, after=response)
+            await ctx.commit(
+                row.id, after=response, invalidate_cache=False, actor=actor_id
+            )
             return response
         except (Exception, asyncio.CancelledError):
             try:

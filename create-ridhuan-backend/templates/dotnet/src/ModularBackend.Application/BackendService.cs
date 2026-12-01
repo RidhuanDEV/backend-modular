@@ -90,7 +90,8 @@ public sealed class BackendService(
         OperationContext ctx,
         string behavior,
         Func<CancellationToken, Task<(T Result, Guid Id, string? Before, string? After)>> mutation,
-        CancellationToken ct
+        CancellationToken ct,
+        bool invalidateCache = true
     )
     {
         await store.BeginAsync(ct);
@@ -102,14 +103,15 @@ public sealed class BackendService(
                 ctx = ctx with { Actor = new(registered.Id, registered.Email, registered.RoleId) };
             if (ctx.Audit == AuditMode.Required)
                 store.AddAudit(Audit(ctx, behavior, result.Id, result.Before, result.After));
-            await store.CommitAsync(ct);
+            await store.CommitAsync(ct, invalidateCache);
         }
         catch
         {
             await store.RollbackAsync(CancellationToken.None);
             throw;
         }
-        await invalidation.InvalidateAsync(CancellationToken.None);
+        if (invalidateCache)
+            await invalidation.InvalidateAsync(CancellationToken.None);
         if (ctx.Audit == AuditMode.Optional)
             await OptionalAuditAsync(Audit(ctx, behavior, result.Id, result.Before, result.After));
         return result.Result;
@@ -154,7 +156,8 @@ public sealed class BackendService(
                 var result = AuthMap(user);
                 return (result, user.Id, null, JsonSerializer.Serialize(result));
             },
-            ct
+            ct,
+            invalidateCache: false
         );
     }
 
@@ -886,7 +889,8 @@ public sealed class BackendService(
                     (result, file.Id, (string?)null, (string?)JsonSerializer.Serialize(result))
                 );
             },
-            ct
+            ct,
+            invalidateCache: false
         );
 
     public async Task ReadAuditAsync(OperationContext ctx, CancellationToken ct)

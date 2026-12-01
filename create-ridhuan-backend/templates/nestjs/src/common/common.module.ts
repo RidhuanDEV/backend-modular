@@ -3,6 +3,7 @@ import { JwtModule } from "@nestjs/jwt";
 import { AuditService } from "./audit/audit.service";
 import { CacheService } from "./cache/cache.service";
 import { EndpointPolicyService } from "./endpoint/endpoint.registry";
+import { NotificationStreamShutdown } from "./http/notification-stream";
 import { RateLimitService } from "./rate-limit/rate-limit.service";
 
 @Global()
@@ -13,6 +14,7 @@ import { RateLimitService } from "./rate-limit/rate-limit.service";
     AuditService,
     CacheService,
     RateLimitService,
+    NotificationStreamShutdown,
   ],
   exports: [
     EndpointPolicyService,

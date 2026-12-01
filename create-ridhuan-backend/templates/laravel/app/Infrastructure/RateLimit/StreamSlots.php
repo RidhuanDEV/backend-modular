@@ -10,8 +10,8 @@ use Illuminate\Filesystem\Filesystem;
 
 final class StreamSlots
 {
-    /** @return resource */
-    public function acquire()
+    /** @return non-empty-list<resource> */
+    public function acquire(?string $userId = null): array
     {
         $instance = gethostname();
         if ($instance === false || $instance === '') {
@@ -24,12 +24,49 @@ final class StreamSlots
         if (!is_dir($directory)) {
             throw new ApiException(503, 'SSE admission unavailable');
         }
-        for (
-            $slot = 0;
-            $slot < Settings::integer('backend.sse.connections', 1, 1024);
-            $slot++
-        ) {
-            $handle = fopen($directory . '/' . $slot . '.lock', 'c');
+        $handles = [];
+        if ($userId !== null && $userId !== '') {
+            $userHash = hash('sha256', $userId);
+            $userLimit = Settings::integer('backend.sse.perUser', 1, 64);
+            $userHandle = $this->acquireFromPrefix(
+                $directory . '/user-' . $userHash . '-',
+                $userLimit,
+            );
+            if ($userHandle === null) {
+                throw new ApiException(
+                    429,
+                    'Per-user SSE connection limit reached',
+                );
+            }
+            $handles[] = $userHandle;
+        }
+        $instanceHandle = $this->acquireFromPrefix(
+            $directory . '/',
+            Settings::integer('backend.sse.connections', 1, 1024),
+        );
+        if ($instanceHandle === null) {
+            $this->release($handles);
+            throw new ApiException(503, 'SSE connection budget exhausted');
+        }
+        $handles[] = $instanceHandle;
+
+        return $handles;
+    }
+
+    /** @param list<resource> $handles */
+    public function release(array $handles): void
+    {
+        foreach (array_reverse($handles) as $handle) {
+            flock($handle, LOCK_UN);
+            fclose($handle);
+        }
+    }
+
+    /** @return resource|null */
+    private function acquireFromPrefix(string $prefix, int $limit)
+    {
+        for ($slot = 0; $slot < $limit; $slot++) {
+            $handle = fopen($prefix . $slot . '.lock', 'c');
             if ($handle === false) {
                 continue;
             }
@@ -38,6 +75,7 @@ final class StreamSlots
             }
             fclose($handle);
         }
-        throw new ApiException(503, 'SSE connection budget exhausted');
+
+        return null;
     }
 }

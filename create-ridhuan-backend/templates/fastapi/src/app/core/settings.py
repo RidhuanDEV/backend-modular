@@ -60,7 +60,7 @@ class Settings(BaseSettings):
     upload_enabled: bool = True
     upload_storage: Literal["local", "s3"] = "local"
     upload_local_dir: Path = Path("uploads")
-    upload_max_bytes: int = Field(default=10485760, ge=1)
+    upload_max_bytes: int = Field(default=10485760, ge=1, le=104857600)
     upload_allowed_mime: str = "image/png,image/jpeg,application/pdf"
     upload_orphan_grace_hours: int = Field(default=24, ge=1)
     s3_endpoint: str | None = None
@@ -76,6 +76,7 @@ class Settings(BaseSettings):
     smtp_user: str | None = None
     smtp_password: SecretStr | None = None
     smtp_from: str = ""
+    smtp_allowlist: str = ""
     admin_email: str = "admin@example.test"
     admin_password: SecretStr | None = None
     worker_concurrency: int = Field(default=2, ge=1, le=16)
@@ -184,11 +185,15 @@ class Settings(BaseSettings):
             not self.origins or "cors_origins" not in self.model_fields_set
         ):
             raise ValueError("Production requires CORS_ORIGINS")
-        if (
-            self.environment == "production"
-            and "CHANGE_ME" in self.jwt_secret.get_secret_value()
-        ):
-            raise ValueError("Production requires a generated JWT_SECRET")
+        if self.environment == "production":
+            if not self.refresh_cookie_secure:
+                raise ValueError("Production requires REFRESH_COOKIE_SECURE=true")
+            lowered_secret = self.jwt_secret.get_secret_value().lower()
+            if any(
+                marker in lowered_secret
+                for marker in ("change_me", "change_this", "replace", "example")
+            ):
+                raise ValueError("Production requires a generated JWT_SECRET")
         for origin in self.origins:
             parsed = urlsplit(origin)
             if (

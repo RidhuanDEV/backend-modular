@@ -34,7 +34,7 @@ Framework commits are pushed to main and checked against the remote refs. The ro
 2. Publish the tested 1.3.0 tarball when all required jobs are green. Publication is a user-run step; this work does not publish npm automatically.
 
 ```powershell
-Set-Location "D:\Ridhuan Ngoding Moment\React\template-JS\create-ridhuan-backend"
+Set-Location "./create-ridhuan-backend"
 npm publish .\create-ridhuan-backend-1.3.0.tgz --access public
 npm view create-ridhuan-backend version
 npx create-ridhuan-backend@latest --version

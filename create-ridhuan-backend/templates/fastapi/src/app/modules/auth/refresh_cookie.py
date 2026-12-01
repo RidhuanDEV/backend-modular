@@ -5,8 +5,6 @@ from app.core.settings import Settings
 from app.modules.auth.schemas import PublicTokens, Tokens
 
 COOKIE_PATH = "/api/auth"
-# Matches the refresh token lifetime; the server still enforces the real expiry.
-COOKIE_MAX_AGE_SECONDS = 30 * 24 * 60 * 60
 
 
 # Opt-in httpOnly cookie transport for the refresh token (REFRESH_TOKEN_TRANSPORT=cookie).
@@ -24,7 +22,7 @@ def issue(response: Response, tokens: Tokens, settings: Settings) -> PublicToken
     response.set_cookie(
         settings.refresh_cookie_name,
         tokens.refreshToken,
-        max_age=COOKIE_MAX_AGE_SECONDS,
+        max_age=settings.refresh_token_idle_days * 86400,
         path=COOKIE_PATH,
         domain=settings.refresh_cookie_domain,
         secure=settings.refresh_cookie_secure,

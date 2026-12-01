@@ -2,7 +2,7 @@ import { app } from "./app.js";
 import { env } from "./config/env.js";
 import { prisma, disconnectPrisma } from "./config/prisma.js";
 import { redis } from "./config/redis.js";
-import { closeQueues } from "./core/queue/queue.service.js";
+import { closeAllNotificationStreams } from "./core/http/notification-stream.js";
 import { logger } from "./core/logger/logger.js";
 
 // Global process exception and unhandled rejection event boundaries
@@ -27,11 +27,14 @@ async function bootstrap(): Promise<void> {
     logger.info({ port: env.PORT, env: env.NODE_ENV }, "Server started");
   });
 
-  const shutdown = async (signal: string) => {
+  let shuttingDown = false;
+  const shutdown = (signal: string): void => {
+    if (shuttingDown) return;
+    shuttingDown = true;
     logger.info({ signal }, "Graceful shutdown initiated");
+    closeAllNotificationStreams();
 
     server.close(async () => {
-      await closeQueues();
       await disconnectPrisma();
       redis?.disconnect();
       logger.info("Server shut down");
@@ -41,11 +44,11 @@ async function bootstrap(): Promise<void> {
     setTimeout(() => {
       logger.error("Forced shutdown — timeout exceeded");
       process.exit(1);
-    }, 10_000);
+    }, 10_000).unref();
   };
 
-  process.on("SIGINT", () => void shutdown("SIGINT"));
-  process.on("SIGTERM", () => void shutdown("SIGTERM"));
+  process.on("SIGINT", () => shutdown("SIGINT"));
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
 }
 
 bootstrap().catch((err) => {

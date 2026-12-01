@@ -263,7 +263,9 @@ def test_openapi_documents_the_error_envelope_per_pipeline() -> None:
     assert "401" in errors("/api/auth/login", "post")
 
 
-def test_unexpected_errors_keep_the_envelope() -> None:
+def test_unexpected_errors_keep_the_envelope(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     app = create_app(settings())
 
     @app.get("/boom-fixture")
@@ -275,8 +277,130 @@ def test_unexpected_errors_keep_the_envelope() -> None:
             transport=httpx.ASGITransport(app=app, raise_app_exceptions=False),
             base_url="http://fixture",
         ) as client:
-            return await client.get("/boom-fixture")
+            return await client.get(
+                "/boom-fixture",
+                headers={"X-Request-ID": "11111111-1111-4111-8111-111111111111"},
+            )
 
     response = asyncio.run(call())
     assert response.status_code == 500
     assert response.json() == {"success": False, "message": "Internal server error"}
+    entries = [
+        json.loads(line)
+        for line in capsys.readouterr().err.splitlines()
+        if line.startswith("{")
+    ]
+    assert any(
+        entry.get("level") == "ERROR"
+        and entry.get("logger") == "app.main"
+        and entry.get("message") == "Unhandled application error"
+        and entry.get("request_id") == "11111111-1111-4111-8111-111111111111"
+        and entry.get("error_type") == "RuntimeError"
+        for entry in entries
+    )
+
+
+def test_access_token_requires_token_use_access() -> None:
+    from datetime import timedelta
+    from uuid import uuid4
+
+    import jwt
+
+    from app.core.clock import now
+    from app.core.errors import ApiError
+    from app.core.security import access_token, verify_access
+
+    config = settings()
+    user_id = uuid4()
+    token = access_token(user_id, config)
+    claims = verify_access(token, config)
+    assert claims.sub == user_id
+    assert claims.token_use == "access"
+
+    instant = now()
+    for extra in ({}, {"token_use": "refresh"}):
+        bad = jwt.encode(
+            {
+                "sub": str(user_id),
+                "iat": instant,
+                "exp": instant + timedelta(minutes=15),
+                "iss": config.jwt_issuer,
+                "aud": config.jwt_audience,
+                **extra,
+            },
+            config.jwt_secret.get_secret_value(),
+            algorithm="HS256",
+        )
+        with pytest.raises(ApiError) as exc:
+            verify_access(bad, config)
+        assert exc.value.status == 401
+
+
+def test_login_per_account_rate_limit_across_ips() -> None:
+    async def check() -> None:
+        config = settings().model_copy(
+            update={
+                "rate_limit_auth_max": 1,
+                "database_url": SecretStr(
+                    f"{settings().db_provider}://backend:backend@127.0.0.1:1/unavailable"
+                ),
+            }
+        )
+        app = create_app(config)
+        async with app.router.lifespan_context(app):
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app, client=("10.0.0.1", 1234)),
+                base_url="http://fixture",
+            ) as client1:
+                first = await client1.post(
+                    "/api/auth/login",
+                    json={"email": "Target@Example.Test", "password": "secret"},
+                )
+            assert first.status_code == 503
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app, client=("10.0.0.2", 5678)),
+                base_url="http://fixture",
+            ) as client2:
+                second = await client2.post(
+                    "/api/auth/login",
+                    json={"email": "target@example.test", "password": "secret"},
+                )
+            assert second.status_code == 429
+
+    run(check())
+
+
+def test_security_headers_and_production_settings_hardening() -> None:
+    async def check() -> None:
+        app = create_app(settings())
+        async with (
+            app.router.lifespan_context(app),
+            httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://fixture"
+            ) as client,
+        ):
+            live = await client.get("/live")
+            assert (
+                live.headers.get("content-security-policy")
+                == "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+            )
+            docs = await client.get("/docs")
+            docs_csp = docs.headers.get("content-security-policy", "")
+            assert "https://cdn.jsdelivr.net" in docs_csp
+
+    run(check())
+    with pytest.raises(ValidationError):
+        Settings(
+            jwt_secret=SecretStr("replace_me_with_a_32_byte_secret_string"),
+            environment="production",
+            cors_origins="https://app.example.com",
+        )
+    with pytest.raises(ValidationError):
+        Settings(
+            jwt_secret=SecretStr("x" * 40),
+            environment="production",
+            cors_origins="https://app.example.com",
+            refresh_cookie_secure=False,
+        )
+    with pytest.raises(ValidationError):
+        Settings(jwt_secret=SecretStr("x" * 40), upload_max_bytes=104857601)

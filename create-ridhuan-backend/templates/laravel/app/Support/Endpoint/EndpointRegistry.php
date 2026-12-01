@@ -681,9 +681,6 @@ final class EndpointRegistry
             $d = $expected[$name];
             $methods = [];
             foreach ($r->methods() as $method) {
-                if (!is_string($method)) {
-                    throw new InvalidArgumentException('Invalid route method');
-                }
                 if ($method !== 'HEAD') {
                     $methods[] = $method;
                 }

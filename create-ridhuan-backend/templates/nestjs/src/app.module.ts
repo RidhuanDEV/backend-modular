@@ -18,7 +18,6 @@ import { NotificationsModule } from "./modules/notifications/notifications.modul
 import { DatabaseModule } from "./platform/database/database.module";
 import { RedisModule } from "./platform/redis/redis.module";
 import { MailModule } from "./platform/mail/mail.module";
-import { SseModule } from "./platform/sse/sse.module";
 
 @Module({
   imports: [
@@ -31,7 +30,6 @@ import { SseModule } from "./platform/sse/sse.module";
     DatabaseModule,
     RedisModule,
     MailModule,
-    SseModule,
     SystemModule,
     DocsModule,
     AuthModule,

@@ -8,6 +8,7 @@ use App\Support\Config\Settings;
 use App\Support\Http\ApiException;
 use App\Support\Observability\Telemetry;
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Redis\Connections\Connection;
 use Illuminate\Redis\Connections\PhpRedisConnection;
 use Illuminate\Redis\Connections\PredisConnection;
 use Illuminate\Redis\RedisManager;
@@ -80,22 +81,12 @@ final class Quota
         $lua =
             "local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],ARGV[1]); end; return n";
         $manager = app(RedisManager::class);
-        $connection = $manager->connection();
-        $value = match (true) {
-            $connection instanceof PredisConnection => $connection->command(
-                'eval',
-                [$lua, 1, $key, $seconds + 1],
-            ),
-            $connection instanceof PhpRedisConnection => $connection->eval(
-                $lua,
-                1,
-                $key,
-                $seconds + 1,
-            ),
-            default => throw new \RuntimeException(
-                'Unsupported Redis connection',
-            ),
-        };
+        $value = $this->evalScript(
+            $manager->connection(),
+            $lua,
+            $key,
+            $seconds + 1,
+        );
         if (!is_int($value)) {
             throw new \RuntimeException('Invalid quota reply');
         }
@@ -105,6 +96,29 @@ final class Quota
         );
 
         return $value;
+    }
+
+    private function evalScript(
+        Connection $connection,
+        string $lua,
+        string $key,
+        int $ttl,
+    ): mixed {
+        return match (true) {
+            $connection instanceof PredisConnection => $connection->command(
+                'eval',
+                [$lua, 1, $key, $ttl],
+            ),
+            $connection instanceof PhpRedisConnection => $connection->eval(
+                $lua,
+                1,
+                $key,
+                $ttl,
+            ),
+            default => throw new \RuntimeException(
+                'Unsupported Redis connection',
+            ),
+        };
     }
 
     private function file(string $key, int $seconds): int

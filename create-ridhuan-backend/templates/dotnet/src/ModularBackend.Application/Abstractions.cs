@@ -39,7 +39,7 @@ public interface IBackendStore
     void AddAudit(ActivityLog log);
     void AddRefreshToken(RefreshToken token);
     Task BeginAsync(CancellationToken ct);
-    Task CommitAsync(CancellationToken ct, bool invalidateCache = true);
+    Task CommitAsync(CancellationToken ct, bool invalidateCache = false);
     Task RollbackAsync(CancellationToken ct);
     Task SaveAsync(CancellationToken ct);
 }

@@ -1,0 +1,18 @@
+version: 2
+# Only monitor the CLI package and GitHub Actions in the root repository.
+# Framework dependencies live in their owning Git submodules and must be updated
+# there first, then synchronized into create-ridhuan-backend/templates/* via
+# `npm --prefix create-ridhuan-backend run prepare:templates`.
+updates:
+  - package-ecosystem: npm
+    directory: /create-ridhuan-backend
+    schedule:
+      interval: weekly
+    groups:
+      cli-dependencies:
+        patterns:
+          - "*"
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

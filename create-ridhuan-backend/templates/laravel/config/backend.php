@@ -13,7 +13,9 @@ return [
     'policies' => env('ENDPOINT_POLICIES_JSON', '{}'),
     'cors' => env(
         'CORS_ORIGINS',
-        'http://localhost:5173,http://localhost:3000',
+        env('APP_ENV') === 'production'
+            ? ''
+            : 'http://localhost:5173,http://localhost:3000',
     ),
     'proxy' => env('TRUST_PROXY', ''),
     // API docs reveal every route and schema; off in production unless explicitly enabled.
@@ -56,6 +58,13 @@ return [
     ],
     'smtp' => env('SMTP_ENABLED', false),
     'smtpSecure' => env('SMTP_SECURE', false),
+    'mail' => [
+        'sink' => env('MAIL_SINK_ADDRESS', ''),
+        'allowedDomains' => env(
+            'MAIL_ALLOWED_DOMAINS',
+            'example.com,example.org,example.net,localhost,local.test',
+        ),
+    ],
     'worker' => [
         'concurrency' => env('WORKER_CONCURRENCY', '2'),
         'lease' => env('WORKER_LEASE_SECONDS', '60'),
@@ -65,6 +74,7 @@ return [
     ],
     'sse' => [
         'connections' => env('SSE_MAX_CONNECTIONS_PER_INSTANCE', '4'),
+        'perUser' => env('SSE_MAX_CONNECTIONS_PER_USER', '2'),
         'seconds' => env('SSE_LIFETIME_SECONDS', '840'),
         'poll' => env('SSE_POLL_SECONDS', '3'),
     ],

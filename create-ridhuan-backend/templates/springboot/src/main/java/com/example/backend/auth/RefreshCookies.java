@@ -21,14 +21,13 @@ import org.springframework.stereotype.Component;
 @Component
 public class RefreshCookies {
   private static final String PATH = "/api/auth";
-  // Matches the refresh token lifetime; the server still enforces the real expiry.
-  private static final Duration MAX_AGE = Duration.ofDays(30);
 
   private final boolean enabled;
   private final String name;
   private final String sameSite;
   private final @Nullable String domain;
   private final boolean secure;
+  private final Duration maxAge;
 
   public RefreshCookies(Settings settings) {
     String transport = settings.text("REFRESH_TOKEN_TRANSPORT", "body");
@@ -54,6 +53,10 @@ public class RefreshCookies {
     secure = settings.bool("REFRESH_COOKIE_SECURE", true);
     if (sameSite.equals("None") && !secure)
       throw new IllegalArgumentException("SameSite=None cookies must be Secure");
+    if (settings.text("APP_ENV", "development").equals("production") && !secure)
+      throw new IllegalArgumentException("Production refresh cookies must be Secure");
+    // Matches the refresh token idle lifetime; the server still enforces the real expiry.
+    maxAge = settings.refreshIdle();
   }
 
   public boolean enabled() {
@@ -75,7 +78,7 @@ public class RefreshCookies {
   /** Sets the cookie and strips the token from the body in cookie mode. */
   public AuthDto.TokenResponse issue(HttpServletResponse response, AuthDto.Tokens tokens) {
     if (!enabled) return new AuthDto.TokenResponse(tokens.token(), tokens.refreshToken());
-    response.addHeader(HttpHeaders.SET_COOKIE, cookie(tokens.refreshToken(), MAX_AGE).toString());
+    response.addHeader(HttpHeaders.SET_COOKIE, cookie(tokens.refreshToken(), maxAge).toString());
     return new AuthDto.TokenResponse(tokens.token(), null);
   }
 

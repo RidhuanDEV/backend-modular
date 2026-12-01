@@ -21,9 +21,6 @@ final class RefreshCookie
 {
     private const PATH = '/api/auth';
 
-    /** Matches the refresh token lifetime; the server still enforces the real expiry. */
-    private const MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
-
     public static function enabled(): bool
     {
         return Settings::string('backend.refresh.transport') === 'cookie';
@@ -43,8 +40,10 @@ final class RefreshCookie
     public static function issue(Response $response, Tokens $tokens): Response
     {
         if (self::enabled()) {
+            $maxAge =
+                Settings::integer('backend.refresh.idle', 1, 3650) * 86400;
             $response->headers->setCookie(
-                self::cookie($tokens->refreshToken, self::MAX_AGE_SECONDS),
+                self::cookie($tokens->refreshToken, $maxAge),
             );
         }
 

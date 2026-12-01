@@ -1,0 +1,70 @@
+name: Bug report
+description: Report a bug in create-ridhuan-backend or one of the 7 backend templates
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! For **security vulnerabilities**, please use GitHub Security Advisories instead of opening a public issue (see `SECURITY.md`).
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected component
+      options:
+        - create-ridhuan-backend CLI
+        - express-typescript
+        - nestjs
+        - golang
+        - dotnet
+        - fastapi
+        - springboot
+        - laravel
+        - Documentation / CI
+    validations:
+      required: true
+  - type: dropdown
+    id: database
+    attributes:
+      label: Database provider
+      options:
+        - postgresql
+        - mysql
+        - N/A
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Run mode
+      options:
+        - docker
+        - manual
+        - N/A
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Describe the bug
+      description: Clear summary of what happened vs. what you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction steps
+      placeholder: |
+        1. Run `npx create-ridhuan-backend my-api --template ...`
+        2. Run `...`
+        3. Observe error: `...`
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Node version, Docker version, and CLI version (or commit SHA).
+      placeholder: "Ubuntu 24.04 / Windows 11, Node 24.x, Docker 27.x, CLI 1.7.1"
+    validations:
+      required: true

@@ -202,9 +202,8 @@ public sealed class EmailWorker(
                 ? "SENT"
                 : "FAILED"
             : "PENDING";
-        var available = now.AddSeconds(
-            RetrySeconds[Math.Clamp(job.Attempts - 1, 0, RetrySeconds.Length - 1)]
-        );
+        var retryCap = RetrySeconds[Math.Clamp(job.Attempts - 1, 0, RetrySeconds.Length - 1)];
+        var available = now.AddSeconds(Random.Shared.Next(1, retryCap + 1));
         var changed = await db
             .EmailJobs.Where(x =>
                 x.Id == job.Id

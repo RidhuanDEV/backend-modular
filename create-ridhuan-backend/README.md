@@ -55,7 +55,7 @@ The examples below use `create-ridhuan-backend` after global installation. You c
 Repository changes reach npm only after publication. To try an exact source revision, get the `cli-package` artifact from a completed [GitHub Actions run](https://github.com/RidhuanDEV/backend-modular/actions/workflows/cli-templates.yml), or [build it locally](#for-maintainers).
 
 ```sh
-npm install --global ./create-ridhuan-backend-1.6.0.tgz
+npm install --global ./create-ridhuan-backend-1.8.0.tgz
 create-ridhuan-backend --help
 ```
 
@@ -103,7 +103,7 @@ Every framework supports PostgreSQL and MySQL. These host tools are for **manual
 | --- | --- | --- | --- |
 | Express TypeScript | `express-typescript` | Node 24.15+ and npm, below Node 27 | 3000 |
 | NestJS | `nestjs` | Node 24.15+ and npm, below Node 27 | 3000 |
-| Go | `golang` | Go 1.27.1 | 8080 |
+| Go | `golang` | Go 1.27.2 | 8080 |
 | ASP.NET Core | `dotnet` | .NET SDK 10.0.401 | 5080 |
 | FastAPI | `fastapi` | Python 3.13.3 and uv 0.12.21+ | 8000 |
 | Spring Boot | `springboot` | JDK 25; included Maven Wrapper 3.9.16 | 8080 |
@@ -204,7 +204,10 @@ my-api/
 ├── tsconfig.json              # TypeScript compiler configuration
 ├── eslint.config.js           # Code lint rules
 ├── backend-template.json      # Selected template, database, and source revision
-├── template-manifest.json     # Bundled source file hashes and requirements
+├── AGENTS.md                  # Engineering and security rules for AI/human contributors
+├── CLAUDE.md                  # Claude Code quickstart referencing AGENTS.md
+├── SECURITY.md                # Security policy and vulnerability reporting
+├── CONTRIBUTING.md            # Contribution and verification guidelines
 ├── GETTING-STARTED.md          # Instructions matching CLI choices
 ├── DEVELOPER-GUIDE.md          # Feature development and module contracts
 ├── README.md                  # Framework setup and configuration

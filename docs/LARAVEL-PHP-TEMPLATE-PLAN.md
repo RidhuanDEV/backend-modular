@@ -16,7 +16,7 @@ Laravel menjadi pilihan PHP pada npm CLI `create-ridhuan-backend`. Proyek hasil 
 - Java dan Laravel dikoordinasikan melalui kontrak fitur serta shared CLI. Struktur bahasa/framework masing-masing tetap native.
 - `doctor`, SDK client, idempotency, verifikasi email/reset password dan multi-tenancy mempunyai roadmap terpisah.
 
-Target yang digunakan: `D:/Ridhuan Ngoding Moment/React/template-JS/modular-laravel`; repo Git terpisah. Pengguna memberikan remote `https://github.com/RidhuanDEV/modular-laravel.git`; origin dipasang, remote diverifikasi masih kosong. Commit/push menunggu seluruh gate dan cleanup. Source existing dibaca sebelum implementasi.
+Target yang digunakan: `./modular-laravel`; repo Git terpisah. Pengguna memberikan remote `https://github.com/RidhuanDEV/modular-laravel.git`; origin dipasang, remote diverifikasi masih kosong. Commit/push menunggu seluruh gate dan cleanup. Source existing dibaca sebelum implementasi.
 
 ## 2. Source of truth dan kontrak wire
 

@@ -123,12 +123,22 @@ const notification = z.object({
   createdAt: isoDate,
 });
 const notificationId = z.object({ id: z.uuid() });
-const createNotification = z.object({
-  recipientId: z.uuid(),
-  title: z.string().trim().min(1).max(160),
-  body: z.string().trim().min(1).max(4000),
-  sendEmail: z.boolean().default(false),
-});
+const createNotification = z
+  .object({
+    recipientId: z.uuid(),
+    title: z
+      .string()
+      .trim()
+      .min(1)
+      .max(160)
+      .refine(
+        (value) => !/[\r\n\0]/.test(value),
+        "Title must not contain CR, LF, or NUL characters",
+      ),
+    body: z.string().trim().min(1).max(4000),
+    sendEmail: z.boolean().default(false),
+  })
+  .strict();
 export { createNotification };
 
 export const endpointRegistry = {
@@ -557,7 +567,7 @@ export const endpointRegistry = {
     rateLimit: "internal",
     cache: "off",
     status: 200,
-    query: z.object({ cursor: z.uuid().optional() }),
+    query: z.object({ cursor: z.uuid().optional() }).strict(),
     response: success(z.array(notification)),
   },
   "notification.read": {
@@ -591,15 +601,16 @@ export const endpointRegistry = {
 export type EndpointId = keyof typeof endpointRegistry;
 const overrideSchema = z.record(
   z.string(),
-  z.object({
-    audit: z.enum(["required", "optional", "none"]).optional(),
-    rateLimit: z.enum(["auth", "public", "internal"]).optional(),
-    cache: z.enum(["read", "off"]).optional(),
-  }),
+  z
+    .object({
+      audit: z.enum(["required", "optional", "none"]).optional(),
+      rateLimit: z.enum(["auth", "public", "internal"]).optional(),
+      cache: z.enum(["read", "off"]).optional(),
+    })
+    .strict(),
 );
-const overrides = overrideSchema.parse(
-  JSON.parse(env.ENDPOINT_POLICIES_JSON) as unknown,
-);
+const parsedOverrides: unknown = JSON.parse(env.ENDPOINT_POLICIES_JSON);
+const overrides = overrideSchema.parse(parsedOverrides);
 for (const id of Object.keys(overrides)) {
   if (!(id in endpointRegistry))
     throw new Error(`Unknown endpoint policy override: ${id}`);

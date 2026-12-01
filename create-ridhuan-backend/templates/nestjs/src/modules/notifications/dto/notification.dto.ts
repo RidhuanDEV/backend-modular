@@ -3,6 +3,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MaxLength,
   MinLength,
 } from "class-validator";
@@ -20,7 +21,13 @@ export class NotificationQueryDto {
 
 export class CreateNotificationDto {
   @IsUUID() recipientId!: string;
-  @IsString() @MinLength(1) @MaxLength(160) title!: string;
+  @IsString()
+  @MinLength(1)
+  @MaxLength(160)
+  @Matches(/^[^\r\n\0]+$/, {
+    message: "title must not contain CR, LF, or NUL characters",
+  })
+  title!: string;
   @IsString() @MinLength(1) @MaxLength(4000) body!: string;
   @IsOptional() @IsBoolean() sendEmail?: boolean;
 }

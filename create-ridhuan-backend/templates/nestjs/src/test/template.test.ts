@@ -164,12 +164,22 @@ test("OpenAPI operations match all endpoint registry IDs", async () => {
   assert.equal(response.status, 200);
   const document: unknown = response.body;
   assert.ok(document && typeof document === "object" && "paths" in document);
-  const operations = Object.values(
-    document.paths as Record<string, Record<string, { operationId?: string }>>,
-  )
-    .flatMap((path) => Object.values(path))
-    .map((entry) => entry.operationId)
-    .filter(Boolean);
+  const pathsValue: unknown = document.paths;
+  assert.ok(pathsValue && typeof pathsValue === "object");
+  const operations: string[] = [];
+  for (const pathItem of Object.values(pathsValue)) {
+    if (!pathItem || typeof pathItem !== "object") continue;
+    for (const entry of Object.values(pathItem)) {
+      if (
+        entry &&
+        typeof entry === "object" &&
+        "operationId" in entry &&
+        typeof entry.operationId === "string"
+      ) {
+        operations.push(entry.operationId);
+      }
+    }
+  }
   assert.equal(operations.length, Object.keys(endpointRegistry).length);
   assert.equal(new Set(operations).size, operations.length);
 });
@@ -209,6 +219,8 @@ test("passwords beyond bcrypt's 72-byte limit are rejected before hashing", asyn
 test("expected Prisma and body-parser failures are not reported as 500", async () => {
   const { HttpExceptionFilter } =
     await import("../common/http/http-exception.filter");
+  const { ExecutionContextHost } =
+    await import("@nestjs/core/helpers/execution-context-host");
   const { Prisma } = await import("../generated/prisma/client");
   const captured: { status?: number } = {};
   const response = {
@@ -220,9 +232,7 @@ test("expected Prisma and body-parser failures are not reported as 500", async (
       return this;
     },
   };
-  const host = {
-    switchToHttp: () => ({ getResponse: () => response }),
-  } as never;
+  const host = new ExecutionContextHost([{}, response]);
   const filter = new HttpExceptionFilter();
   filter.catch(
     new Prisma.PrismaClientKnownRequestError("duplicate", {
@@ -245,6 +255,8 @@ test("expected Prisma and body-parser failures are not reported as 500", async (
 test("unexpected failures log the stack server-side without exposing it", async () => {
   const { HttpExceptionFilter } =
     await import("../common/http/http-exception.filter");
+  const { ExecutionContextHost } =
+    await import("@nestjs/core/helpers/execution-context-host");
   const { Logger } = await import("@nestjs/common");
   const captured: { status?: number; body?: unknown } = {};
   const response = {
@@ -257,9 +269,7 @@ test("unexpected failures log the stack server-side without exposing it", async 
       return this;
     },
   };
-  const host = {
-    switchToHttp: () => ({ getResponse: () => response }),
-  } as never;
+  const host = new ExecutionContextHost([{}, response]);
   const logged: unknown[][] = [];
   const original = Logger.prototype.error;
   Logger.prototype.error = function (...args: unknown[]) {
@@ -275,7 +285,7 @@ test("unexpected failures log the stack server-side without exposing it", async 
       errors: [],
     });
     assert.equal(logged.length, 1);
-    assert.equal(logged[0]![1], failure.stack);
+    assert.equal(logged[0]?.[1], failure.stack);
   } finally {
     Logger.prototype.error = original;
   }
@@ -403,4 +413,214 @@ test("OpenAPI documents the refresh token cookie transport", async () => {
         assert.ok(responses[code], `${path} ${code}`);
     }
   }
+});
+
+test("UploadsService denies cached upload reads after admin demotion and sanitizes originalName", async () => {
+  const { UploadsService, sanitizeOriginalName } =
+    await import("../modules/uploads/uploads.service");
+  const { NotFoundException } = await import("@nestjs/common");
+
+  assert.equal(sanitizeOriginalName("../../etc/passwd"), "passwd");
+  assert.equal(sanitizeOriginalName("dir\\sub\\report\r\n.pdf"), "report.pdf");
+  assert.equal(sanitizeOriginalName("../.."), "upload");
+  assert.equal(sanitizeOriginalName("\u0000"), "upload");
+  assert.equal(sanitizeOriginalName("invoice-2026.png"), "invoice-2026.png");
+
+  const cacheStore = new Map<string, unknown>();
+  let actorRoleName = "admin";
+  const uploadRecord = {
+    id: "00000000-0000-4000-8000-000000000099",
+    originalName: "doc.pdf",
+    mimeType: "application/pdf",
+    size: 128,
+    storage: "local",
+    status: "ACTIVE",
+    uploaderId: "uploader-user-id",
+    createdAt: new Date("2026-01-01T00:00:00Z"),
+  };
+  const fakeConfig = new ConfigService<AppConfig, true>(
+    validateEnvironment({
+      DATABASE_URL:
+        "postgresql://fixture_user:fixture_password@localhost/fixture_db",
+      JWT_SECRET: "identifier_fixture_secret_0123456789abcdef",
+    }),
+  );
+  const fakePrisma = {
+    storedFile: {
+      findUnique: async () => uploadRecord,
+    },
+    role: {
+      findUnique: async () => ({ name: actorRoleName }),
+    },
+  };
+  const { Test } = await import("@nestjs/testing");
+  const { AuditService } = await import("../common/audit/audit.service");
+  const { CacheService } = await import("../common/cache/cache.service");
+  const { PrismaService } = await import("../platform/database/prisma.service");
+  const { StorageService } =
+    await import("../platform/storage/storage.service");
+  const fakeCache = {
+    get: async (key: string): Promise<unknown> => cacheStore.get(key),
+    set: async (key: string, value: unknown): Promise<void> => {
+      cacheStore.set(key, value);
+    },
+  };
+  const policy = new EndpointPolicyService(fakeConfig);
+  const moduleRef = await Test.createTestingModule({
+    providers: [
+      UploadsService,
+      { provide: ConfigService, useValue: fakeConfig },
+      { provide: StorageService, useValue: {} },
+      { provide: PrismaService, useValue: fakePrisma },
+      { provide: AuditService, useValue: {} },
+      { provide: EndpointPolicyService, useValue: policy },
+      { provide: CacheService, useValue: fakeCache },
+    ],
+  }).compile();
+  const service = moduleRef.get(UploadsService);
+  const actor = {
+    id: "other-user-id",
+    email: "admin@example.com",
+    roleId: "role-id",
+    permissions: ["manage_uploads"],
+  };
+
+  // While root, actor can read another user's upload (which warms cache).
+  const first = await service.get(uploadRecord.id, actor);
+  assert.equal(first.id, uploadRecord.id);
+  assert.equal(cacheStore.size, 1);
+
+  // After demotion from root, cached upload must NOT bypass live authorization.
+  actorRoleName = "user";
+  await assert.rejects(
+    () => service.get(uploadRecord.id, actor),
+    NotFoundException,
+  );
+});
+
+test("Notification DTO and MailService reject CR/LF/NUL headers and block external non-prod SMTP", async () => {
+  const { plainToInstance } = await import("class-transformer");
+  const { validateSync } = await import("class-validator");
+  const { CreateNotificationDto } =
+    await import("../modules/notifications/dto/notification.dto");
+  const { MailService } = await import("../platform/mail/mail.service");
+
+  for (const title of [
+    "Hello\r\nBcc: spy@example.com",
+    "Line1\nLine2",
+    "Null\0",
+  ]) {
+    const dto = plainToInstance(CreateNotificationDto, {
+      recipientId: "00000000-0000-4000-8000-000000000001",
+      title,
+      body: "Body",
+    });
+    const errors = validateSync(dto);
+    assert.ok(
+      errors.length > 0,
+      `expected rejection for title: ${JSON.stringify(title)}`,
+    );
+  }
+
+  const mailConfig = new ConfigService<AppConfig, true>(
+    validateEnvironment({
+      NODE_ENV: "development",
+      DATABASE_URL:
+        "postgresql://fixture_user:fixture_password@localhost/fixture_db",
+      JWT_SECRET: "identifier_fixture_secret_0123456789abcdef",
+      SMTP_ENABLED: "true",
+      SMTP_HOST: "smtp.sendgrid.net",
+      SMTP_FROM: "noreply@example.com",
+    }),
+  );
+  const mail = new MailService(mailConfig);
+
+  await assert.rejects(
+    () =>
+      mail.send({
+        to: "user@example.com",
+        subject: "Injected\r\nBcc: evil@example.com",
+        text: "body",
+      }),
+    /Unsafe email header/,
+  );
+
+  await assert.rejects(
+    () =>
+      mail.send({
+        to: "real@customer.com",
+        subject: "Hello",
+        text: "body",
+      }),
+    /Blocked non-production email/,
+  );
+});
+
+test("env validation guards malformed DATABASE_URL, UPLOAD_MAX_BYTES ceiling, prod cookie security, and dynamic maxAge", async () => {
+  const { RefreshCookie } = await import("../common/http/refresh-cookie");
+  const { redactLogValue } =
+    await import("../common/observability/json-logger.service");
+
+  assert.throws(
+    () =>
+      validateEnvironment({
+        DATABASE_URL: "not-a-url",
+        JWT_SECRET: "identifier_fixture_secret_0123456789abcdef",
+      }),
+    /DATABASE_URL/,
+  );
+  assert.throws(
+    () =>
+      validateEnvironment({
+        DATABASE_URL:
+          "postgresql://fixture_user:fixture_password@localhost/fixture_db",
+        JWT_SECRET: "identifier_fixture_secret_0123456789abcdef",
+        UPLOAD_MAX_BYTES: "200000000",
+      }),
+    /UPLOAD_MAX_BYTES/,
+  );
+  assert.throws(
+    () =>
+      validateEnvironment({
+        NODE_ENV: "production",
+        CORS_ORIGINS: "https://app.example.test",
+        DATABASE_URL:
+          "postgresql://fixture_user:fixture_password@localhost/fixture_db",
+        JWT_SECRET: "prod_fixture_secret_0123456789abcdef012345",
+        REFRESH_COOKIE_SECURE: "false",
+      }),
+    /REFRESH_COOKIE_SECURE/,
+  );
+
+  const cookie = new RefreshCookie({
+    REFRESH_TOKEN_TRANSPORT: "cookie",
+    REFRESH_TOKEN_IDLE_DAYS: 7,
+    REFRESH_COOKIE_NAME: "refresh_token",
+    REFRESH_COOKIE_SAMESITE: "lax",
+    REFRESH_COOKIE_SECURE: true,
+  });
+  let capturedOptions: { maxAge?: number | undefined } | undefined;
+  const fakeRes = {
+    cookie(
+      _name: string,
+      _val: string,
+      opts?: { maxAge?: number | undefined },
+    ) {
+      capturedOptions = opts;
+      return this;
+    },
+  };
+  cookie.issue(fakeRes, { token: "t", refreshToken: "r" });
+  assert.equal(capturedOptions?.maxAge, 7 * 86_400_000);
+
+  const redacted = redactLogValue({
+    authorization: "Bearer secret-jwt",
+    nested: { password: "pw", token: "tok", safe: "ok" },
+    note: "Header Bearer abc.def.ghi",
+  });
+  assert.equal(child(redacted, "authorization"), "[REDACTED]");
+  assert.equal(child(redacted, "nested", "password"), "[REDACTED]");
+  assert.equal(child(redacted, "nested", "token"), "[REDACTED]");
+  assert.equal(child(redacted, "nested", "safe"), "ok");
+  assert.equal(child(redacted, "note"), "Header Bearer [REDACTED]");
 });

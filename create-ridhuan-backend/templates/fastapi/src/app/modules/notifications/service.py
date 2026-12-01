@@ -63,7 +63,7 @@ async def create(
             )
         )
     response = public_notification(row)
-    await ctx.commit(row.id, after=audit_notification(row))
+    await ctx.commit(row.id, after=audit_notification(row), invalidate_cache=False)
     return response
 
 
@@ -98,7 +98,9 @@ async def mark_read(ctx: Context, id: UUID) -> NotificationResponse:
     before = audit_notification(row)
     row.read_at = row.read_at or now()
     response = public_notification(row)
-    await ctx.commit(id, before=before, after=audit_notification(row))
+    await ctx.commit(
+        id, before=before, after=audit_notification(row), invalidate_cache=False
+    )
     return response
 
 

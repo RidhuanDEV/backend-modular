@@ -59,6 +59,7 @@ defaults:
 jobs:
   package:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -70,6 +71,8 @@ jobs:
           cache-dependency-path: create-ridhuan-backend/package-lock.json
       - run: npm ci
       - run: npm run prepare:templates
+      - name: Verify bundled templates match submodules
+        run: test -z "$(git status --porcelain -- templates/)" || (echo "Bundled templates drifted from submodules; run npm run prepare:templates." && git status --short -- templates/ && exit 1)
       - run: npm run build
       - run: npm run test:hardening:runner
       - run: node --test scripts/test-spring-scenario-selection.mjs
@@ -83,6 +86,7 @@ jobs:
   consumer:
     if: github.event_name != 'workflow_dispatch' || inputs.verification == 'full'
     needs: package
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       max-parallel: 2
@@ -160,6 +164,7 @@ jobs:
     if: github.event_name != 'workflow_dispatch' || inputs.verification == 'full' || inputs.verification == 'macos-smoke'
     needs: package
     runs-on: macos-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -272,6 +277,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.publish
     needs: [package, consumer, macos-smoke, compose]
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     environment: npm-release
     permissions:
       contents: read

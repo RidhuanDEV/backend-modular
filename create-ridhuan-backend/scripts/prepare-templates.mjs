@@ -10,8 +10,8 @@ const only = process.argv.includes("--only")
   ? process.argv[process.argv.indexOf("--only") + 1]
   : undefined;
 const descriptors = {
-  springboot: { source: "modular-springboot", identity: "com.example.backend", paths: [".gitattributes", ".dockerignore", ".env.example", ".gitignore", "AGENTS.md", "LICENSE", "README.md", "DEPENDENCIES.md", "pom.xml", "mvnw", "mvnw.cmd", ".mvn/wrapper", "Dockerfile", "compose.yaml", "compose.override.yaml.example", "src", "contracts", "docs", "scripts"] },
-  laravel: { source: "modular-laravel", identity: "modular-laravel", paths: [".gitattributes", ".dockerignore", ".env.example", ".gitignore", "AGENTS.md", "LICENSE", "README.md", "DEPENDENCIES.md", "composer.json", "composer.lock", "package.json", "package-lock.json", ".prettierrc.json", ".prettierignore",
+  springboot: { source: "modular-springboot", identity: "com.example.backend", paths: [".gitattributes", ".dockerignore", ".env.example", ".gitignore", "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "SECURITY.md", "LICENSE", "README.md", "DEPENDENCIES.md", "pom.xml", "mvnw", "mvnw.cmd", ".mvn/wrapper", "Dockerfile", "compose.yaml", "compose.override.yaml.example", "src", "contracts", "docs", "scripts"] },
+  laravel: { source: "modular-laravel", identity: "modular-laravel", paths: [".gitattributes", ".dockerignore", ".env.example", ".gitignore", "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "SECURITY.md", "LICENSE", "README.md", "DEPENDENCIES.md", "composer.json", "composer.lock", "package.json", "package-lock.json", ".prettierrc.json", ".prettierignore",
       "artisan", "app", "bootstrap/app.php", "bootstrap/providers.php", "bootstrap/cache/.gitignore", "config", "database", "routes", "public/index.php", "public/.htaccess", "resources/views", "stubs", "storage/.gitignore", "Dockerfile", "compose.yaml", "compose.override.yaml.example", "contracts", "docs", "scripts", "tests", "phpunit.xml", "phpstan.neon", "pint.json"] },
   "express-typescript": {
     source: "modular-express-typescript-starter-postgre",
@@ -23,6 +23,10 @@ const descriptors = {
       ".gitignore",
       ".prettierignore",
       ".prettierrc.json",
+      "AGENTS.md",
+      "CLAUDE.md",
+      "CONTRIBUTING.md",
+      "SECURITY.md",
       "LICENSE",
       "Dockerfile",
       "docker-compose.yml",
@@ -56,6 +60,10 @@ const descriptors = {
       ".gitignore",
       ".prettierignore",
       ".prettierrc.json",
+      "AGENTS.md",
+      "CLAUDE.md",
+      "CONTRIBUTING.md",
+      "SECURITY.md",
       "Dockerfile",
       "LICENSE",
       "README.md",
@@ -82,6 +90,8 @@ const descriptors = {
       ".dockerignore",
       ".env.example",
       ".gitignore",
+      "AGENTS.md",
+      "CLAUDE.md",
       "LICENSE",
       "compose.override.yaml.example",
       "compose.yaml",
@@ -126,6 +136,8 @@ const descriptors = {
       ".env.example",
       ".gitattributes",
       ".gitignore",
+      "AGENTS.md",
+      "CLAUDE.md",
       "CHANGELOG.md",
       "compose.override.yaml.example",
       "compose.yaml",
@@ -153,6 +165,9 @@ const descriptors = {
       ".env.example",
       ".gitignore",
       "AGENTS.md",
+      "CLAUDE.md",
+      "CONTRIBUTING.md",
+      "SECURITY.md",
       "LICENSE",
       "README.md",
       "DEPENDENCIES.md",
@@ -199,6 +214,13 @@ for (const [id, descriptor] of Object.entries(descriptors)) {
     throw new Error(
       `${id}: source has uncommitted changes. Commit tested source before release; --allow-dirty is for local verification only.`,
     );
+  const deleted = allowedDirty
+    ? new Set(
+        git(source, "ls-files", "-z", "--deleted")
+          .split("\0")
+          .filter(Boolean),
+      )
+    : new Set();
   const tracked = new Set(
     git(
       source,
@@ -208,7 +230,7 @@ for (const [id, descriptor] of Object.entries(descriptors)) {
       ...(allowedDirty ? ["--others", "--exclude-standard"] : []),
     )
       .split("\0")
-      .filter(Boolean),
+      .filter((file) => Boolean(file) && !deleted.has(file)),
   );
   const target = join(destination, id);
   if (!resolve(target).startsWith(resolve(destination) + sep))

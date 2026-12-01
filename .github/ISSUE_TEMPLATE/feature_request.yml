@@ -1,0 +1,30 @@
+name: Feature request
+description: Propose an improvement to the CLI or backend templates
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Scope
+      options:
+        - create-ridhuan-backend CLI
+        - Cross-stack (all 7 frameworks)
+        - Specific framework template
+        - Documentation / SDLC
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem statement
+      description: What problem does this solve, and why does it belong in the starter template?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the API/CLI contract, security/compatibility impact, and verification approach.
+    validations:
+      required: true

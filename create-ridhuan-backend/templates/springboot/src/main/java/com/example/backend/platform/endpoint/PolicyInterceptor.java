@@ -63,8 +63,10 @@ public class PolicyInterceptor implements AsyncHandlerInterceptor {
     response.setHeader("X-Request-ID", requestId);
     var policy = registry.get(id);
     try {
-      if ((id == EndpointId.DOCS_SPEC || id == EndpointId.DOCS_UI) && !docsEnabled())
-        throw new ApiException(404, "Resource not found");
+      if ((id == EndpointId.DOCS_SPEC
+              || id == EndpointId.DOCS_MODULE_SPEC
+              || id == EndpointId.DOCS_UI)
+          && !docsEnabled()) throw new ApiException(404, "Resource not found");
       // Authenticated routes are charged per user (the verified JWT subject), anonymous per IP.
       quota.consume(
           policy.rateLimit(),

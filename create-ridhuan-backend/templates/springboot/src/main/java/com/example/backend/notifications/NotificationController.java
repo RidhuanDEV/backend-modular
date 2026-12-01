@@ -55,10 +55,18 @@ public class NotificationController {
   @EndpointPolicy(EndpointId.NOTIFICATION_STREAM)
   public SseEmitter stream(
       @RequestHeader(value = "Last-Event-ID", required = false) @Nullable UUID cursor,
-      HttpServletRequest request) {
+      HttpServletRequest request,
+      HttpServletResponse response) {
     if (!(SecurityContextHolder.getContext().getAuthentication()
         instanceof JwtAuthenticationToken token)) throw ApiException.unauthorized();
-    return streams.open(
-        access.actor(), cursor, Objects.requireNonNull(token.getToken().getExpiresAt()), request);
+    SseEmitter emitter =
+        streams.open(
+            access.actor(),
+            cursor,
+            Objects.requireNonNull(token.getToken().getExpiresAt()),
+            request);
+    response.setHeader("X-Accel-Buffering", "no");
+    response.setHeader("Cache-Control", "no-cache, no-transform");
+    return emitter;
   }
 }
