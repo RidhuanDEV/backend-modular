@@ -78,7 +78,7 @@ jobs:
       - run: node --test scripts/test-spring-scenario-selection.mjs
       - run: npm test
       - run: npm pack
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: cli-package
           path: create-ridhuan-backend/*.tgz
@@ -150,7 +150,7 @@ jobs:
         run: |
           $env:CLI_TARBALL = (Get-ChildItem artifact/*.tgz).FullName
           node scripts/verify-consumer.mjs '${{ matrix.template }}' '${{ matrix.database }}'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: consumer-diagnostics-${{ matrix.os }}-${{ matrix.template }}-${{ matrix.database }}
@@ -202,7 +202,7 @@ jobs:
         run: |
           export CLI_TARBALL="$(find artifact -name '*.tgz' -print -quit)"
           node scripts/run-macos-consumer-stage.mjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: macos-consumer-diagnostics
@@ -266,7 +266,7 @@ jobs:
       - name: Confirm task-owned Docker cleanup isolation
         if: always()
         run: node scripts/test-hardening-runner.mjs --docker
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: compose-diagnostics-${{ matrix.template }}-${{ matrix.database }}
