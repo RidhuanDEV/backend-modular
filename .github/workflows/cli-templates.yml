@@ -127,7 +127,7 @@ jobs:
           php-version: '8.5'
           extensions: ctype,curl,dom,fileinfo,mbstring,openssl,pdo,pdo_mysql,pdo_pgsql,tokenizer,xml
           tools: composer:2.9.8
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         if: matrix.template == 'fastapi'
         with:
           python-version: '3.13.3'
@@ -172,7 +172,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24.15.0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.13.3'
       - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
@@ -230,7 +230,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24.15.0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         if: matrix.template == 'springboot'
         with:
           python-version: '3.13.3'
