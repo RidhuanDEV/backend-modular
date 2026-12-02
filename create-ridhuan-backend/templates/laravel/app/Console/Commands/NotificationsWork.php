@@ -7,7 +7,9 @@ namespace App\Console\Commands;
 use App\Infrastructure\Outbox\DeliveryChild;
 use App\Infrastructure\Outbox\Outbox;
 use App\Support\Config\Settings;
+// @feature:otel:start
 use App\Support\Observability\Telemetry;
+// @feature:otel:end
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -22,8 +24,11 @@ final class NotificationsWork extends Command
 
     private bool $stopping = false;
 
-    public function handle(Outbox $outbox, Telemetry $telemetry): int
+    public function handle(Outbox $outbox): int
     {
+        // @feature:otel:start
+        $telemetry = app(Telemetry::class);
+        // @feature:otel:end
         Settings::validate();
         if (function_exists('pcntl_async_signals')) {
             pcntl_async_signals(true);
@@ -63,12 +68,16 @@ final class NotificationsWork extends Command
                         if ($child->process->isRunning()) {
                             if (microtime(true) >= $child->renewAt) {
                                 if (!$outbox->renew($child->lease)) {
+                                    // @feature:otel:start
                                     $telemetry->event('outbox.lease.lost');
+                                    // @feature:otel:end
                                     $child->process->stop(1);
 
                                     continue;
                                 }
+                                // @feature:otel:start
                                 $telemetry->event('outbox.lease.renewed');
+                                // @feature:otel:end
                                 $child->renewAt = microtime(true) + $renew;
                             }
                             $running[] = $child;
@@ -84,11 +93,14 @@ final class NotificationsWork extends Command
                             $child->process->isSuccessful() &&
                             is_array($data) &&
                             ($data['delivered'] ?? null) === true;
+                        // @feature:otel:start
                         $scope = $telemetry->start('outbox.complete');
+                        // @feature:otel:end
                         $completed = $outbox->complete(
                             $child->lease,
                             $delivered,
                         );
+                        // @feature:otel:start
                         $telemetry->event(
                             $completed
                                 ? ($delivered
@@ -102,6 +114,7 @@ final class NotificationsWork extends Command
                             !$completed ? 409 : ($delivered ? 200 : 500),
                             0.0,
                         );
+                        // @feature:otel:end
                     } catch (Throwable $error) {
                         $child->process->stop(1);
                         Log::warning('outbox_child_failed', [
@@ -122,7 +135,9 @@ final class NotificationsWork extends Command
                         if ($lease === null) {
                             break;
                         }
+                        // @feature:otel:start
                         $telemetry->event('outbox.attempts');
+                        // @feature:otel:end
                         $process = new Process(
                             [
                                 PHP_BINARY,

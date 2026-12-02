@@ -5,21 +5,33 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use App\Infrastructure\RateLimit\Quota;
+// @feature:auth:start
 use App\Modules\Auth\Services\JwtService;
 use App\Modules\Users\Models\User;
+// @feature:auth:end
+// @feature:audit:start
 use App\Support\Audit\Audit;
+// @feature:audit:end
 use App\Support\Config\Settings;
 use App\Support\Endpoint\EndpointRegistry;
 use App\Support\Http\ApiException;
 use App\Support\Http\SecurityHeaders;
+// @feature:otel:start
 use App\Support\Observability\Telemetry;
+// @feature:otel:end
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+// @feature:redis:start
 use Illuminate\Http\JsonResponse;
+// @feature:redis:end
 use Illuminate\Http\Request;
+// @feature:redis:start
 use Illuminate\Support\Facades\Cache;
+// @feature:redis:end
+// @feature:rbac:start
 use Illuminate\Support\Facades\Gate;
+// @feature:rbac:end
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -32,10 +44,17 @@ final class EndpointMiddleware
     public function __construct(
         private readonly EndpointRegistry $registry,
         private readonly Quota $quota,
+        // @feature:auth:start
         private readonly JwtService $jwt,
+        // @feature:auth:end
+        // @feature:audit:start
         private readonly Audit $audit,
+        // @feature:audit:end
+        // @feature:otel:start
         private readonly Telemetry $telemetry,
-    ) {}
+    ) {
+        // @feature:otel:end
+    }
 
     /** @param Closure(Request): Response $next */
     public function handle(Request $request, Closure $next): Response
@@ -52,19 +71,25 @@ final class EndpointMiddleware
                 ? $supplied
                 : Str::uuid()->toString();
         $request->attributes->set('requestId', $requestId);
+        // @feature:otel:start
         $scope = $this->telemetry->start($name);
         $request->attributes->set(
             'traceId',
             $scope?->span->getContext()->getTraceId(),
         );
+        // @feature:otel:end
         Log::shareContext([
             'requestId' => $requestId,
             'operation' => $name,
+            // @feature:otel:start
             ...$scope === null
                 ? []
                 : ['traceId' => $scope->span->getContext()->getTraceId()],
+            // @feature:otel:end
         ]);
+        // @feature:otel:start
         $started = microtime(true);
+        // @feature:otel:end
         $status = 500;
         try {
             $limited = !in_array(
@@ -87,6 +112,7 @@ final class EndpointMiddleware
                     $definition->rate === 'auth' ? 'auth' : 'public',
                     $request->ip() ?? 'unknown',
                 );
+                // @feature:auth:start
                 $email = $request->input('email');
                 if ($name === 'auth.login' && is_string($email)) {
                     // Per-account limit: distributed guessing against one account is bounded too.
@@ -95,9 +121,12 @@ final class EndpointMiddleware
                         'account:' . mb_strtolower(trim($email)),
                     );
                 }
+                // @feature:auth:end
             }
             auth()->forgetGuards();
-            $user = null;
+            $actorId = null;
+            $actorKey = 'public';
+            // @feature:auth:start
             if ($definition->authenticated) {
                 $bearer = $request->bearerToken();
                 if ($bearer === null) {
@@ -113,14 +142,19 @@ final class EndpointMiddleware
                 if (!($candidate instanceof User)) {
                     throw new ApiException(401, 'Inactive user');
                 }
-                $user = $candidate;
+                $actorId = $candidate->id;
+                $actorKey = $candidate->id;
+                // @feature:rbac:start
                 if ($definition->permission !== null) {
-                    Gate::forUser($user)->authorize(
+                    Gate::forUser($candidate)->authorize(
                         'backend.permission',
                         $definition->permission,
                     );
                 }
+                // @feature:rbac:end
             }
+            // @feature:auth:end
+            // @feature:audit:start
             if (
                 $definition->audit === 'optional' &&
                 $definition->capability === 'read'
@@ -129,9 +163,11 @@ final class EndpointMiddleware
                     'READ',
                     $definition->module,
                     null,
-                    $user?->id,
+                    $actorId,
                 );
             }
+            // @feature:audit:end
+            // @feature:redis:start
             $cacheable =
                 $definition->cache === 'read' &&
                 Settings::boolean('backend.cache');
@@ -164,7 +200,7 @@ final class EndpointMiddleware
                     'sha256',
                     $name .
                         ':' .
-                        ($user === null ? 'public' : $user->id) .
+                        $actorKey .
                         ':' .
                         $request->getPathInfo() .
                         ':' .
@@ -187,8 +223,10 @@ final class EndpointMiddleware
                     ]);
                 }
             }
+            // @feature:redis:end
             $response = $next($request);
             $status = $response->getStatusCode();
+            // @feature:redis:start
             if (
                 $cacheable &&
                 $response instanceof JsonResponse &&
@@ -221,6 +259,7 @@ final class EndpointMiddleware
                     ]);
                 }
             }
+            // @feature:redis:end
             $response->headers->set('X-Request-ID', $requestId);
             SecurityHeaders::apply($response, $name === 'docs.ui');
 
@@ -237,12 +276,14 @@ final class EndpointMiddleware
             };
             throw $error;
         } finally {
+            // @feature:otel:start
             $this->telemetry->finish(
                 $scope,
                 $name,
                 $status,
                 microtime(true) - $started,
             );
+            // @feature:otel:end
             Log::flushSharedContext();
             auth()->forgetGuards();
         }

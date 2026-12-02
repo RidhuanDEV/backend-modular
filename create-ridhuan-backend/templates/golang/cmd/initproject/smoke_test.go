@@ -19,7 +19,26 @@ func TestCurrentTemplateCopiesEveryFeature(t *testing.T) {
 	if err = copyTemplate(source, destination, "example.com/generated"); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"internal/auth/service.go", "internal/user/service.go", "internal/role/service.go", "internal/permission/service.go", "internal/upload/service.go", "internal/audit/audit.go", "internal/db/sqlc/user.sql.go", "contracts/express-schemas.json", "docs/OPERATIONS.md"} {
+	for _, name := range []string{
+		// @feature:auth:start
+		"internal/auth/service.go",
+		"internal/user/service.go",
+		"internal/db/sqlc/user.sql.go",
+		// @feature:auth:end
+		// @feature:rbac:start
+		"internal/role/service.go",
+		"internal/permission/service.go",
+		// @feature:rbac:end
+		// @feature:uploads:start
+		"internal/upload/service.go",
+		// @feature:uploads:end
+		// @feature:audit:start
+		"internal/audit/audit.go",
+		// @feature:audit:end
+		"cmd/api/main.go",
+		"contracts/express-schemas.json",
+		"docs/OPERATIONS.md",
+	} {
 		data, err := os.ReadFile(filepath.Join(destination, name))
 		if err != nil {
 			t.Fatalf("missing generated source %s: %v", name, err)

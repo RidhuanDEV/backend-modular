@@ -5,7 +5,10 @@ using ModularBackend.Api.Authorization;
 using ModularBackend.Api.Contracts;
 using ModularBackend.Api.Endpoints;
 using ModularBackend.Application;
+// @feature:otel:start
 using ModularBackend.Infrastructure.Observability;
+
+// @feature:otel:end
 
 namespace ModularBackend.Api.Controllers;
 
@@ -162,7 +165,9 @@ public sealed class NotificationsController(
             );
             using var timer = new PeriodicTimer(TimeSpan.FromSeconds(3));
             var lastHeartbeat = TimeProvider.System.GetUtcNow();
+            // @feature:otel:start
             BackendTelemetry.Sse.Add(1);
+            // @feature:otel:end
             try
             {
                 do
@@ -184,9 +189,7 @@ public sealed class NotificationsController(
                         await Response.Body.FlushAsync(lifetime.Token);
                         cursor = row.Sequence;
                     }
-                    if (
-                        TimeProvider.System.GetUtcNow() - lastHeartbeat >= TimeSpan.FromSeconds(15)
-                    )
+                    if (TimeProvider.System.GetUtcNow() - lastHeartbeat >= TimeSpan.FromSeconds(15))
                     {
                         await Response.WriteAsync(": heartbeat\n\n", lifetime.Token);
                         lastHeartbeat = TimeProvider.System.GetUtcNow();
@@ -210,7 +213,9 @@ public sealed class NotificationsController(
             }
             finally
             {
+                // @feature:otel:start
                 BackendTelemetry.Sse.Add(-1);
+                // @feature:otel:end
             }
         }
         finally

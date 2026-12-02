@@ -3,12 +3,16 @@ package ratelimit
 import (
 	"context"
 	"fmt"
+	// @feature:otel:start
 	"github.com/RidhuanDEV/golang-backend/internal/telemetry"
+	// @feature:otel:end
 	"sync"
 	"time"
 
 	"github.com/RidhuanDEV/golang-backend/internal/config"
+	// @feature:redis:start
 	"github.com/redis/go-redis/v9"
+	// @feature:redis:end
 )
 
 type bucket struct {
@@ -16,24 +20,44 @@ type bucket struct {
 	Expires time.Time
 }
 type Limiter struct {
-	redis     *redis.Client
+	// @feature:redis:start
+	redis *redis.Client
+	// @feature:redis:end
 	namespace string
 	mu        sync.Mutex
 	memory    map[string]bucket
 }
 
-func New(client *redis.Client, namespace string) *Limiter {
-	return &Limiter{redis: client, namespace: namespace, memory: map[string]bucket{}}
+func New(
+	// @feature:redis:start
+	client *redis.Client,
+	// @feature:redis:end
+	namespace string,
+) *Limiter {
+	return &Limiter{
+		// @feature:redis:start
+		redis: client,
+		// @feature:redis:end
+		namespace: namespace,
+		memory:    map[string]bucket{},
+	}
 }
 
+// @feature:redis:start
 var fixedWindow = redis.NewScript(`local count=redis.call('INCR', KEYS[1]); if count == 1 then redis.call('PEXPIRE',KEYS[1],ARGV[1]) end; return count`)
 
+// @feature:redis:end
+
 func (l *Limiter) Allow(ctx context.Context, group, key string, rate config.Rate) (bool, error) {
+	// @feature:otel:start
 	ctx, span := telemetry.Start(ctx, "redis")
 	defer span.End()
+	// @feature:otel:end
+	_ = ctx
 	window := time.Duration(rate.WindowMS) * time.Millisecond
 	windowID := time.Now().UnixMilli() / rate.WindowMS
 	fullKey := fmt.Sprintf("%s:ratelimit:%s:%s:%d", l.namespace, group, key, windowID)
+	// @feature:redis:start
 	if l.redis != nil {
 		count, err := fixedWindow.Run(ctx, l.redis, []string{fullKey}, rate.WindowMS).Int64()
 		if err != nil {
@@ -41,6 +65,7 @@ func (l *Limiter) Allow(ctx context.Context, group, key string, rate config.Rate
 		}
 		return count <= rate.Max, nil
 	}
+	// @feature:redis:end
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.prune()

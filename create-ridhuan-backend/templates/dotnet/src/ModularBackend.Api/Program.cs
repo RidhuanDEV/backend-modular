@@ -1,27 +1,42 @@
+// @feature:auth:start
 using System.Security.Claims;
 using System.Text;
+// @feature:auth:end
 using System.Text.Json.Serialization;
+// @feature:auth:start
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+// @feature:auth:end
+// @feature:rbac:start
 using Microsoft.AspNetCore.Authorization;
+// @feature:rbac:end
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+// @feature:auth:start
 using Microsoft.IdentityModel.Tokens;
+// @feature:auth:end
 using ModularBackend.Api.Authorization;
 using ModularBackend.Api.Endpoints;
 using ModularBackend.Api.Middleware;
 using ModularBackend.Api.OpenApi;
 using ModularBackend.Application;
+// @feature:redis:start
 using ModularBackend.Infrastructure.Caching;
+// @feature:redis:end
 using ModularBackend.Infrastructure.Configuration;
+// @feature:email-worker:start
 using ModularBackend.Infrastructure.Mail;
+// @feature:email-worker:end
 using ModularBackend.Infrastructure.Observability;
 using ModularBackend.Infrastructure.Persistence;
 using ModularBackend.Infrastructure.Security;
+// @feature:uploads:start
 using ModularBackend.Infrastructure.Storage;
+
+// @feature:uploads:end
 
 var builder = WebApplication.CreateBuilder(args);
 var isDocumentGeneration =
@@ -55,6 +70,8 @@ builder
         "Invalid provider/connection: PostgreSQL ASCII username/database max63; MySQL ASCII username max32/database max64"
     )
     .ValidateOnStart();
+
+// @feature:auth:start
 builder
     .Services.AddOptions<JwtOptions>()
     .BindConfiguration("Jwt")
@@ -77,6 +94,9 @@ builder
         "RefreshToken:AbsoluteDays must be at least RefreshToken:IdleDays"
     )
     .ValidateOnStart();
+
+// @feature:auth:end
+// @feature:redis:start
 builder
     .Services.AddOptions<CacheOptions>()
     .BindConfiguration("Cache")
@@ -94,19 +114,27 @@ builder
         "Redis connection string required"
     )
     .ValidateOnStart();
+
+// @feature:redis:end
 builder
     .Services.AddOptions<RateOptions>()
     .BindConfiguration("Rate")
     .ValidateDataAnnotations()
     .Validate(
         o =>
-            o.Store is "memory" or "redis"
+            (
+                o.Store == "memory"
+                // @feature:redis:start
+                || o.Store == "redis"
+            // @feature:redis:end
+            )
             && (o.InstanceCount == 1 || o.Store == "redis")
             && new[] { o.Auth, o.Public, o.Internal }.All(w => w.Max > 0 && w.WindowMs > 0),
         "Invalid rate limiter configuration"
     )
     .ValidateOnStart();
 
+// @feature:uploads:start
 // One check per rule so a misconfigured deployment names the exact setting that failed.
 builder
     .Services.AddOptions<UploadOptions>()
@@ -137,6 +165,8 @@ builder
         "Upload:Endpoint must be an absolute http(s) URL"
     )
     .ValidateOnStart();
+
+// @feature:uploads:end
 builder
     .Services.AddOptions<ModularBackend.Infrastructure.Configuration.CorsOptions>()
     .BindConfiguration("Cors")
@@ -147,6 +177,8 @@ builder
         "Explicit valid CORS origins required in production"
     )
     .ValidateOnStart();
+
+// @feature:otel:start
 builder
     .Services.AddOptions<TelemetryOptions>()
     .BindConfiguration("Telemetry")
@@ -158,6 +190,8 @@ builder
         "Invalid telemetry endpoint"
     )
     .ValidateOnStart();
+
+// @feature:otel:end
 builder
     .Services.AddOptions<ProxyOptions>()
     .BindConfiguration("Proxy")
@@ -168,12 +202,16 @@ builder
         "Explicit valid proxy IPs required"
     )
     .ValidateOnStart();
+
+// @feature:email-worker:start
 builder
     .Services.AddOptions<WorkerOptions>()
     .BindConfiguration("Worker")
     .ValidateDataAnnotations()
     .Validate(o => o.RenewSeconds * 2 < o.LeaseSeconds, "Invalid worker lease renewal")
     .ValidateOnStart();
+
+// @feature:email-worker:end
 builder
     .Services.AddOptions<CleanupOptions>()
     .BindConfiguration("Cleanup")
@@ -183,6 +221,8 @@ builder
         "Audit cleanup requires explicit Cleanup:AuditDays"
     )
     .ValidateOnStart();
+
+// @feature:email-worker:start
 builder
     .Services.AddOptions<SmtpOptions>()
     .BindConfiguration("Smtp")
@@ -196,6 +236,8 @@ builder
         "Invalid SMTP configuration"
     )
     .ValidateOnStart();
+
+// @feature:email-worker:end
 builder.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>(o =>
 {
     var proxy = builder.Configuration.GetSection("Proxy").Get<ProxyOptions>() ?? new();
@@ -212,7 +254,11 @@ builder.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>
 });
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<EndpointRegistry>();
+
+// @feature:redis:start
 builder.Services.AddSingleton<RedisConnection>();
+
+// @feature:redis:end
 builder.Services.AddSingleton<EndpointLimiter>();
 var databaseProvider = builder.Configuration["Database:Provider"] ?? "postgresql";
 if (!isDocumentGeneration)
@@ -226,7 +272,13 @@ if (databaseProvider == "mysql")
                     services.GetRequiredService<IOptions<DatabaseOptions>>().Value.ConnectionString,
                     mysql => mysql.CommandTimeout(10)
                 )
-                .AddInterceptors(new MySqlUtcInterceptor(), new DatabaseTelemetryInterceptor())
+                .AddInterceptors(
+                    new MySqlUtcInterceptor()
+                    // @feature:otel:start
+                    ,
+                    new DatabaseTelemetryInterceptor()
+                // @feature:otel:end
+                )
     );
     builder.Services.AddScoped<BackendDbContext>(services =>
         services.GetRequiredService<MySqlBackendDbContext>()
@@ -240,27 +292,55 @@ else
                     services.GetRequiredService<IOptions<DatabaseOptions>>().Value.ConnectionString,
                     npgsql => npgsql.CommandTimeout(10)
                 )
+                // @feature:otel:start
                 .AddInterceptors(new DatabaseTelemetryInterceptor())
+    // @feature:otel:end
     );
 builder.Services.AddScoped<IBackendStore, BackendStore>();
+
+// @feature:auth:start
 builder.Services.AddSingleton(services =>
 {
     var o = services.GetRequiredService<IOptions<RefreshTokenOptions>>().Value;
     return new RefreshSessionPolicy(o.IdleDays, o.AbsoluteDays);
 });
+
+// @feature:auth:end
 builder.Services.AddScoped<BackendService>();
+
+// @feature:uploads:start
 builder.Services.AddScoped<UploadService>();
+
+// @feature:uploads:end
+// @feature:notifications:start
 builder.Services.AddScoped<INotificationStore, NotificationStore>();
 builder.Services.AddScoped<NotificationService>();
+
+// @feature:notifications:end
+// @feature:email-worker:start
 builder.Services.AddSingleton<INotificationMailSender, SmtpNotificationSender>();
+
+// @feature:email-worker:end
+// @feature:auth:start
 builder.Services.AddSingleton<IPasswordService, PasswordService>();
 builder.Services.AddSingleton<ITokenService, TokenService>();
+
+// @feature:auth:end
 builder.Services.AddSingleton<IAuditFailureReporter, AuditFailureReporter>();
+
+// @feature:uploads:start
 builder.Services.AddSingleton<ObjectStorage>();
 builder.Services.AddSingleton<IObjectStorage>(s => s.GetRequiredService<ObjectStorage>());
+
+// @feature:uploads:end
+// @feature:redis:start
 builder.Services.AddScoped<ResponseCache>();
 builder.Services.AddScoped<ICacheInvalidation>(s => s.GetRequiredService<ResponseCache>());
+
+// @feature:redis:end
 builder.Services.AddHttpContextAccessor();
+
+// @feature:rbac:start
 builder.Services.AddScoped<IAuthorizationHandler, PermissionHandler>();
 builder.Services.AddAuthorization(options =>
 {
@@ -271,6 +351,9 @@ builder.Services.AddAuthorization(options =>
             p => p.RequireAuthenticatedUser().AddRequirements(new PermissionRequirement(name))
         );
 });
+
+// @feature:rbac:end
+// @feature:auth:start
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
 builder
     .Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
@@ -321,6 +404,8 @@ builder
             };
         }
     );
+
+// @feature:auth:end
 builder
     .Services.AddControllers(o => o.Filters.Add<EndpointFilter>())
     .ConfigureApiBehaviorOptions(o =>
@@ -350,8 +435,15 @@ builder.WebHost.ConfigureKestrel(o =>
     o.Limits.MaxRequestBodySize =
         (builder.Configuration.GetValue<long?>("Upload:MaxBytes") ?? 10485760) + 65536
 );
+
+// @feature:auth:start
 builder.Services.AddSingleton<RefreshCookies>();
+
+// @feature:auth:end
+// @feature:notifications:start
 builder.Services.AddSingleton<ModularBackend.Api.Controllers.NotificationStreamLimiter>();
+
+// @feature:notifications:end
 builder.Services.AddCors(o =>
     o.AddDefaultPolicy(p =>
     {
@@ -382,12 +474,20 @@ foreach (
     var documentName in new[]
     {
         "v1",
+        // @feature:auth:start
         "auth",
         "user",
+        // @feature:auth:end
+        // @feature:rbac:start
         "roles",
         "permissions",
+        // @feature:rbac:end
+        // @feature:uploads:start
         "upload",
+        // @feature:uploads:end
+        // @feature:notifications:start
         "notifications",
+        // @feature:notifications:end
         "system",
         "docs",
     }
@@ -408,11 +508,18 @@ foreach (
         }
     );
 }
+
+// @feature:otel:start
 builder.Services.AddBackendTelemetry(builder.Configuration);
+
+// @feature:otel:end
 var app = builder.Build();
 
+// @feature:auth:start
 // Validates the refresh cookie settings at startup instead of on the first login.
 _ = app.Services.GetRequiredService<RefreshCookies>();
+
+// @feature:auth:end
 app.UseMiddleware<ErrorMiddleware>();
 app.UseForwardedHeaders();
 app.UseRouting();
@@ -442,9 +549,15 @@ app.Use(
             return;
         }
         // JSON endpoints never need the upload-sized body limit; only upload.create keeps it.
+        var isUpload = false;
+        // @feature:uploads:start
+        isUpload =
+            http.GetEndpoint()?.Metadata.GetMetadata<EndpointAttribute>() is { } uploadEp
+            && uploadEp.Id == EndpointId.UploadCreate;
+        // @feature:uploads:end
         if (
-            http.GetEndpoint()?.Metadata.GetMetadata<EndpointAttribute>() is { } endpoint
-            && endpoint.Id != EndpointId.UploadCreate
+            http.GetEndpoint()?.Metadata.GetMetadata<EndpointAttribute>() is not null
+            && !isUpload
             && http.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit
         )
             limit.MaxRequestBodySize = 1_048_576;
@@ -452,6 +565,8 @@ app.Use(
     }
 );
 app.UseCors();
+
+// @feature:auth:start
 app.UseWhen(
     http =>
         http.GetEndpoint()?.Metadata.GetMetadata<EndpointAttribute>() is { } endpoint
@@ -461,9 +576,18 @@ app.UseWhen(
             .Public,
     branch => branch.UseAuthentication()
 );
+
+// @feature:auth:end
 app.UseMiddleware<RateMiddleware>();
+
+// @feature:auth:start
 app.UseMiddleware<ActiveUserMiddleware>();
+
+// @feature:auth:end
+// @feature:rbac:start
 app.UseAuthorization();
+
+// @feature:rbac:end
 app.UseStatusCodePages(async c =>
 {
     if (c.HttpContext.Response.ContentLength is null)

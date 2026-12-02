@@ -21,16 +21,38 @@ func (s *Server) mountUsers() {
 	})
 	register[UserInput, UserResponse](s, "user.create", func(ctx context.Context, input *UserInput, actor *Actor) (Success[UserResponse], error) {
 		b := input.Body
-		user, err := s.Users.Create(ctx, s.policy(ctx, "user.create"), actor, b)
+		user, err := s.Users.Create(
+			ctx,
+			// @feature:audit:start
+			s.policy(ctx, "user.create"),
+			// @feature:audit:end
+			actor,
+			b,
+		)
 		return ok(publicUser(user)), err
 	})
 	register[UpdateUserInput, UserResponse](s, "user.update", func(ctx context.Context, input *UpdateUserInput, actor *Actor) (Success[UserResponse], error) {
 		b := input.Body
-		user, err := s.Users.Update(ctx, s.policy(ctx, "user.update"), actor, input.ID, b)
+		user, err := s.Users.Update(
+			ctx,
+			// @feature:audit:start
+			s.policy(ctx, "user.update"),
+			// @feature:audit:end
+			actor,
+			input.ID,
+			b,
+		)
 		return ok(publicUser(user)), err
 	})
 	register[IDInput, Empty](s, "user.delete", func(ctx context.Context, input *IDInput, actor *Actor) (Success[Empty], error) {
-		return ok(Empty{}), s.Users.Delete(ctx, s.policy(ctx, "user.delete"), actor, input.ID)
+		return ok(Empty{}), s.Users.Delete(
+			ctx,
+			// @feature:audit:start
+			s.policy(ctx, "user.delete"),
+			// @feature:audit:end
+			actor,
+			input.ID,
+		)
 	})
 
 }

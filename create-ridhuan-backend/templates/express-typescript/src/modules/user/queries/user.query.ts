@@ -17,6 +17,7 @@ export const userQueryConfig: QueryBuilderConfig = {
   sortableFields: ["createdAt", "updatedAt", "email"],
   filters: {},
   defaultIncludes: {
+    // @feature:rbac:start
     role: {
       include: {
         permissions: {
@@ -24,6 +25,7 @@ export const userQueryConfig: QueryBuilderConfig = {
         },
       },
     },
+    // @feature:rbac:end
   },
 };
 
@@ -31,5 +33,7 @@ export const userQueryConfig: QueryBuilderConfig = {
 export const userSelectableFields: readonly (keyof UserResponseDto)[] = [
   "id",
   "email",
+  // @feature:rbac:start
   "roleId",
+  // @feature:rbac:end
 ];

@@ -7,7 +7,12 @@ from app.api.dependencies import AppRuntime
 from app.api.registry import EndpointId
 from app.api.schemas import DTO, Success
 from app.core.errors import ApiError
+
+# isort: off
+# @feature:redis:start
 from app.platform.redis import execute
+# @feature:redis:end
+# isort: on
 
 router = APIRouter(tags=["system"])
 
@@ -31,9 +36,11 @@ async def ready(run: AppRuntime) -> Success[Health]:
     try:
         async with asyncio.timeout(4), run.sessions() as session:
             await session.execute(text("SELECT 1"))
+            # @feature:redis:start
             if run.settings.rate_limit_store == "redis":
                 if await execute(run.redis, "PING") not in {"PONG", True}:
                     raise RuntimeError("Redis ping failed")
+            # @feature:redis:end
     except Exception as error:
         raise ApiError(503, "Required dependency unavailable") from error
     return Success(data=Health())

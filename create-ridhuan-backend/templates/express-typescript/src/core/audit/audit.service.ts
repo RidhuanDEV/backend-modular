@@ -33,11 +33,13 @@ export interface PersistAuditOptions {
 }
 
 export class AuditService {
+  // @feature:auth:start
   /** Explicit idempotent logout outcome: no mutation means no audit record. */
   noLogoutMutation(): void {
     const context = currentEndpoint();
     if (context?.endpointId === "auth.logout") context.auditNoMutation = true;
   }
+  // @feature:auth:end
 
   /** Discard optional audit intents if the owning mutation fails to commit. */
   async transaction<T>(

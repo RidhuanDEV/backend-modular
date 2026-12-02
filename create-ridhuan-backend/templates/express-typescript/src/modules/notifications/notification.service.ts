@@ -2,11 +2,22 @@ import type { Prisma, Notification } from "@prisma/client";
 import { prisma } from "../../config/prisma.js";
 import { env } from "../../config/env.js";
 import { HttpError } from "../../core/errors/http-error.js";
+// @feature:audit:start
 import { auditService } from "../../core/audit/audit.service.js";
 import { AuditAction } from "../../constants/audit.constants.js";
 import { NOTIFICATIONS_MODULE } from "../../constants/modules.constants.js";
+// @feature:audit:end
 import type { z } from "zod";
 import { createNotification } from "../../core/http/endpoint-registry.js";
+
+const transactionRunner = {
+  run: <T>(
+    operation: (tx: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> => prisma.$transaction(operation),
+};
+// @feature:audit:start
+transactionRunner.run = (operation) => auditService.transaction(operation);
+// @feature:audit:end
 
 export type CreateNotification = z.infer<typeof createNotification>;
 export interface NotificationDto {
@@ -34,14 +45,22 @@ export class NotificationService {
   async create(
     input: CreateNotification,
     actorId: string,
-    requestId?: string,
+    _requestId?: string,
   ): Promise<NotificationDto> {
     const recipient = await prisma.user.findFirst({
       where: { id: input.recipientId, deletedAt: null },
       select: { id: true, email: true },
     });
     if (!recipient) throw HttpError.notFound("Recipient not found");
-    const created = await auditService.transaction(async (tx) => {
+    const delivery: { status: NotificationDto["emailStatus"] } = {
+      status: "NOT_REQUESTED",
+    };
+    // @feature:email-worker:start
+    if (input.sendEmail) {
+      delivery.status = env.SMTP_ENABLED ? "PENDING" : "FAILED";
+    }
+    // @feature:email-worker:end
+    const created = await transactionRunner.run(async (tx) => {
       const allocation = await this.nextSequence(tx, recipient.id);
       const value = await tx.notification.create({
         data: {
@@ -50,13 +69,10 @@ export class NotificationService {
           title: input.title,
           body: input.body,
           sequence: allocation.sequence,
-          emailStatus: input.sendEmail
-            ? env.SMTP_ENABLED
-              ? "PENDING"
-              : "FAILED"
-            : "NOT_REQUESTED",
+          emailStatus: delivery.status,
         },
       });
+      // @feature:email-worker:start
       if (input.sendEmail && env.SMTP_ENABLED)
         await tx.emailJob.create({
           data: {
@@ -66,6 +82,8 @@ export class NotificationService {
             body: input.body,
           },
         });
+      // @feature:email-worker:end
+      // @feature:audit:start
       await auditService.persist({
         action: AuditAction.CREATE,
         module: NOTIFICATIONS_MODULE,
@@ -75,11 +93,14 @@ export class NotificationService {
           id: value.id,
           recipientId: value.recipientId,
           title: value.title,
+          // @feature:email-worker:start
           emailRequested: input.sendEmail,
+          // @feature:email-worker:end
         },
-        requestId,
+        requestId: _requestId,
         trx: tx,
       });
+      // @feature:audit:end
       return value;
     });
     return toDto(created);
@@ -95,13 +116,14 @@ export class NotificationService {
         : 'SELECT id,email FROM "User" WHERE id = $1 AND "deletedAt" IS NULL FOR UPDATE',
       recipientId,
     );
-    if (!rows.length) throw HttpError.notFound("Recipient not found");
+    const first = rows[0];
+    if (!first) throw HttpError.notFound("Recipient not found");
     const counter = await tx.notificationCounter.upsert({
       where: { recipientId },
       create: { recipientId, sequence: 1n },
       update: { sequence: { increment: 1 } },
     });
-    return { sequence: counter.sequence, email: rows[0]!.email };
+    return { sequence: counter.sequence, email: first.email };
   }
   async cursor(actorId: string, id?: string): Promise<bigint | undefined> {
     if (id === undefined) return undefined;
@@ -131,9 +153,10 @@ export class NotificationService {
       orderBy: { sequence: "desc" },
       take: 51,
     });
+    const last = rows[49];
     return {
       items: rows.slice(0, 50).map(toDto),
-      ...(rows.length > 50 ? { next: rows[49]!.id } : {}),
+      ...(rows.length > 50 && last ? { next: last.id } : {}),
     };
   }
   async list(actorId: string): Promise<NotificationDto[]> {
@@ -169,10 +192,10 @@ export class NotificationService {
   async markRead(
     id: string,
     actorId: string,
-    requestId?: string,
+    _requestId?: string,
   ): Promise<NotificationDto> {
     return toDto(
-      await auditService.transaction(async (tx) => {
+      await transactionRunner.run(async (tx) => {
         const prior = await tx.notification.findFirst({
           where: { id, recipientId: actorId },
         });
@@ -183,6 +206,7 @@ export class NotificationService {
               where: { id },
               data: { readAt: new Date() },
             });
+        // @feature:audit:start
         await auditService.persist({
           action: AuditAction.UPDATE,
           module: NOTIFICATIONS_MODULE,
@@ -190,9 +214,10 @@ export class NotificationService {
           userId: actorId,
           before: { readAt: prior.readAt?.toISOString() ?? null },
           after: { readAt: value.readAt?.toISOString() ?? null },
-          requestId,
+          requestId: _requestId,
           trx: tx,
         });
+        // @feature:audit:end
         return value;
       }),
     );

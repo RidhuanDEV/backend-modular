@@ -11,7 +11,9 @@ import {
   waitForWorkerShutdown,
 } from "../platform/jobs/operations";
 import { validateEnvironment } from "../config/env.validation";
+// @feature:otel:start
 import { shutdownTelemetry } from "../common/observability/telemetry";
+// @feature:otel:end
 
 async function main(): Promise<void> {
   if (!validateEnvironment(process.env).SMTP_ENABLED) {
@@ -19,7 +21,9 @@ async function main(): Promise<void> {
       "SMTP disabled; worker is idle until shutdown",
     );
     await waitForWorkerShutdown();
+    // @feature:otel:start
     await shutdownTelemetry();
+    // @feature:otel:end
     return;
   }
   const app = await NestFactory.createApplicationContext(EmailWorkerModule);

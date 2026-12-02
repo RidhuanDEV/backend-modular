@@ -1,18 +1,27 @@
 -- Existing timestamp values are interpreted as UTC. Verify this assumption before production deployment.
+-- @feature:rbac:start
 DROP INDEX "Role_name_idx";
 DROP INDEX "Permission_name_idx";
+-- @feature:rbac:end
+-- @feature:auth:start
 DROP INDEX "User_email_idx";
+-- @feature:auth:end
+-- @feature:rbac:start
 ALTER TABLE "Role"
   ALTER COLUMN "createdAt" TYPE TIMESTAMPTZ(3) USING "createdAt" AT TIME ZONE 'UTC',
   ALTER COLUMN "updatedAt" TYPE TIMESTAMPTZ(3) USING "updatedAt" AT TIME ZONE 'UTC';
 ALTER TABLE "Permission"
   ALTER COLUMN "createdAt" TYPE TIMESTAMPTZ(3) USING "createdAt" AT TIME ZONE 'UTC',
   ALTER COLUMN "updatedAt" TYPE TIMESTAMPTZ(3) USING "updatedAt" AT TIME ZONE 'UTC';
+-- @feature:rbac:end
+-- @feature:auth:start
 ALTER TABLE "User"
   ALTER COLUMN "createdAt" TYPE TIMESTAMPTZ(3) USING "createdAt" AT TIME ZONE 'UTC',
   ALTER COLUMN "updatedAt" TYPE TIMESTAMPTZ(3) USING "updatedAt" AT TIME ZONE 'UTC',
   ALTER COLUMN "deletedAt" TYPE TIMESTAMPTZ(3) USING "deletedAt" AT TIME ZONE 'UTC';
+-- @feature:auth:end
 
+-- @feature:audit:start
 CREATE FUNCTION audit_legacy_json(value TEXT) RETURNS JSONB LANGUAGE plpgsql AS $$
 BEGIN
   RETURN value::jsonb;
@@ -61,7 +70,9 @@ DROP INDEX "CrudAuditLog_userId_idx";
 CREATE INDEX "CrudAuditLog_module_entityId_createdAt_idx" ON "CrudAuditLog"("module", "entityId", "createdAt");
 CREATE INDEX "CrudAuditLog_userId_createdAt_idx" ON "CrudAuditLog"("userId", "createdAt");
 CREATE INDEX "CrudAuditLog_endpointId_createdAt_idx" ON "CrudAuditLog"("endpointId", "createdAt");
+-- @feature:audit:end
 
+-- @feature:uploads:start
 CREATE TABLE "StoredFile" (
   "id" TEXT NOT NULL,
   "storage" TEXT NOT NULL,
@@ -78,3 +89,4 @@ CREATE UNIQUE INDEX "StoredFile_objectKey_key" ON "StoredFile"("objectKey");
 CREATE INDEX "StoredFile_uploaderId_createdAt_idx" ON "StoredFile"("uploaderId", "createdAt");
 ALTER TABLE "StoredFile" ADD CONSTRAINT "StoredFile_uploaderId_fkey"
   FOREIGN KEY ("uploaderId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+-- @feature:uploads:end

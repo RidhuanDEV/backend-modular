@@ -15,6 +15,8 @@ public enum EndpointId
     DocsSpec,
     DocsModuleSpec,
     DocsUi,
+
+    // @feature:auth:start
     AuthRegister,
     AuthLogin,
     AuthRefresh,
@@ -25,6 +27,9 @@ public enum EndpointId
     UserCreate,
     UserUpdate,
     UserDelete,
+
+    // @feature:auth:end
+    // @feature:rbac:start
     RoleList,
     RoleGet,
     RoleCreate,
@@ -36,12 +41,19 @@ public enum EndpointId
     PermissionCreate,
     PermissionUpdate,
     PermissionDelete,
+
+    // @feature:rbac:end
+    // @feature:uploads:start
     UploadCreate,
     UploadGet,
+
+    // @feature:uploads:end
+    // @feature:notifications:start
     NotificationCreate,
     NotificationList,
     NotificationRead,
     NotificationStream,
+    // @feature:notifications:end
 }
 
 [AttributeUsage(AttributeTargets.Method)]
@@ -159,6 +171,7 @@ public sealed class EndpointRegistry
             CacheMode.Off,
             200
         ),
+        // @feature:auth:start
         new(
             EndpointId.AuthRegister,
             "auth.register",
@@ -289,6 +302,8 @@ public sealed class EndpointRegistry
             CacheMode.Off,
             204
         ),
+        // @feature:auth:end
+        // @feature:rbac:start
         new(
             EndpointId.RoleList,
             "role.list",
@@ -432,6 +447,8 @@ public sealed class EndpointRegistry
             CacheMode.Off,
             204
         ),
+        // @feature:rbac:end
+        // @feature:uploads:start
         new(
             EndpointId.UploadCreate,
             "upload.create",
@@ -458,6 +475,8 @@ public sealed class EndpointRegistry
             CacheMode.Read,
             200
         ),
+        // @feature:uploads:end
+        // @feature:notifications:start
         new(
             EndpointId.NotificationCreate,
             "notification.create",
@@ -510,12 +529,34 @@ public sealed class EndpointRegistry
             CacheMode.Off,
             200
         ),
+        // @feature:notifications:end
     ];
     public FrozenDictionary<EndpointId, EndpointPolicy> Policies { get; }
 
     public EndpointRegistry(IConfiguration configuration)
     {
-        var definitions = Defaults.ToDictionary(p => p.Id);
+        var hasRbac = false;
+        // @feature:rbac:start
+        hasRbac = true;
+        // @feature:rbac:end
+        var hasAudit = false;
+        // @feature:audit:start
+        hasAudit = true;
+        // @feature:audit:end
+        var hasRedis = false;
+        // @feature:redis:start
+        hasRedis = true;
+        // @feature:redis:end
+        var definitions = Defaults.ToDictionary(
+            p => p.Id,
+            p =>
+                p with
+                {
+                    Permission = hasRbac ? p.Permission : "",
+                    Audit = hasAudit ? p.Audit : AuditMode.None,
+                    Cache = hasRedis ? p.Cache : CacheMode.Off,
+                }
+        );
         var raw = configuration["ENDPOINT_POLICIES_JSON"];
         if (!string.IsNullOrWhiteSpace(raw))
         {

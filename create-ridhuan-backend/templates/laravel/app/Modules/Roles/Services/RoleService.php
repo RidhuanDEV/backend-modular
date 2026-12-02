@@ -8,7 +8,9 @@ use App\Modules\Permissions\Models\Permission;
 use App\Modules\Roles\Models\Role;
 use App\Modules\Users\Models\User;
 use App\Modules\Users\Policies\AccessPolicy;
+// @feature:audit:start
 use App\Support\Audit\Audit;
+// @feature:audit:end
 use App\Support\Http\ApiException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -17,8 +19,11 @@ final class RoleService
 {
     public function __construct(
         private readonly AccessPolicy $policy,
+        // @feature:audit:start
         private readonly Audit $audit,
-    ) {}
+    ) {
+        // @feature:audit:end
+    }
 
     /** @return Collection<int, Role> */
     public function list(): Collection
@@ -36,11 +41,17 @@ final class RoleService
     {
         AccessPolicy::notSystemName(AccessPolicy::SYSTEM_ROLES, 'role', $name);
 
-        return DB::transaction(function () use ($name, $actor): Role {
+        return DB::transaction(function () use (
+            // @feature:audit:start
+            $actor,
+            // @feature:audit:end
+            $name,
+        ): Role {
             if (Role::query()->where('name', $name)->exists()) {
                 throw new ApiException(409, 'Role exists');
             }
             $role = Role::query()->create(['name' => $name]);
+            // @feature:audit:start
             $this->audit->write(
                 'CREATE',
                 'role',
@@ -48,6 +59,7 @@ final class RoleService
                 $actor->id,
                 after: ['name' => $name],
             );
+            // @feature:audit:end
 
             return $role->load('permissions');
         });
@@ -72,7 +84,9 @@ final class RoleService
                 );
             }
             $this->policy->roleWithin($actor, $id);
+            // @feature:audit:start
             $before = ['name' => $role->name];
+            // @feature:audit:end
             if ($name !== null) {
                 if (
                     Role::query()
@@ -85,9 +99,11 @@ final class RoleService
                 $role->name = $name;
                 $role->save();
             }
+            // @feature:audit:start
             $this->audit->write('UPDATE', 'role', $id, $actor->id, $before, [
                 'name' => $role->name,
             ]);
+            // @feature:audit:end
         });
 
         return $this->get($id);
@@ -109,9 +125,11 @@ final class RoleService
                 throw new ApiException(409, 'Role still assigned');
             }
             $role->delete();
+            // @feature:audit:start
             $this->audit->write('DELETE', 'role', $id, $actor->id, [
                 'name' => $role->name,
             ]);
+            // @feature:audit:end
         });
     }
 
@@ -133,6 +151,7 @@ final class RoleService
             $holders = $this->policy->guardSystemPermissionHolders();
             $role->permissions()->sync($ids);
             $holders();
+            // @feature:audit:start
             $this->audit->write(
                 'ASSIGN_PERMISSIONS',
                 'role',
@@ -140,6 +159,7 @@ final class RoleService
                 $actor->id,
                 after: ['permissionIds' => $ids],
             );
+            // @feature:audit:end
         });
 
         return $this->get($id);

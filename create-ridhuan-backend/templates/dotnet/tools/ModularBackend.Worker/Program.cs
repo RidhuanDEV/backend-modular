@@ -39,5 +39,9 @@ builder.Services.AddScoped(_ =>
 );
 builder.Services.AddSingleton<INotificationMailSender, SmtpNotificationSender>();
 builder.Services.AddHostedService<EmailWorker>();
+
+// @feature:otel:start
 builder.Services.AddBackendTelemetry(builder.Configuration);
+
+// @feature:otel:end
 await builder.Build().RunAsync();

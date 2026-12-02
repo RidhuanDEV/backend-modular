@@ -8,9 +8,13 @@ use App\Modules\Auth\Data\Credentials;
 use App\Modules\Auth\Data\Tokens;
 use App\Modules\Auth\Models\RefreshFamily;
 use App\Modules\Auth\Models\RefreshToken;
+// @feature:rbac:start
 use App\Modules\Roles\Models\Role;
+// @feature:rbac:end
 use App\Modules\Users\Models\User;
+// @feature:audit:start
 use App\Support\Audit\Audit;
+// @feature:audit:end
 use App\Support\Config\Settings;
 use App\Support\Http\ApiException;
 use App\Support\Time\Clock;
@@ -24,7 +28,9 @@ final class AuthService
 
     public function __construct(
         private readonly JwtService $jwt,
+        // @feature:audit:start
         private readonly Audit $audit,
+        // @feature:audit:end
         private readonly Clock $clock,
     ) {}
 
@@ -33,25 +39,44 @@ final class AuthService
         if (User::withTrashed()->where('email', $data->email)->exists()) {
             throw new ApiException(409, 'Email already registered');
         }
+        // @feature:rbac:start
         $role = Role::query()->where('name', 'user')->first();
         if ($role === null) {
             throw new ApiException(503, 'Seed default role first');
         }
+        $roleId = $role->id;
+        // @feature:rbac:end
         $password = Hash::make($data->password);
 
-        return DB::transaction(function () use ($data, $role, $password): User {
-            $user = User::query()->create([
+        return DB::transaction(function () use (
+            $data,
+            // @feature:rbac:start
+            $roleId,
+            // @feature:rbac:end
+            $password,
+        ): User {
+            $attributes = [
                 'email' => $data->email,
                 'password' => $password,
-                'role_id' => $role->id,
-            ]);
+                // @feature:rbac:start
+                'role_id' => $roleId,
+                // @feature:rbac:end
+            ];
+            $user = User::query()->create($attributes);
+            // @feature:audit:start
             $this->audit->write(
                 'REGISTER',
                 'user',
                 $user->id,
                 $user->id,
-                after: ['id' => $user->id, 'roleId' => $user->role_id],
+                after: [
+                    'id' => $user->id,
+                    // @feature:rbac:start
+                    'roleId' => $user->role_id,
+                    // @feature:rbac:end
+                ],
             );
+            // @feature:audit:end
 
             return $user;
         });
@@ -87,6 +112,7 @@ final class AuthService
                 'token_hash' => hash('sha256', $raw),
                 'expires_at' => self::idleExpiry($now, $expires),
             ]);
+            // @feature:audit:start
             $this->audit->write(
                 'LOGIN',
                 'auth',
@@ -94,6 +120,7 @@ final class AuthService
                 $user->id,
                 after: ['revoked' => false],
             );
+            // @feature:audit:end
         });
 
         return new Tokens($this->jwt->sign($user), $raw);
@@ -130,6 +157,7 @@ final class AuthService
             ) {
                 $family->revoked_at = $now;
                 $family->save();
+                // @feature:audit:start
                 $this->audit->write(
                     'REPLAY',
                     'auth',
@@ -137,6 +165,7 @@ final class AuthService
                     $actor?->id,
                     after: ['revoked' => true],
                 );
+                // @feature:audit:end
 
                 return null;
             }
@@ -149,6 +178,7 @@ final class AuthService
                 'token_hash' => hash('sha256', $replacement),
                 'expires_at' => self::idleExpiry($now, $family->expires_at),
             ]);
+            // @feature:audit:start
             $this->audit->write(
                 'REFRESH',
                 'auth',
@@ -158,6 +188,7 @@ final class AuthService
                     'expiresAt' => $family->expires_at->toIso8601ZuluString(),
                 ],
             );
+            // @feature:audit:end
 
             return $actor;
         });
@@ -187,6 +218,7 @@ final class AuthService
             }
             $family->revoked_at = $this->clock->now();
             $family->save();
+            // @feature:audit:start
             $this->audit->write(
                 'LOGOUT',
                 'auth',
@@ -194,6 +226,7 @@ final class AuthService
                 $family->user_id,
                 after: ['revoked' => true],
             );
+            // @feature:audit:end
         });
     }
 

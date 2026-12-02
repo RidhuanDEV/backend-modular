@@ -8,19 +8,37 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	// @feature:redis && auth:start
 	"time"
+	// @feature:redis && auth:end
 
 	"github.com/RidhuanDEV/golang-backend/internal/config"
+	// @feature:redis && auth:start
 	"github.com/redis/go-redis/v9"
+	// @feature:redis && auth:end
 )
 
 func testConfig() config.Config {
 	return config.Config{JWTSecret: "a_very_long_test_secret_at_least_32_chars", RefreshIdleDays: 30, RefreshAbsoluteDays: 90, Rates: map[string]config.Rate{"auth": {WindowMS: 900000, Max: 20}, "public": {WindowMS: 900000, Max: 100}, "internal": {WindowMS: 900000, Max: 300}}, Policies: map[string]config.PolicyOverride{}, CORSOrigins: map[string]struct{}{"http://localhost:5173": {}}, RateStore: "memory"}
 }
 
+func testBareServer(c config.Config) (*Server, error) {
+	return newTestServer(
+		c,
+		nil,
+		// @feature:redis:start
+		nil,
+		// @feature:redis:end
+		// @feature:uploads:start
+		nil,
+		// @feature:uploads:end
+		slog.New(slog.NewTextHandler(io.Discard, nil)),
+	)
+}
+
 func TestRegistryAndOpenAPI(t *testing.T) {
 	c := testConfig()
-	server, err := newTestServer(c, nil, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	server, err := testBareServer(c)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +75,7 @@ func TestRegistryAndOpenAPI(t *testing.T) {
 			continue
 		}
 		path := strings.ReplaceAll(ep.Path, "{id}", "00000000-0000-4000-8000-000000000001")
-		path = strings.ReplaceAll(path, "{module}", "auth")
+		path = strings.ReplaceAll(path, "{module}", "system")
 		req := httptest.NewRequest(ep.Method, path, nil)
 		response := httptest.NewRecorder()
 		server.Router.ServeHTTP(response, req)
@@ -76,7 +94,7 @@ func TestRegistryAndOpenAPI(t *testing.T) {
 
 func TestLiveCORS(t *testing.T) {
 	c := testConfig()
-	server, err := newTestServer(c, nil, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	server, err := testBareServer(c)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,8 +124,15 @@ func TestAuditCapabilityOverrides(t *testing.T) {
 		endpoint, mode string
 		valid          bool
 	}{
-		{"user.get", "required", false}, {"notification.stream", "optional", false},
-		{"auth.refresh", "required", true}, {"auth.logout", "required", true},
+		{"health.get", "required", false},
+		// @feature:auth:start
+		{"user.get", "required", false},
+		{"auth.refresh", "required", true},
+		{"auth.logout", "required", true},
+		// @feature:auth:end
+		// @feature:notifications:start
+		{"notification.stream", "optional", false},
+		// @feature:notifications:end
 	} {
 		t.Run(item.endpoint+item.mode, func(t *testing.T) {
 			c := testConfig()
@@ -120,12 +145,21 @@ func TestAuditCapabilityOverrides(t *testing.T) {
 	}
 }
 
+// @feature:redis && auth:start
 func TestRedisRateFailureClosesAuthAndOpensPublic(t *testing.T) {
 	c := testConfig()
 	c.RateStore = "redis"
 	client := redis.NewClient(&redis.Options{Addr: "127.0.0.1:1", DialTimeout: 10 * time.Millisecond, MaxRetries: 0})
 	defer client.Close()
-	server, err := newTestServer(c, nil, client, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	server, err := newTestServer(
+		c,
+		nil,
+		client,
+		// @feature:uploads:start
+		nil,
+		// @feature:uploads:end
+		slog.New(slog.NewTextHandler(io.Discard, nil)),
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,8 +177,11 @@ func TestRedisRateFailureClosesAuthAndOpensPublic(t *testing.T) {
 	}
 }
 
+// @feature:redis && auth:end
+
+// @feature:auth:start
 func TestOpenAPIDocumentsRefreshCookieTransport(t *testing.T) {
-	server, err := newTestServer(testConfig(), nil, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	server, err := testBareServer(testConfig())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,8 +230,10 @@ func TestOpenAPIDocumentsRefreshCookieTransport(t *testing.T) {
 	}
 }
 
+// @feature:auth:end
+
 func TestDocsTrailingSlashRedirects(t *testing.T) {
-	server, err := newTestServer(testConfig(), nil, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	server, err := testBareServer(testConfig())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +251,7 @@ func TestDocsTrailingSlashRedirects(t *testing.T) {
 	}
 	disabled := testConfig()
 	disabled.DocsDisabled = true
-	server, err = newTestServer(disabled, nil, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	server, err = testBareServer(disabled)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -224,7 +263,7 @@ func TestDocsTrailingSlashRedirects(t *testing.T) {
 }
 
 func TestOpenAPIErrorsFollowPipeline(t *testing.T) {
-	server, err := newTestServer(testConfig(), nil, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	server, err := testBareServer(testConfig())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,6 +293,7 @@ func TestOpenAPIErrorsFollowPipeline(t *testing.T) {
 			t.Fatalf("%s documents %v, want %v", path, got, want)
 		}
 	}
+	// @feature:auth:start
 	users := codes("/api/users", "get")
 	for _, code := range []string{"400", "401", "403", "429", "500"} {
 		if !users[code] {
@@ -268,10 +308,11 @@ func TestOpenAPIErrorsFollowPipeline(t *testing.T) {
 	if !codes("/api/users/{id}", "get")["404"] || !codes("/api/auth/login", "post")["503"] || codes("/api/auth/login", "post")["403"] {
 		t.Fatal("path lookup, auth rate store or login permission errors are wrong")
 	}
+	// @feature:auth:end
 }
 
 func TestRequestIDAllowlistAndCSPHeaders(t *testing.T) {
-	server, err := newTestServer(testConfig(), nil, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	server, err := testBareServer(testConfig())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -305,6 +346,7 @@ func TestRequestIDAllowlistAndCSPHeaders(t *testing.T) {
 	}
 }
 
+// @feature:notifications:start
 func TestSSESlotCaps(t *testing.T) {
 	var slots sseSlots
 	for i := 0; i < maxSSEPerUser; i++ {
@@ -331,3 +373,5 @@ func TestSSESlotCaps(t *testing.T) {
 		t.Fatalf("exceeding global cap returned %d, want 503", status)
 	}
 }
+
+// @feature:notifications:end

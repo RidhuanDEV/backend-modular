@@ -1,11 +1,15 @@
 import { prisma } from "../../config/prisma.js";
 import { env } from "../../config/env.js";
+// @feature:audit:start
 import { auditService } from "../../core/audit/audit.service.js";
-import { HttpError } from "../../core/errors/http-error.js";
 import { AuditAction } from "../../constants/audit.constants.js";
 import { UPLOAD_MODULE } from "../../constants/modules.constants.js";
+// @feature:audit:end
+import { HttpError } from "../../core/errors/http-error.js";
 import { storageService } from "./storage.service.js";
+// @feature:rbac:start
 import { isRootUser } from "../../core/auth/privilege.js";
+// @feature:rbac:end
 import { logger } from "../../core/logger/logger.js";
 
 function validSignature(body: Buffer, mime: string): boolean {
@@ -30,7 +34,7 @@ export class UploadService {
   async create(
     file: Express.Multer.File,
     uploaderId: string,
-    requestId?: string,
+    _requestId?: string,
   ): Promise<FileMetadata> {
     if (
       !env.UPLOAD_ALLOWED_MIME.split(",").includes(file.mimetype) ||
@@ -51,6 +55,7 @@ export class UploadService {
             uploaderId,
           },
         });
+        // @feature:audit:start
         await auditService.persist({
           action: AuditAction.CREATE,
           module: UPLOAD_MODULE,
@@ -61,9 +66,10 @@ export class UploadService {
             mimeType: record.mimeType,
             size: record.size,
           },
-          requestId,
+          requestId: _requestId,
           trx: tx,
         });
+        // @feature:audit:end
         return record;
       });
       return this.toMetadata(stored);
@@ -79,14 +85,17 @@ export class UploadService {
       throw err;
     }
   }
-  /** Only the uploader and root users may read a file; others get 404 so existence is not revealed. */
+  /** Only the uploader (and root users when RBAC is enabled) may read a file; others get 404 so existence is not revealed. */
   async get(id: string, actorId: string): Promise<FileMetadata> {
     const stored = await prisma.storedFile.findUnique({ where: { id } });
-    if (
-      !stored ||
-      (stored.uploaderId !== actorId && !(await isRootUser(prisma, actorId)))
-    )
-      throw HttpError.notFound("File not found");
+    if (!stored) throw HttpError.notFound("File not found");
+    if (stored.uploaderId !== actorId) {
+      const access = { allowed: false };
+      // @feature:rbac:start
+      access.allowed = await isRootUser(prisma, actorId);
+      // @feature:rbac:end
+      if (!access.allowed) throw HttpError.notFound("File not found");
+    }
     return this.toMetadata(stored);
   }
   private toMetadata(record: {

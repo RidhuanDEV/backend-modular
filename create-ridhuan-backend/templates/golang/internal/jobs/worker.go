@@ -7,7 +7,9 @@ import (
 	"github.com/RidhuanDEV/golang-backend/internal/config"
 	"github.com/RidhuanDEV/golang-backend/internal/db"
 	"github.com/RidhuanDEV/golang-backend/internal/db/sqlc"
+	// @feature:otel:start
 	"github.com/RidhuanDEV/golang-backend/internal/telemetry"
+	// @feature:otel:end
 	"github.com/google/uuid"
 	"log/slog"
 	"math/rand/v2"
@@ -17,8 +19,6 @@ import (
 
 type Payload struct{ Recipient, Title, Body string }
 type Sender func(context.Context, Payload) error
-
-func instant(value time.Time) sql.NullTime { return sql.NullTime{Time: value.UTC(), Valid: true} }
 
 var retries = []time.Duration{5 * time.Second, 30 * time.Second, 120 * time.Second, 600 * time.Second}
 
@@ -75,8 +75,10 @@ func (w *Worker) claim(ctx context.Context) (*sqlc.EmailJob, error) {
 	return out, err
 }
 func (w *Worker) deliver(ctx context.Context, job sqlc.EmailJob) error {
+	// @feature:otel:start
 	ctx, span := telemetry.Start(ctx, "email")
 	defer span.End()
+	// @feature:otel:end
 	// Finish an in-flight delivery on shutdown. SMTP is bounded; recovery remains lease based.
 	delivery, cancel := context.WithTimeout(context.WithoutCancel(ctx), 25*time.Second)
 	defer cancel()
@@ -149,7 +151,9 @@ func (w *Worker) deliver(ctx context.Context, job sqlc.EmailJob) error {
 		return nil
 	})
 	if err == nil && outcome != "" {
+		// @feature:otel:start
 		telemetry.Email(finish, outcome)
+		// @feature:otel:end
 	}
 	return err
 }
@@ -160,6 +164,7 @@ func (w *Worker) Run(ctx context.Context) {
 		go func() {
 			defer group.Done()
 			for ctx.Err() == nil {
+				// @feature:otel:start
 				count, countErr := w.Pool.Queries().EmailBacklogCount(ctx)
 				oldest, ageErr := w.Pool.Queries().EmailBacklogOldest(ctx)
 				if countErr == nil && ageErr == nil {
@@ -169,6 +174,7 @@ func (w *Worker) Run(ctx context.Context) {
 					}
 					telemetry.Outbox(ctx, count, age)
 				}
+				// @feature:otel:end
 				job, err := w.claim(ctx)
 				if err != nil {
 					w.Log.Warn("email persistence unavailable")

@@ -74,35 +74,22 @@ public class NotificationStreams {
         });
     emitter.onError(e -> finish.run());
     var context = RequestContext.current();
+    // @feature:otel:start
     var traceContext = io.opentelemetry.context.Context.current();
+    // @feature:otel:end
     try {
       executor.submit(
           () -> {
-            try (var scope = traceContext.makeCurrent()) {
-              if (context != null) {
-                MDC.put("requestId", context.requestId());
-                MDC.put("endpointId", context.endpoint().wire());
+            try {
+              boolean traced = false;
+              // @feature:otel:start
+              traced = true;
+              try (var scope = traceContext.makeCurrent()) {
+                streamLoop(context, actor, cursor, start, lifetime, done, connection, emitter);
               }
-              long after = start;
-              Instant end = clock.instant().plusMillis(lifetime), heartbeat = clock.instant();
-              while (!done.get() && connection.active() && clock.instant().isBefore(end)) {
-                var batch = service.batch(actor, after, cursor == null);
-                for (var item : batch) {
-                  if (done.get()) break;
-                  emitter.send(
-                      SseEmitter.event()
-                          .id(item.response().id().toString())
-                          .name("notification")
-                          .data(item.response()));
-                  after = item.sequence();
-                }
-                if (batch.size() == 50) continue;
-                if (!clock.instant().isBefore(heartbeat)) {
-                  emitter.send(SseEmitter.event().comment("heartbeat"));
-                  heartbeat = clock.instant().plusSeconds(15);
-                }
-                Thread.sleep(3000);
-              }
+              // @feature:otel:end
+              if (!traced)
+                streamLoop(context, actor, cursor, start, lifetime, done, connection, emitter);
             } catch (InterruptedException e) {
               Thread.currentThread().interrupt();
             } catch (Exception e) {
@@ -121,6 +108,42 @@ public class NotificationStreams {
       throw new ApiException(503, "Stream connection limit reached");
     }
     return emitter;
+  }
+
+  private void streamLoop(
+      @Nullable RequestContext context,
+      UUID actor,
+      @Nullable UUID cursor,
+      long start,
+      long lifetime,
+      AtomicBoolean done,
+      com.example.backend.platform.http.StreamConnection connection,
+      SseEmitter emitter)
+      throws Exception {
+    if (context != null) {
+      MDC.put("requestId", context.requestId());
+      MDC.put("endpointId", context.endpoint().wire());
+    }
+    long after = start;
+    Instant end = clock.instant().plusMillis(lifetime), heartbeat = clock.instant();
+    while (!done.get() && connection.active() && clock.instant().isBefore(end)) {
+      var batch = service.batch(actor, after, cursor == null);
+      for (var item : batch) {
+        if (done.get()) break;
+        emitter.send(
+            SseEmitter.event()
+                .id(item.response().id().toString())
+                .name("notification")
+                .data(item.response()));
+        after = item.sequence();
+      }
+      if (batch.size() == 50) continue;
+      if (!clock.instant().isBefore(heartbeat)) {
+        emitter.send(SseEmitter.event().comment("heartbeat"));
+        heartbeat = clock.instant().plusSeconds(15);
+      }
+      Thread.sleep(3000);
+    }
   }
 
   private boolean acquireUser(UUID actor) {

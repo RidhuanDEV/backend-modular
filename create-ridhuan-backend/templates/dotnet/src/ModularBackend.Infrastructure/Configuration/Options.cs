@@ -11,6 +11,7 @@ public sealed class DatabaseOptions
     public string ConnectionString { get; set; } = "";
 }
 
+// @feature:auth:start
 public sealed class JwtOptions
 {
     [Required, MinLength(32)]
@@ -32,6 +33,9 @@ public sealed class RefreshTokenOptions
     public int AbsoluteDays { get; set; } = 90;
 }
 
+// @feature:auth:end
+
+// @feature:redis:start
 public sealed class CacheOptions
 {
     public bool Enabled { get; set; }
@@ -45,6 +49,8 @@ public sealed class RedisOptions
 {
     public string ConnectionString { get; set; } = "";
 }
+
+// @feature:redis:end
 
 public sealed class RateOptions
 {
@@ -65,6 +71,7 @@ public sealed class RateWindow
     public int WindowMs { get; set; } = 60000;
 }
 
+// @feature:uploads:start
 public sealed class UploadOptions
 {
     public bool Enabled { get; set; } = true;
@@ -85,11 +92,14 @@ public sealed class UploadOptions
     public int OrphanGraceHours { get; set; } = 24;
 }
 
+// @feature:uploads:end
+
 public sealed class CorsOptions
 {
     public string[] Origins { get; set; } = [];
 }
 
+// @feature:otel:start
 public sealed class TelemetryOptions
 {
     public bool Enabled { get; set; }
@@ -98,6 +108,9 @@ public sealed class TelemetryOptions
     public string Protocol { get; set; } = "grpc";
 }
 
+// @feature:otel:end
+
+// @feature:email-worker:start
 public sealed class SmtpOptions
 {
     public bool Enabled { get; set; }
@@ -129,6 +142,8 @@ public sealed class WorkerOptions
     [Range(1, 5)]
     public int MaxAttempts { get; set; } = 5;
 }
+
+// @feature:email-worker:end
 
 public sealed class CleanupOptions
 {

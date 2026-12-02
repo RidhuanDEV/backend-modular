@@ -16,7 +16,12 @@ final class AuthUserResource extends JsonResource
         parent::__construct($model);
     }
 
+    // @feature:!rbac:start
+    /** @return array{id:string,email:string,createdAt:string,updatedAt:string} */
+    // @feature:!rbac:end
+    // @feature:rbac:start
     /** @return array{id:string,email:string,roleId:string,createdAt:string,updatedAt:string} */
+    // @feature:rbac:end
     public function toArray(Request $request): array
     {
         $m = $this->model;
@@ -24,7 +29,9 @@ final class AuthUserResource extends JsonResource
         return [
             'id' => $m->id,
             'email' => $m->email,
+            // @feature:rbac:start
             'roleId' => $m->role_id,
+            // @feature:rbac:end
             'createdAt' => $m->created_at->toIso8601ZuluString('microsecond'),
             'updatedAt' => $m->updated_at->toIso8601ZuluString('microsecond'),
         ];

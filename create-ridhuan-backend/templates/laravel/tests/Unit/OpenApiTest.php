@@ -29,13 +29,19 @@ final class OpenApiTest extends TestCase
         );
         self::assertSame([500, 503], $errors('/ready', 'get'));
         self::assertSame([500], $errors('/live', 'get'));
-        self::assertSame(
-            [401, 403, 422, 429, 500],
-            $errors('/api/users', 'get'),
-        );
+        // @feature:auth:start
+        $userListErrors = $errors('/api/users', 'get');
+        self::assertContains(401, $userListErrors);
+        self::assertContains(422, $userListErrors);
+        self::assertContains(429, $userListErrors);
+        self::assertContains(500, $userListErrors);
+        // @feature:rbac:start
+        self::assertSame([401, 403, 422, 429, 500], $userListErrors);
+        // @feature:rbac:end
         self::assertContains(404, $errors('/api/users/{id}', 'get'));
         self::assertNotContains(403, $errors('/api/auth/login', 'post'));
         self::assertContains(401, $errors('/api/auth/login', 'post'));
+        // @feature:auth:end
     }
 
     public function test_docs_ui_pins_scalar_with_subresource_integrity(): void
@@ -48,6 +54,7 @@ final class OpenApiTest extends TestCase
         );
     }
 
+    // @feature:auth:start
     public function test_user_list_query_documents_server_defaults(): void
     {
         $parameters = [];
@@ -111,29 +118,50 @@ final class OpenApiTest extends TestCase
             self::assertArrayHasKey('403', $operation['responses']);
         }
     }
+    // @feature:auth:end
 
     public function test_native_requests_resources_and_envelopes_have_concrete_public_schemas_without_a_database(): void
     {
         $spec = app(OpenApi::class)->generate();
-        self::assertGreaterThanOrEqual(
-            33,
-            count(
-                array_merge(
-                    ...array_values(
-                        array_map(array_values(...), $spec['paths']),
-                    ),
-                ),
+        $operationCount = count(
+            array_merge(
+                ...array_values(array_map(array_values(...), $spec['paths'])),
             ),
         );
-        $schemas = $spec['components']['schemas'];
+        self::assertGreaterThanOrEqual(6, $operationCount);
+        // @feature:rbac:start
+        // @feature:audit:start
+        // @feature:uploads:start
+        // @feature:notifications:start
+        self::assertGreaterThanOrEqual(33, $operationCount);
+        // @feature:notifications:end
+        // @feature:uploads:end
+        // @feature:audit:end
+        // @feature:rbac:end
+        $schemas = $spec['components']['schemas'] ?? [];
+        // @feature:auth:start
+        $expectedAuthFields = ['id', 'email', 'createdAt', 'updatedAt'];
+        // @feature:rbac:start
+        $expectedAuthFields = [
+            'id',
+            'email',
+            'roleId',
+            'createdAt',
+            'updatedAt',
+        ];
+        // @feature:rbac:end
         self::assertSame(
-            ['id', 'email', 'roleId', 'createdAt', 'updatedAt'],
+            $expectedAuthFields,
             array_keys($schemas['AuthUserResource']['properties']),
         );
+        // @feature:auth:end
+        // @feature:uploads:start
         self::assertSame(
             ['id', 'originalName', 'mimeType', 'size', 'createdAt'],
             array_keys($schemas['StoredFileResource']['properties']),
         );
+        // @feature:uploads:end
+        // @feature:notifications:start
         self::assertSame(
             [
                 'id',
@@ -146,6 +174,8 @@ final class OpenApiTest extends TestCase
             ],
             array_keys($schemas['NotificationResource']['properties']),
         );
+        // @feature:notifications:end
+        // @feature:auth:start
         $register = $spec['paths']['/api/auth/register']['post'];
         self::assertSame(
             '#/components/schemas/AuthUserResource',
@@ -170,22 +200,29 @@ final class OpenApiTest extends TestCase
                 'application/json'
             ]['schema']['properties']['data']['items']['properties'],
         );
+        // @feature:auth:end
+        // @feature:uploads:start
         self::assertArrayHasKey(
             'application/octet-stream',
             $spec['paths']['/api/upload/{id}']['get']['responses']['200'][
                 'content'
             ],
         );
+        // @feature:uploads:end
+        // @feature:notifications:start
         self::assertArrayHasKey(
             'text/event-stream',
             $spec['paths']['/api/notifications/stream']['get']['responses'][
                 '200'
             ]['content'],
         );
+        // @feature:notifications:end
+        // @feature:auth:start
         self::assertSame(
             ['email', 'password'],
             $schemas['RegisterRequest']['required'],
         );
+        // @feature:auth:end
     }
 
     /**

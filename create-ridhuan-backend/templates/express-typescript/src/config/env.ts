@@ -19,6 +19,7 @@ const envSchema = z
       ),
     DATABASE_URL: z.string().min(1),
     DB_PROVIDER: z.enum(["postgresql", "mysql"]).default("postgresql"),
+    // @feature:redis:start
     REDIS_NAMESPACE: z
       .string()
       .regex(/^[a-z0-9][a-z0-9_-]{0,63}$/)
@@ -29,13 +30,16 @@ const envSchema = z
       .default("false")
       .transform((v) => v === "true"),
     RATE_LIMIT_STORE: z.enum(["memory", "redis"]).default("memory"),
+    // @feature:redis:end
     ENDPOINT_POLICIES_JSON: z.string().default("{}"),
+    // @feature:auth:start
     RATE_LIMIT_AUTH_WINDOW_MS: z.coerce
       .number()
       .int()
       .positive()
       .default(900000),
     RATE_LIMIT_AUTH_MAX: z.coerce.number().int().positive().default(20),
+    // @feature:auth:end
     RATE_LIMIT_PUBLIC_WINDOW_MS: z.coerce
       .number()
       .int()
@@ -52,6 +56,7 @@ const envSchema = z
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
     // API docs reveal every route and schema; off in production unless explicitly enabled.
     DOCS_ENABLED: z.enum(["true", "false"]).optional(),
+    // @feature:auth:start
     // body (default) returns the refresh token in JSON; cookie keeps it in an httpOnly cookie.
     REFRESH_TOKEN_TRANSPORT: z.enum(["body", "cookie"]).default("body"),
     REFRESH_COOKIE_NAME: z
@@ -68,6 +73,8 @@ const envSchema = z
       .enum(["true", "false"])
       .default("true")
       .transform((v) => v === "true"),
+    // @feature:auth:end
+    // @feature:uploads:start
     UPLOAD_ENABLED: z
       .enum(["true", "false"])
       .default("true")
@@ -93,6 +100,8 @@ const envSchema = z
       .enum(["true", "false"])
       .default("true")
       .transform((v) => v === "true"),
+    // @feature:uploads:end
+    // @feature:auth:start
     JWT_SECRET: z.string().min(32),
     JWT_ISSUER: z.string().min(1).default("modular-express"),
     JWT_AUDIENCE: z.string().min(1).default("modular-express-api"),
@@ -108,6 +117,8 @@ const envSchema = z
       .min(1)
       .max(3650)
       .default(90),
+    // @feature:auth:end
+    // @feature:email-worker:start
     SMTP_ENABLED: z
       .enum(["true", "false"])
       .default("false")
@@ -134,6 +145,7 @@ const envSchema = z
             .map((entry) => entry.trim().toLowerCase())
             .filter(Boolean) ?? [],
       ),
+    // @feature:email-worker:end
     NODE_ENV: z
       .enum(["development", "production", "test"])
       .default("development"),
@@ -179,6 +191,7 @@ const envSchema = z
         message: "DATABASE_URL does not match DB_PROVIDER",
       });
     }
+    // @feature:email-worker:start
     if (
       value.SMTP_ENABLED &&
       (!value.SMTP_HOST ||
@@ -191,6 +204,8 @@ const envSchema = z
         message: "SMTP requires host, sender, and matching username/password",
       });
     }
+    // @feature:email-worker:end
+    // @feature:auth:start
     if (value.REFRESH_TOKEN_ABSOLUTE_DAYS < value.REFRESH_TOKEN_IDLE_DAYS) {
       ctx.addIssue({
         code: "custom",
@@ -226,6 +241,7 @@ const envSchema = z
         message: "REFRESH_COOKIE_SECURE must be true in production",
       });
     }
+    // @feature:auth:end
     if (value.NODE_ENV === "production" && value.CORS_ORIGINS.length === 0) {
       ctx.addIssue({
         code: "custom",
@@ -249,6 +265,7 @@ const envSchema = z
         });
       }
     }
+    // @feature:redis:start
     if (
       (value.CACHE_ENABLED || value.RATE_LIMIT_STORE === "redis") &&
       !value.REDIS_URL
@@ -267,6 +284,8 @@ const envSchema = z
           "Redis rate limit store is required for multiple app instances",
       });
     }
+    // @feature:redis:end
+    // @feature:uploads:start
     if (value.UPLOAD_ENABLED && value.UPLOAD_STORAGE === "s3") {
       for (const key of [
         "S3_REGION",
@@ -282,6 +301,7 @@ const envSchema = z
           });
       }
     }
+    // @feature:uploads:end
   });
 
 const result = envSchema.safeParse(process.env);

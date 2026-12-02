@@ -39,6 +39,7 @@ func TestProductionRequiresCORS(t *testing.T) {
 }
 
 func TestProductionHardeningChecks(t *testing.T) {
+	// @feature:auth:start
 	for _, secret := range []string{
 		"CHANGE_ME_with_at_least_32_characters_long",
 		"replace_this_token_with_a_real_value_1234",
@@ -55,6 +56,7 @@ func TestProductionHardeningChecks(t *testing.T) {
 			}
 		})
 	}
+	// @feature:auth:end
 	t.Run("refresh-cookie-secure-required", func(t *testing.T) {
 		t.Setenv("NODE_ENV", "production")
 		t.Setenv("DATABASE_URL", "postgres://fixture_user:fixture_password@localhost:5432/fixture_db")

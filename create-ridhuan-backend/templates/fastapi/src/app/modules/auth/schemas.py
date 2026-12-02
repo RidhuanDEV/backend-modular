@@ -29,7 +29,9 @@ class Refresh(DTO):
 class AuthUser(DTO):
     id: UUID
     email: str
+    # @feature:rbac:start
     roleId: UUID
+    # @feature:rbac:end
     createdAt: datetime
     updatedAt: datetime
 

@@ -19,12 +19,20 @@ export class DocsService {
       ![
         "system",
         "docs",
+        // @feature:auth:start
         "auth",
         "users",
+        // @feature:auth:end
+        // @feature:rbac:start
         "roles",
         "permissions",
+        // @feature:rbac:end
+        // @feature:uploads:start
         "upload",
+        // @feature:uploads:end
+        // @feature:notifications:start
         "notifications",
+        // @feature:notifications:end
       ].includes(module)
     )
       return undefined;

@@ -15,9 +15,15 @@ import (
 	"github.com/RidhuanDEV/golang-backend/internal/config"
 	"github.com/RidhuanDEV/golang-backend/internal/db"
 	"github.com/RidhuanDEV/golang-backend/internal/httpapi"
+	// @feature:uploads:start
 	"github.com/RidhuanDEV/golang-backend/internal/storage"
+	// @feature:uploads:end
+	// @feature:otel:start
 	"github.com/RidhuanDEV/golang-backend/internal/telemetry"
+	// @feature:otel:end
+	// @feature:redis:start
 	"github.com/redis/go-redis/v9"
+	// @feature:redis:end
 )
 
 func main() {
@@ -40,6 +46,7 @@ func run() error {
 	defer cancel()
 	initCtx, stopInit := context.WithTimeout(ctx, 10*time.Second)
 	defer stopInit()
+	// @feature:otel:start
 	otelShutdown, err := telemetry.Setup(initCtx, c)
 	if err != nil {
 		return fmt.Errorf("OpenTelemetry setup: %w", err)
@@ -51,11 +58,13 @@ func run() error {
 			logger.Warn("OpenTelemetry shutdown failed", "error", err)
 		}
 	}()
+	// @feature:otel:end
 	pool, err := db.ConnectProvider(initCtx, c.DatabaseProvider, c.DatabaseURL)
 	if err != nil {
 		return fmt.Errorf("database connection: %w", err)
 	}
 	defer pool.Close()
+	// @feature:redis:start
 	var redisClient *redis.Client
 	if c.CacheEnabled || c.RateStore == "redis" {
 		options, err := redis.ParseURL(c.RedisURL)
@@ -75,6 +84,8 @@ func run() error {
 			}
 		}
 	}
+	// @feature:redis:end
+	// @feature:uploads:start
 	var fileStore storage.Storage
 	if c.UploadEnabled {
 		if c.UploadStorage == "s3" {
@@ -86,7 +97,24 @@ func run() error {
 			return err
 		}
 	}
-	server, err := httpapi.NewServer(c, pool, redisClient, app.New(c, pool, fileStore, logger), logger)
+	// @feature:uploads:end
+	services := app.New(
+		c,
+		pool,
+		// @feature:uploads:start
+		fileStore,
+		// @feature:uploads:end
+		logger,
+	)
+	server, err := httpapi.NewServer(
+		c,
+		pool,
+		// @feature:redis:start
+		redisClient,
+		// @feature:redis:end
+		services,
+		logger,
+	)
 	if err != nil {
 		return err
 	}

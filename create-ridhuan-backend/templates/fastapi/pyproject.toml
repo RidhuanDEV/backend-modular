@@ -27,7 +27,17 @@ postgresql = ["psycopg[binary]>=3.2,<4"]
 mysql = ["aiomysql>=0.2,<1"]
 
 [dependency-groups]
-dev = ["ruff>=0.11,<1", "pyright>=1.1.398,<2", "pytest>=8.3,<10", "httpx>=0.28,<1", "pytest-asyncio>=0.26,<2", "pip-audit>=2.8,<3", "boto3-stubs-lite[s3]>=1.37,<2"]
+dev = [
+  "ruff>=0.11,<1",
+  "pyright>=1.1.398,<2",
+  "pytest>=8.3,<10",
+  "httpx>=0.28,<1",
+  "pytest-asyncio>=0.26,<2",
+  "pip-audit>=2.8,<3",
+  # @feature:uploads:start
+  "boto3-stubs-lite[s3]>=1.37,<2",
+  # @feature:uploads:end
+]
 
 [project.scripts]
 backend = "app.cli.main:main"

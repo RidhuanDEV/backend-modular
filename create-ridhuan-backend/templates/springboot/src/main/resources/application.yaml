@@ -29,15 +29,20 @@ spring:
           time_zone: UTC
   flyway:
     enabled: false
+# @feature:uploads:start
   servlet:
     multipart:
       max-file-size: ${UPLOAD_MAX_BYTES:10485760}B
       max-request-size: ${UPLOAD_MAX_BYTES:10485760}B
+# @feature:uploads:end
+# @feature:redis:start
   data:
     redis:
       url: ${REDIS_URL:redis://127.0.0.1:6379}
       timeout: 1s
       connect-timeout: 1s
+# @feature:redis:end
+# @feature:email-worker:start
   mail:
     host: ${SMTP_HOST:localhost}
     port: ${SMTP_PORT:587}
@@ -53,16 +58,20 @@ spring:
         connectiontimeout: 5000
         timeout: 25000
         writetimeout: 25000
+# @feature:email-worker:end
   lifecycle:
     timeout-per-shutdown-phase: 30s
+# @feature:notifications:start
   mvc:
     async:
       request-timeout: 840000
+# @feature:notifications:end
 management:
   endpoints:
     web:
       exposure:
         include: ""
+# @feature:otel:start
   otlp:
     metrics:
       export:
@@ -83,6 +92,7 @@ management:
       export:
         otlp:
           endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318/v1/traces}
+# @feature:otel:end
 springdoc:
   api-docs:
     path: /docs/openapi.json

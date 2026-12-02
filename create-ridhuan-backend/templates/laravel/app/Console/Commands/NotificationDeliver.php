@@ -6,7 +6,9 @@ namespace App\Console\Commands;
 
 use App\Modules\Notifications\Models\EmailJob;
 use App\Support\Config\Settings;
+// @feature:otel:start
 use App\Support\Observability\Telemetry;
+// @feature:otel:end
 use Illuminate\Console\Command;
 use Illuminate\Mail\Message;
 use Illuminate\Support\Facades\DB;
@@ -27,9 +29,11 @@ final class NotificationDeliver extends Command
         $jobId = $this->argument('job');
         $leaseId = $this->argument('lease');
         $delivered = false;
+        // @feature:otel:start
         $telemetry = app(Telemetry::class);
         $scope = $telemetry->start('email.deliver');
         $started = microtime(true);
+        // @feature:otel:end
         try {
             if (
                 !Str::isUuid($jobId) ||
@@ -65,12 +69,14 @@ final class NotificationDeliver extends Command
         } catch (Throwable) {
             /* Bounded IPC reports outcome; SMTP details stay private. */
         }
+        // @feature:otel:start
         $telemetry->finish(
             $scope,
             'email.deliver',
             $delivered ? 200 : 500,
             microtime(true) - $started,
         );
+        // @feature:otel:end
         $this->output->write(
             json_encode(['delivered' => $delivered], JSON_THROW_ON_ERROR),
         );

@@ -1,4 +1,7 @@
-import type { Prisma, User, Role } from "@prisma/client";
+import type { Prisma, User } from "@prisma/client";
+// @feature:rbac:start
+import type { Role } from "@prisma/client";
+// @feature:rbac:end
 import { prisma } from "../../config/prisma.js";
 
 type TransactionClient = Prisma.TransactionClient;
@@ -17,15 +20,19 @@ export class AuthRepository {
     return count > 0;
   }
 
+  // @feature:rbac:start
   async findRoleByName(name: string): Promise<Role | null> {
     return prisma.role.findUnique({ where: { name } });
   }
+  // @feature:rbac:end
 
   async createUser(
     data: {
       email: string;
       password: string;
+      // @feature:rbac:start
       roleId: string;
+      // @feature:rbac:end
     },
     trx?: TransactionClient,
   ): Promise<User> {

@@ -2,7 +2,7 @@ from datetime import datetime
 from uuid import UUID, uuid4
 
 from pydantic import JsonValue
-from sqlalchemy import JSON, ForeignKey, Index, String
+from sqlalchemy import JSON, Index, String
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -10,12 +10,21 @@ from app.core.clock import now
 from app.database.base import Base, UTCInstant
 from app.database.types import Guid
 
+# isort: off
+# @feature:auth:start
+from sqlalchemy import ForeignKey
+# @feature:auth:end
+# isort: on
+
 
 class ActivityLog(Base):
     __tablename__ = "activity_logs"
     id: Mapped[UUID] = mapped_column(Guid(), primary_key=True, default=uuid4)
     user_id: Mapped[UUID | None] = mapped_column(
-        Guid(), ForeignKey("users.id", ondelete="SET NULL")
+        Guid(),
+        # @feature:auth:start
+        ForeignKey("users.id", ondelete="SET NULL"),
+        # @feature:auth:end
     )
     actor_id_snapshot: Mapped[UUID | None] = mapped_column(Guid())
     module: Mapped[str] = mapped_column(String(64))

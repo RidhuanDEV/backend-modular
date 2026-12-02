@@ -4,8 +4,10 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import type { Prisma, Notification } from "../../generated/prisma/client";
+// @feature:audit:start
 import { AuditService } from "../../common/audit/audit.service";
 import { EndpointPolicyService } from "../../common/endpoint/endpoint.registry";
+// @feature:audit:end
 import type { Actor } from "../../common/http/request-context";
 import { PrismaService } from "../../platform/database/prisma.service";
 import { ConfigService } from "@nestjs/config";
@@ -31,8 +33,10 @@ function publicNotification(value: Notification): NotificationResponseDto {
 export class NotificationsService {
   constructor(
     private readonly prisma: PrismaService,
+    // @feature:audit:start
     private readonly audit: AuditService,
     private readonly policy: EndpointPolicyService,
+    // @feature:audit:end
     private readonly config: ConfigService<AppConfig, true>,
   ) {}
 
@@ -46,8 +50,16 @@ export class NotificationsService {
       select: { id: true, email: true },
     });
     if (!recipient) throw new NotFoundException("Recipient not found");
-    const created = await this.audit.transact(async (tx) => {
+    const execute = async (tx: Prisma.TransactionClient) => {
       const allocation = await this.nextSequence(tx, recipient.id);
+      let emailStatus: "NOT_REQUESTED" | "PENDING" | "FAILED" = "NOT_REQUESTED";
+      // @feature:email-worker:start
+      emailStatus = input.sendEmail
+        ? this.config.get("SMTP_ENABLED", { infer: true })
+          ? "PENDING"
+          : "FAILED"
+        : "NOT_REQUESTED";
+      // @feature:email-worker:end
       const value = await tx.notification.create({
         data: {
           recipientId: recipient.id,
@@ -55,13 +67,10 @@ export class NotificationsService {
           title: input.title,
           body: input.body,
           sequence: allocation.sequence,
-          emailStatus: input.sendEmail
-            ? this.config.get("SMTP_ENABLED", { infer: true })
-              ? "PENDING"
-              : "FAILED"
-            : "NOT_REQUESTED",
+          emailStatus,
         },
       });
+      // @feature:email-worker:start
       if (input.sendEmail && this.config.get("SMTP_ENABLED", { infer: true }))
         await tx.emailJob.create({
           data: {
@@ -71,26 +80,36 @@ export class NotificationsService {
             body: input.body,
           },
         });
-      return [
-        value,
-        {
-          endpointId: "notification.create",
-          policy: this.policy.for("notification.create"),
-          actor,
-          behavior: "created",
-          module: "notifications",
-          entityId: value.id,
-          after: {
-            id: value.id,
-            recipientId: value.recipientId,
-            title: value.title,
-            emailRequested: Boolean(input.sendEmail),
+      // @feature:email-worker:end
+      return value;
+    };
+    // @feature:audit:start
+    return publicNotification(
+      await this.audit.transact(async (tx) => {
+        const value = await execute(tx);
+        return [
+          value,
+          {
+            endpointId: "notification.create",
+            policy: this.policy.for("notification.create"),
+            actor,
+            behavior: "created",
+            module: "notifications",
+            entityId: value.id,
+            after: {
+              id: value.id,
+              recipientId: value.recipientId,
+              title: value.title,
+              emailRequested: Boolean(input.sendEmail),
+            },
+            ...(requestId ? { requestId } : {}),
           },
-          ...(requestId ? { requestId } : {}),
-        },
-      ] as const;
-    });
-    return publicNotification(created);
+        ] as const;
+      }),
+    );
+    // @feature:audit:else
+    return publicNotification(await this.prisma.$transaction(execute));
+    // @feature:audit:end
   }
   private async nextSequence(
     tx: Prisma.TransactionClient,
@@ -102,13 +121,14 @@ export class NotificationsService {
         : 'SELECT id,email FROM users WHERE id = $1::uuid AND "deletedAt" IS NULL FOR UPDATE',
       recipientId,
     );
-    if (!rows.length) throw new NotFoundException("Recipient not found");
+    const recipient = rows[0];
+    if (!recipient) throw new NotFoundException("Recipient not found");
     const counter = await tx.notificationCounter.upsert({
       where: { recipientId },
       create: { recipientId, sequence: 1n },
       update: { sequence: { increment: 1 } },
     });
-    return { sequence: counter.sequence, email: rows[0]!.email };
+    return { sequence: counter.sequence, email: recipient.email };
   }
   async cursor(actor: Actor, id?: string): Promise<bigint | undefined> {
     if (id === undefined) return undefined;
@@ -138,9 +158,10 @@ export class NotificationsService {
       orderBy: { sequence: "desc" },
       take: 51,
     });
+    const lastItem = rows.length > 50 ? rows[49] : undefined;
     return {
       items: rows.slice(0, 50).map(publicNotification),
-      ...(rows.length > 50 ? { next: rows[49]!.id } : {}),
+      ...(lastItem ? { next: lastItem.id } : {}),
     };
   }
   async list(actor: Actor): Promise<NotificationResponseDto[]> {
@@ -180,7 +201,7 @@ export class NotificationsService {
     actor: Actor,
     requestId?: string,
   ): Promise<NotificationResponseDto> {
-    const value = await this.audit.transact(async (tx) => {
+    const execute = async (tx: Prisma.TransactionClient) => {
       const prior = await tx.notification.findFirst({
         where: { id, recipientId: actor.id },
       });
@@ -191,21 +212,31 @@ export class NotificationsService {
             where: { id },
             data: { readAt: new Date() },
           });
-      return [
-        next,
-        {
-          endpointId: "notification.read",
-          policy: this.policy.for("notification.read"),
-          actor,
-          behavior: "read",
-          module: "notifications",
-          entityId: id,
-          before: { readAt: prior.readAt?.toISOString() ?? null },
-          after: { readAt: next.readAt?.toISOString() ?? null },
-          ...(requestId ? { requestId } : {}),
-        },
-      ] as const;
-    });
-    return publicNotification(value);
+      return { prior, next };
+    };
+    // @feature:audit:start
+    return publicNotification(
+      await this.audit.transact(async (tx) => {
+        const { prior, next } = await execute(tx);
+        return [
+          next,
+          {
+            endpointId: "notification.read",
+            policy: this.policy.for("notification.read"),
+            actor,
+            behavior: "read",
+            module: "notifications",
+            entityId: id,
+            before: { readAt: prior.readAt?.toISOString() ?? null },
+            after: { readAt: next.readAt?.toISOString() ?? null },
+            ...(requestId ? { requestId } : {}),
+          },
+        ] as const;
+      }),
+    );
+    // @feature:audit:else
+    const { next } = await this.prisma.$transaction(execute);
+    return publicNotification(next);
+    // @feature:audit:end
   }
 }

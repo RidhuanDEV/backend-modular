@@ -1,7 +1,10 @@
 using System.Diagnostics;
 using ModularBackend.Api.Endpoints;
 using ModularBackend.Application;
+// @feature:otel:start
 using ModularBackend.Infrastructure.Observability;
+
+// @feature:otel:end
 
 namespace ModularBackend.Api.Middleware;
 
@@ -20,10 +23,12 @@ public sealed class ErrorMiddleware(
                 ? supplied
                 : Guid.NewGuid().ToString("N");
         context.Response.Headers["X-Request-ID"] = context.TraceIdentifier;
+        // @feature:otel:start
         using var activity = BackendTelemetry.Source.StartActivity(
             "http.server",
             ActivityKind.Server
         );
+        // @feature:otel:end
         using var scope = logger.BeginScope(
             new Dictionary<string, string>
             {
@@ -86,6 +91,7 @@ public sealed class ErrorMiddleware(
                 is { } metadata
                 ? registry.Policies[metadata.Id].WireId
                 : "unregistered";
+            // @feature:otel:start
             activity?.SetTag("operationId", operation);
             activity?.SetTag("status", context.Response.StatusCode);
             if (context.Response.StatusCode >= 500)
@@ -99,6 +105,7 @@ public sealed class ErrorMiddleware(
             BackendTelemetry.Duration.Record(timer.Elapsed.TotalSeconds, tags);
             if (context.Response.StatusCode >= 500)
                 BackendTelemetry.Errors.Add(1, tags);
+            // @feature:otel:end
             logger.LogInformation(
                 "HTTP {Method} {Status} in {DurationMs}ms; {EndpointId}",
                 context.Request.Method,

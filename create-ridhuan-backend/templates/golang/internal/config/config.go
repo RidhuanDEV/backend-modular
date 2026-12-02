@@ -268,7 +268,11 @@ func Load() (Config, error) {
 	if c.Port < 1 || c.Port > 65535 || c.InstanceCount < 1 || c.TrustProxyHops < 0 || c.UploadMaxBytes < 1 || c.UploadMaxBytes > 104857600 || c.UploadOrphanGraceHours < 1 {
 		return c, errors.New("invalid numeric configuration")
 	}
-	if c.DatabaseURL == "" || len(c.JWTSecret) < 32 {
+	if c.DatabaseURL == "" {
+		return c, errors.New("DATABASE_URL is required")
+	}
+	// @feature:auth:start
+	if len(c.JWTSecret) < 32 {
 		return c, errors.New("DATABASE_URL and JWT_SECRET (minimum 32 characters) are required")
 	}
 	if c.Environment == "production" {
@@ -279,6 +283,7 @@ func Load() (Config, error) {
 			}
 		}
 	}
+	// @feature:auth:end
 	if c.DatabaseProvider != "postgresql" && c.DatabaseProvider != "mysql" {
 		return c, errors.New("DB_PROVIDER must be postgresql or mysql")
 	}

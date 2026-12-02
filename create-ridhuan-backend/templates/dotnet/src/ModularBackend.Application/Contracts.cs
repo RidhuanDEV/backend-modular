@@ -25,6 +25,7 @@ public sealed record Pagination(
 
 public sealed record StatusResult(string Status);
 
+// @feature:auth:start
 // RefreshToken is null (omitted) when the refresh token travels in an httpOnly cookie.
 public sealed record AuthTokensResult(
     string AccessToken,
@@ -35,6 +36,9 @@ public sealed record AuthTokensResult(
 
 public sealed record RefreshRequest(string RefreshToken);
 
+// @feature:auth:end
+
+// @feature:rbac:start
 public sealed record PermissionSummary(Guid Id, string Name);
 
 public sealed record PermissionResult(
@@ -56,26 +60,49 @@ public sealed record RoleResult(
 
 public sealed record UserRole(Guid Id, string Name, IReadOnlyList<PermissionSummary> Permissions);
 
+// @feature:rbac:end
+
+// @feature:auth:start
 public sealed record UserResult(
     Guid Id,
     string Email,
+    // @feature:rbac:start
     Guid RoleId,
+    // @feature:rbac:end
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt,
+    DateTimeOffset UpdatedAt
+    // @feature:rbac:start
+    ,
     UserRole? Role = null
+// @feature:rbac:end
 );
 
 public sealed record UserProjection(
     Guid? Id = null,
     string? Email = null,
+    // @feature:rbac:start
     Guid? RoleId = null,
+    // @feature:rbac:end
     DateTimeOffset? CreatedAt = null,
-    DateTimeOffset? UpdatedAt = null,
+    DateTimeOffset? UpdatedAt = null
+    // @feature:rbac:start
+    ,
     UserRole? Role = null
+// @feature:rbac:end
 );
 
-public sealed record AuthUserResult(Guid Id, string Email, Guid RoleId);
+public sealed record AuthUserResult(
+    Guid Id,
+    string Email
+    // @feature:rbac:start
+    ,
+    Guid RoleId
+// @feature:rbac:end
+);
 
+// @feature:auth:end
+
+// @feature:uploads:start
 public sealed record FileResult(
     Guid Id,
     string OriginalName,
@@ -84,6 +111,9 @@ public sealed record FileResult(
     DateTimeOffset CreatedAt
 );
 
+// @feature:uploads:end
+
+// @feature:notifications:start
 public sealed record NotificationResult(
     Guid Id,
     Guid RecipientId,
@@ -94,6 +124,9 @@ public sealed record NotificationResult(
     DateTimeOffset CreatedAt
 );
 
+// @feature:notifications:end
+
+// @feature:auth:start
 public sealed record UserQuery(
     int Page = 1,
     int Limit = 10,
@@ -105,7 +138,16 @@ public sealed record UserQuery(
 
 public sealed record PageResult(IReadOnlyList<UserProjection> Data, Pagination Meta);
 
-public sealed record Actor(Guid Id, string Email, Guid RoleId);
+// @feature:auth:end
+
+public sealed record Actor(
+    Guid Id,
+    string Email
+    // @feature:rbac:start
+    ,
+    Guid RoleId
+// @feature:rbac:end
+);
 
 public enum AuditMode
 {

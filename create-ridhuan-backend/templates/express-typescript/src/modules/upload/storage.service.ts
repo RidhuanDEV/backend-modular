@@ -1,4 +1,6 @@
+// @feature:otel:start
 import { observed } from "../../core/observability/telemetry.js";
+// @feature:otel:end
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile, unlink, readdir, stat } from "node:fs/promises";
 import path from "node:path";
@@ -9,6 +11,14 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import { env } from "../../config/env.js";
+
+function runObserved<T>(work: () => Promise<T>): Promise<T> {
+  const runner = { exec: work };
+  // @feature:otel:start
+  runner.exec = () => observed("storage", work);
+  // @feature:otel:end
+  return runner.exec();
+}
 
 function s3Connection(): { client: S3Client; bucket: string } {
   const {
@@ -91,7 +101,7 @@ export class StorageService {
     body: Buffer,
     mimeType: string,
   ): Promise<{ key: string; storage: "local" | "s3" }> {
-    return observed("storage", async () => {
+    return runObserved(async () => {
       const key = randomUUID();
       if (env.UPLOAD_STORAGE === "local") {
         await mkdir(path.resolve(env.UPLOAD_LOCAL_DIR), { recursive: true });
@@ -117,7 +127,7 @@ export class StorageService {
     });
   }
   async remove(key: string, storage: "local" | "s3"): Promise<void> {
-    return observed("storage", async () => {
+    return runObserved(async () => {
       if (storage === "local") {
         await unlink(filePath(key)).catch((error: unknown) => {
           if (

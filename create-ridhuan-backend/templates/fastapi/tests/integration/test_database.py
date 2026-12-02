@@ -1,36 +1,89 @@
-import asyncio
-import json
-import logging
 import os
-from datetime import timedelta
-from uuid import UUID, uuid4
 
 import httpx
 import pytest
 from pydantic import SecretStr
-from sqlalchemy import func, select, text, update
 
+from app.core.event_loop import run
+from app.core.settings import Settings
+from app.main import create_app
+
+# isort: off
+# @feature:auth && rbac && audit && notifications:start
+import asyncio
+from app.core.security import verify_access
+from app.modules.auth.schemas import AuthUser
+from app.modules.notifications.schemas import NotificationResponse
+from app.platform.audit.models import ActivityLog
+
+# @feature:auth && rbac && audit && notifications:end
+# @feature:auth && rbac && audit:start
+import json
+import logging
+from sqlalchemy import text
+
+# @feature:auth && rbac && audit:end
+# @feature:auth:start
+from datetime import timedelta
+from sqlalchemy import select, update
 from app.cli.seed import seed
 from app.core.clock import now
-from app.core.event_loop import run
-from app.core.security import token_hash, verify_access
-from app.core.settings import Settings
+from app.core.security import token_hash
 from app.database.engine import create_database, sessions
-from app.main import create_app
 from app.modules.auth.models import RefreshFamily, RefreshToken
-from app.modules.auth.schemas import AuthUser, Tokens
-from app.modules.notifications.schemas import NotificationResponse
+from app.modules.auth.schemas import Tokens
+
+# @feature:auth:end
+# @feature:auth && rbac && audit || auth && rbac && uploads:start
+from uuid import uuid4
+from sqlalchemy import func
+from app.modules.roles.models import Role
+
+# @feature:auth && rbac && audit || auth && rbac && uploads:end
+# @feature:auth && rbac && uploads:start
+from uuid import UUID
 from app.modules.permissions.models import Permission
-from app.modules.roles.models import Role, RolePermission
+from app.modules.roles.models import RolePermission
 from app.modules.uploads.models import StoredFile
+
+# @feature:auth && rbac && uploads:end
+# @feature:auth && rbac && audit && notifications || auth && rbac && uploads:start
 from app.modules.users.models import User
-from app.platform.audit.models import ActivityLog
+# @feature:auth && rbac && audit && notifications || auth && rbac && uploads:end
+# isort: on
 
 pytestmark = pytest.mark.skipif(
     not os.getenv("TEST_DATABASE_URL"), reason="Real PostgreSQL/MySQL required"
 )
 
 
+# @feature:!auth:start
+def test_database_ready_probe() -> None:
+    async def check() -> None:
+        provider = os.getenv("TEST_DB_PROVIDER", "postgresql")
+        config = Settings(
+            # @feature:auth:start
+            jwt_secret=SecretStr("fixture-only-secret-000000000000000000"),
+            # @feature:auth:end
+            db_provider="mysql" if provider == "mysql" else "postgresql",
+            database_url=SecretStr(os.environ["TEST_DATABASE_URL"]),
+        )
+        app = create_app(config)
+        async with (
+            app.router.lifespan_context(app),
+            httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://fixture"
+            ) as client,
+        ):
+            assert (await client.get("/ready")).status_code == 200
+
+    run(check())
+
+
+# @feature:!auth:end
+
+
+# @feature:auth && rbac && audit && notifications:start
 def test_database_http_auth_rbac_audit_notifications() -> None:
     async def check() -> None:
         provider = os.getenv("TEST_DB_PROVIDER", "postgresql")
@@ -192,6 +245,10 @@ def test_database_http_auth_rbac_audit_notifications() -> None:
     run(check())
 
 
+# @feature:auth && rbac && audit && notifications:end
+
+
+# @feature:auth && rbac && audit:start
 def test_required_audit_rolls_back_and_optional_audit_commits(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -284,6 +341,10 @@ def test_required_audit_rolls_back_and_optional_audit_commits(
     run(check())
 
 
+# @feature:auth && rbac && audit:end
+
+
+# @feature:auth:start
 def test_refresh_rotation_is_capped_by_absolute_lifetime() -> None:
     async def check() -> None:
         provider = os.getenv("TEST_DB_PROVIDER", "postgresql")
@@ -357,6 +418,10 @@ def test_refresh_rotation_is_capped_by_absolute_lifetime() -> None:
     run(check())
 
 
+# @feature:auth:end
+
+
+# @feature:auth && rbac && uploads:start
 def test_system_primitives_last_root_sessions_and_file_ownership() -> None:
     async def check() -> None:
         provider = os.getenv("TEST_DB_PROVIDER", "postgresql")
@@ -552,6 +617,10 @@ def test_system_primitives_last_root_sessions_and_file_ownership() -> None:
     run(check())
 
 
+# @feature:auth && rbac && uploads:end
+
+
+# @feature:auth:start
 def test_refresh_cookie_transport_keeps_token_out_of_json() -> None:
     async def check() -> None:
         provider = os.getenv("TEST_DB_PROVIDER", "postgresql")
@@ -619,3 +688,6 @@ def test_refresh_cookie_transport_keeps_token_out_of_json() -> None:
             ).status_code == 401
 
     run(check())
+
+
+# @feature:auth:end

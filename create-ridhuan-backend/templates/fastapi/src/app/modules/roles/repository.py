@@ -1,13 +1,11 @@
 from typing import get_args
 from uuid import UUID
 
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.registry import PermissionName
-from app.core.clock import now
 from app.core.errors import ApiError
-from app.modules.auth.models import RefreshFamily, RefreshToken
 from app.modules.permissions.models import Permission
 from app.modules.roles.models import Role, RolePermission
 from app.modules.users.models import User
@@ -105,19 +103,4 @@ async def grant_to_permission_managers(
     session.add_all(
         RolePermission(role_id=role_id, permission_id=permission_id)
         for role_id in managers
-    )
-
-
-async def revoke_user_sessions(session: AsyncSession, user_id: UUID) -> None:
-    """Access changed: every refresh session must re-authenticate under the new rules."""
-    instant = now()
-    await session.execute(
-        update(RefreshFamily)
-        .where(RefreshFamily.user_id == user_id, RefreshFamily.revoked_at.is_(None))
-        .values(revoked_at=instant)
-    )
-    await session.execute(
-        update(RefreshToken)
-        .where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None))
-        .values(revoked_at=instant)
     )

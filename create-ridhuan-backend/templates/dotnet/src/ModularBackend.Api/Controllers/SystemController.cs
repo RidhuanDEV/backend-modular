@@ -1,19 +1,26 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+// @feature:redis:start
 using Microsoft.Extensions.Options;
+// @feature:redis:end
 using ModularBackend.Api.Endpoints;
 using ModularBackend.Application;
+// @feature:redis:start
 using ModularBackend.Infrastructure.Caching;
 using ModularBackend.Infrastructure.Configuration;
+// @feature:redis:end
 using ModularBackend.Infrastructure.Persistence;
 
 namespace ModularBackend.Api.Controllers;
 
 [ApiController]
 public sealed class SystemController(
-    BackendDbContext db,
+    BackendDbContext db
+    // @feature:redis:start
+    ,
     RedisConnection redis,
     IOptions<RateOptions> rate
+// @feature:redis:end
 ) : ControllerBase
 {
     [
@@ -43,8 +50,10 @@ public sealed class SystemController(
         {
             if (!await db.Database.CanConnectAsync(timeout.Token))
                 throw new ApiException(503, "Service unavailable");
+            // @feature:redis:start
             if (rate.Value.Store == "redis")
                 await redis.Database.PingAsync().WaitAsync(timeout.Token);
+            // @feature:redis:end
         }
         catch (Exception ex) when (ex is not ApiException)
         {

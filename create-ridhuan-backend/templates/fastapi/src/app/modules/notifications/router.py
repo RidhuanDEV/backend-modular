@@ -11,7 +11,12 @@ from app.api.registry import EndpointId
 from app.api.schemas import Success
 from app.modules.notifications import service, stream_slots
 from app.modules.notifications.schemas import CreateNotification, NotificationResponse
+
+# isort: off
+# @feature:otel:start
 from app.platform.telemetry import sse_connection
+# @feature:otel:end
+# isort: on
 
 router = APIRouter(prefix="/api/notifications", tags=["notifications"])
 
@@ -77,7 +82,9 @@ async def stream_access(
 async def stream(
     run: AppRuntime, access: Annotated[StreamAccess, Depends(stream_access)]
 ) -> AsyncIterator[ServerSentEvent]:
+    # @feature:otel:start
     sse_connection(1)
+    # @feature:otel:end
     try:
         async for event in service.stream(
             run, access.recipient, access.expiry, access.after
@@ -85,7 +92,9 @@ async def stream(
             yield event
     finally:
         access.release()
+        # @feature:otel:start
         sse_connection(-1)
+        # @feature:otel:end
 
 
 @router.patch("/{id}/read", operation_id=EndpointId.NOTIFICATION_READ)

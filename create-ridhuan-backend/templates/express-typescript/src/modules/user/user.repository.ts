@@ -7,17 +7,21 @@ import { nowUtc } from "../../core/time/time.js";
 
 type TransactionClient = Prisma.TransactionClient;
 
-/** User with eager-loaded role and its permissions */
+export const userInclude = {
+  // @feature:rbac:start
+  role: {
+    include: {
+      permissions: {
+        include: { permission: true },
+      },
+    },
+  },
+  // @feature:rbac:end
+} satisfies Prisma.UserInclude;
+
+/** User with eager-loaded relations */
 export type UserWithRole = Prisma.UserGetPayload<{
-  include: {
-    role: {
-      include: {
-        permissions: {
-          include: { permission: true };
-        };
-      };
-    };
-  };
+  include: typeof userInclude;
 }>;
 
 export class UserRepository {
@@ -30,15 +34,9 @@ export class UserRepository {
         skip: options.skip,
         take: options.take,
         orderBy: options.orderBy,
-        include: {
-          role: {
-            include: {
-              permissions: {
-                include: { permission: true },
-              },
-            },
-          },
-        },
+        // @feature:rbac:start
+        include: userInclude,
+        // @feature:rbac:end
       }),
       prisma.user.count({ where: { ...options.where, deletedAt: null } }),
     ]);
@@ -52,15 +50,9 @@ export class UserRepository {
     const client = trx ?? prisma;
     return client.user.findFirst({
       where: { id, deletedAt: null },
-      include: {
-        role: {
-          include: {
-            permissions: {
-              include: { permission: true },
-            },
-          },
-        },
-      },
+      // @feature:rbac:start
+      include: userInclude,
+      // @feature:rbac:end
     });
   }
 
@@ -70,7 +62,9 @@ export class UserRepository {
       data: {
         email: data.email,
         password: data.password,
+        // @feature:rbac:start
         roleId: data.roleId,
+        // @feature:rbac:end
       },
     });
   }
@@ -89,8 +83,10 @@ export class UserRepository {
 
     const updateData: Prisma.UserUpdateInput = {};
     if (data.email !== undefined) updateData.email = data.email;
+    // @feature:rbac:start
     if (data.roleId !== undefined)
       updateData.role = { connect: { id: data.roleId } };
+    // @feature:rbac:end
 
     return client.user.update({
       where: { id },

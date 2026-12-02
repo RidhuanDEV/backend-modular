@@ -3,15 +3,21 @@ using ModularBackend.Api.Authorization;
 using ModularBackend.Api.Contracts;
 using ModularBackend.Api.Endpoints;
 using ModularBackend.Application;
+// @feature:redis:start
 using ModularBackend.Infrastructure.Caching;
+
+// @feature:redis:end
 
 namespace ModularBackend.Api.Controllers;
 
 [ApiController, Route("api/roles")]
 public sealed class RolesController(
     BackendService service,
-    EndpointRegistry registry,
+    EndpointRegistry registry
+    // @feature:redis:start
+    ,
     ResponseCache cache
+// @feature:redis:end
 ) : ControllerBase
 {
     private OperationContext Context =>
@@ -22,34 +28,44 @@ public sealed class RolesController(
         Endpoint(EndpointId.RoleList),
         ProducesResponseType<Success<IReadOnlyList<RoleResult>>>(200)
     ]
-    public async Task<ActionResult<Success<IReadOnlyList<RoleResult>>>> List(
-        CancellationToken ct
-    ) =>
-        Ok(
-            new Success<IReadOnlyList<RoleResult>>(
-                await cache.ReadAsync(
-                    "roles:list:" + Context.Actor?.Id,
-                    registry.Get(HttpContext).Cache == CacheMode.Read,
-                    service.RolesAsync,
-                    rows => rows.All(r => r.Id != Guid.Empty && !string.IsNullOrEmpty(r.Name)),
-                    ct
+    public async Task<ActionResult<Success<IReadOnlyList<RoleResult>>>> List(CancellationToken ct)
+    {
+        // @feature:redis:start
+        if (registry.Get(HttpContext).Cache == CacheMode.Read)
+            return Ok(
+                new Success<IReadOnlyList<RoleResult>>(
+                    await cache.ReadAsync(
+                        "roles:list:" + Context.Actor?.Id,
+                        true,
+                        service.RolesAsync,
+                        rows => rows.All(r => r.Id != Guid.Empty && !string.IsNullOrEmpty(r.Name)),
+                        ct
+                    )
                 )
-            )
-        );
+            );
+        // @feature:redis:end
+        return Ok(new Success<IReadOnlyList<RoleResult>>(await service.RolesAsync(ct)));
+    }
 
     [HttpGet("{id}"), Endpoint(EndpointId.RoleGet), ProducesResponseType<Success<RoleResult>>(200)]
-    public async Task<ActionResult<Success<RoleResult>>> Get(Guid id, CancellationToken ct) =>
-        Ok(
-            new Success<RoleResult>(
-                await cache.ReadAsync(
-                    "role:" + Context.Actor?.Id + ":" + id,
-                    registry.Get(HttpContext).Cache == CacheMode.Read,
-                    token => service.RoleAsync(id, token),
-                    r => r.Id == id && !string.IsNullOrEmpty(r.Name),
-                    ct
+    public async Task<ActionResult<Success<RoleResult>>> Get(Guid id, CancellationToken ct)
+    {
+        // @feature:redis:start
+        if (registry.Get(HttpContext).Cache == CacheMode.Read)
+            return Ok(
+                new Success<RoleResult>(
+                    await cache.ReadAsync(
+                        "role:" + Context.Actor?.Id + ":" + id,
+                        true,
+                        token => service.RoleAsync(id, token),
+                        r => r.Id == id && !string.IsNullOrEmpty(r.Name),
+                        ct
+                    )
                 )
-            )
-        );
+            );
+        // @feature:redis:end
+        return Ok(new Success<RoleResult>(await service.RoleAsync(id, ct)));
+    }
 
     [HttpPost, Endpoint(EndpointId.RoleCreate), ProducesResponseType<Success<RoleResult>>(201)]
     public async Task<ActionResult<Success<RoleResult>>> Create(

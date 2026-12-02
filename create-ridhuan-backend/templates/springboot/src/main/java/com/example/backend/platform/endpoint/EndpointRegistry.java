@@ -51,11 +51,27 @@ public final class EndpointRegistry {
   private final Map<EndpointId, Definition> definitions = new EnumMap<>(EndpointId.class);
 
   public EndpointRegistry(Settings settings, ObjectMapper mapper) throws Exception {
+    boolean hasRbac = false;
+    // @feature:rbac:start
+    hasRbac = true;
+    // @feature:rbac:end
+    boolean hasAudit = false;
+    // @feature:audit:start
+    hasAudit = true;
+    // @feature:audit:end
+    boolean hasRedis = false;
+    // @feature:redis:start
+    hasRedis = true;
+    // @feature:redis:end
+    Set<String> activeIds = new HashSet<>();
+    for (EndpointId active : EndpointId.values()) activeIds.add(active.wire());
     try (InputStream input =
         Objects.requireNonNull(getClass().getResourceAsStream("/contracts/endpoints.json"))) {
       JsonNode entries = mapper.readTree(input).get("operations");
       for (JsonNode n : entries) {
-        EndpointId id = EndpointId.wire(n.get("id").asText());
+        String wireId = n.get("id").asText();
+        if (!activeIds.contains(wireId)) continue;
+        EndpointId id = EndpointId.wire(wireId);
         definitions.put(
             id,
             new Definition(
@@ -64,10 +80,10 @@ public final class EndpointRegistry {
                 n.get("path").asText(),
                 n.get("module").asText(),
                 n.get("internal").asBoolean(),
-                n.get("permission").asText(),
-                Audit.valueOf(n.get("audit").asText()),
+                hasRbac ? n.get("permission").asText() : "",
+                hasAudit ? Audit.valueOf(n.get("audit").asText()) : Audit.none,
                 Capability.valueOf(n.get("auditCapability").asText()),
-                Cache.valueOf(n.get("cache").asText()),
+                hasRedis ? Cache.valueOf(n.get("cache").asText()) : Cache.off,
                 rate(n.get("rateLimit").asText()),
                 n.get("status").asInt(),
                 n.get("mediaType").asText(),

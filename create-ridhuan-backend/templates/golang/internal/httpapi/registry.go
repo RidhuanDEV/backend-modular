@@ -58,6 +58,7 @@ var Definitions = []Endpoint{
 	{"docs.ui", "GET", "/docs", "docs", "API documentation", "", true, AuditNone, CacheOff, RatePublic, 200, AuditRead},
 	{"docs.spec", "GET", "/docs/openapi.json", "docs", "OpenAPI specification", "", true, AuditNone, CacheOff, RatePublic, 200, AuditRead},
 	{"docs.moduleSpec", "GET", "/docs/specs/{module}.json", "docs", "Module specification", "", true, AuditNone, CacheOff, RatePublic, 200, AuditRead},
+	// @feature:auth:start
 	{"auth.register", "POST", "/api/auth/register", "auth", "Register account", "", true, AuditRequired, CacheOff, RateAuth, 201, AuditTransaction},
 	{"auth.login", "POST", "/api/auth/login", "auth", "Login", "", true, AuditOptional, CacheOff, RateAuth, 200, AuditTransaction},
 	{"auth.refresh", "POST", "/api/auth/refresh", "auth", "Rotate refresh token", "", true, AuditRequired, CacheOff, RateAuth, 200, AuditTransaction},
@@ -68,6 +69,8 @@ var Definitions = []Endpoint{
 	{"user.create", "POST", "/api/users", "user", "Create user", "manage_users", false, AuditRequired, CacheOff, RateInternal, 201, AuditTransaction},
 	{"user.update", "PATCH", "/api/users/{id}", "user", "Update user", "manage_users", false, AuditRequired, CacheOff, RateInternal, 200, AuditTransaction},
 	{"user.delete", "DELETE", "/api/users/{id}", "user", "Delete user", "manage_users", false, AuditRequired, CacheOff, RateInternal, 204, AuditTransaction},
+	// @feature:auth:end
+	// @feature:rbac:start
 	{"role.list", "GET", "/api/roles", "roles", "List roles", "manage_roles", false, AuditNone, CacheRead, RateInternal, 200, AuditRead},
 	{"role.get", "GET", "/api/roles/{id}", "roles", "Get role", "manage_roles", false, AuditNone, CacheRead, RateInternal, 200, AuditRead},
 	{"role.create", "POST", "/api/roles", "roles", "Create role", "manage_roles", false, AuditRequired, CacheOff, RateInternal, 201, AuditTransaction},
@@ -79,12 +82,17 @@ var Definitions = []Endpoint{
 	{"permission.create", "POST", "/api/permissions", "permissions", "Create permission", "manage_permissions", false, AuditRequired, CacheOff, RateInternal, 201, AuditTransaction},
 	{"permission.update", "PATCH", "/api/permissions/{id}", "permissions", "Update permission", "manage_permissions", false, AuditRequired, CacheOff, RateInternal, 200, AuditTransaction},
 	{"permission.delete", "DELETE", "/api/permissions/{id}", "permissions", "Delete permission", "manage_permissions", false, AuditRequired, CacheOff, RateInternal, 204, AuditTransaction},
+	// @feature:rbac:end
+	// @feature:uploads:start
 	{"upload.create", "POST", "/api/upload", "upload", "Upload file", "manage_uploads", false, AuditRequired, CacheOff, RateInternal, 201, AuditTransaction},
 	{"upload.get", "GET", "/api/upload/{id}", "upload", "Get file metadata", "manage_uploads", false, AuditNone, CacheRead, RateInternal, 200, AuditRead},
+	// @feature:uploads:end
+	// @feature:notifications:start
 	{"notification.create", "POST", "/api/notifications", "notifications", "Create notification", "manage_notifications", false, AuditRequired, CacheOff, RateInternal, 201, AuditTransaction},
 	{"notification.list", "GET", "/api/notifications", "notifications", "List own notifications", "", false, AuditNone, CacheOff, RateInternal, 200, AuditRead},
 	{"notification.read", "PATCH", "/api/notifications/{id}/read", "notifications", "Mark own notification read", "", false, AuditRequired, CacheOff, RateInternal, 200, AuditTransaction},
 	{"notification.stream", "GET", "/api/notifications/stream", "notifications", "Stream own notifications", "", false, AuditNone, CacheOff, RateInternal, 200, AuditUnsupported},
+	// @feature:notifications:end
 }
 
 func Resolve(c config.Config) (map[EndpointID]Endpoint, error) {

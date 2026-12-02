@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+// @feature:rbac:start
 use App\Modules\Permissions\Models\Permission;
 use App\Modules\Roles\Models\Role;
+// @feature:rbac:end
 use App\Modules\Users\Models\User;
 use App\Support\Config\Settings;
 use Illuminate\Console\Command;
@@ -38,6 +40,7 @@ final class BackendSeed extends Command
             return self::FAILURE;
         }
         DB::transaction(function () use ($password): void {
+            // @feature:rbac:start
             Role::query()->firstOrCreate(['name' => 'user']);
             $admin = Role::query()->firstOrCreate(['name' => 'admin']);
             foreach (
@@ -45,8 +48,12 @@ final class BackendSeed extends Command
                     'manage_users',
                     'manage_roles',
                     'manage_permissions',
+                    // @feature:uploads:start
                     'manage_uploads',
+                    // @feature:uploads:end
+                    // @feature:notifications:start
                     'manage_notifications',
+                    // @feature:notifications:end
                 ]
                 as $name
             ) {
@@ -59,6 +66,7 @@ final class BackendSeed extends Command
                         ->syncWithoutDetaching([$permission->id]);
                 }
             }
+            // @feature:rbac:end
             $email = mb_strtolower(
                 trim(Settings::string('backend.seed.email')),
             );
@@ -69,7 +77,9 @@ final class BackendSeed extends Command
                 User::query()->create([
                     'email' => $email,
                     'password' => Hash::make($password),
+                    // @feature:rbac:start
                     'role_id' => $admin->id,
+                    // @feature:rbac:end
                 ]);
             }
         });

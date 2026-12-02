@@ -3,7 +3,6 @@ using ModularBackend.Api.Authorization;
 using ModularBackend.Api.Contracts;
 using ModularBackend.Api.Endpoints;
 using ModularBackend.Application;
-using ModularBackend.Infrastructure.Caching;
 
 namespace ModularBackend.Api.Controllers;
 

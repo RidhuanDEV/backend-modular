@@ -1,0 +1,236 @@
+{
+  "schemaVersion": 1,
+  "features": {
+    "auth": {
+      "requires": [],
+      "files": [
+        "src/ModularBackend.Api/Authorization/TokenService.cs",
+        "src/ModularBackend.Api/Controllers/AuthController.cs",
+        "src/ModularBackend.Api/Controllers/UsersController.cs",
+        "src/ModularBackend.Api/Endpoints/RefreshCookies.cs",
+        "src/ModularBackend.Api/Middleware/ActiveUserMiddleware.cs",
+        "src/ModularBackend.Application/RefreshSessionPolicy.cs",
+        "tests/ModularBackend.UnitTests/SessionPolicyTests.cs",
+        "tests/ModularBackend.IntegrationTests/**",
+        "tools/ModularBackend.Seeder/**",
+        "src/ModularBackend.Api/packages.lock.json",
+        "tests/ModularBackend.ContractTests/packages.lock.json",
+        "tests/ModularBackend.UnitTests/packages.lock.json"
+      ],
+      "migrations": {
+        "postgresql": [
+          "src/ModularBackend.Infrastructure/Persistence/Migrations/20260926140239_AddRefreshTokens.cs",
+          "src/ModularBackend.Infrastructure/Persistence/Migrations/20260926140239_AddRefreshTokens.Designer.cs"
+        ],
+        "mysql": []
+      },
+      "dependencies": [],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [
+        "Jwt__*",
+        "RefreshToken__*",
+        "RefreshCookie__*",
+        "Bootstrap__*",
+        "Cleanup__SessionDays"
+      ],
+      "composeServices": [
+        "seeder"
+      ]
+    },
+    "rbac": {
+      "requires": [
+        "auth"
+      ],
+      "files": [
+        "src/ModularBackend.Api/Controllers/RolesController.cs",
+        "src/ModularBackend.Api/Controllers/PermissionsController.cs",
+        "tests/ModularBackend.IntegrationTests/**"
+      ],
+      "migrations": {
+        "postgresql": [],
+        "mysql": []
+      },
+      "dependencies": [],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [],
+      "composeServices": []
+    },
+    "audit": {
+      "requires": [],
+      "files": [
+        "src/ModularBackend.Application/AuditRedactor.cs",
+        "tests/ModularBackend.IntegrationTests/**"
+      ],
+      "migrations": {
+        "postgresql": [],
+        "mysql": []
+      },
+      "dependencies": [],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [
+        "Cleanup__AuditEnabled",
+        "Cleanup__AuditDays"
+      ],
+      "composeServices": []
+    },
+    "redis": {
+      "requires": [],
+      "files": [
+        "src/ModularBackend.Infrastructure/Caching/ResponseCache.cs",
+        "src/ModularBackend.Infrastructure/Persistence/CacheGeneration.cs",
+        "tests/ModularBackend.IntegrationTests/**",
+        "src/ModularBackend.Infrastructure/packages.lock.json",
+        "src/ModularBackend.Api/packages.lock.json",
+        "tools/ModularBackend.Migrator/packages.lock.json",
+        "tools/ModularBackend.Seeder/packages.lock.json",
+        "tools/ModularBackend.UploadCleanup/packages.lock.json",
+        "tools/ModularBackend.Worker/packages.lock.json",
+        "tests/ModularBackend.ContractTests/packages.lock.json",
+        "tests/ModularBackend.UnitTests/packages.lock.json"
+      ],
+      "migrations": {
+        "postgresql": [],
+        "mysql": []
+      },
+      "dependencies": [],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [
+        "Redis__*",
+        "REDIS_PORT",
+        "Cache__*"
+      ],
+      "composeServices": [
+        "redis"
+      ]
+    },
+    "uploads": {
+      "requires": [
+        "auth"
+      ],
+      "files": [
+        "src/ModularBackend.Api/Controllers/UploadsController.cs",
+        "src/ModularBackend.Application/UploadService.cs",
+        "src/ModularBackend.Infrastructure/Storage/ObjectStorage.cs",
+        "tools/ModularBackend.UploadCleanup/**",
+        "tests/ModularBackend.IntegrationTests/**",
+        "src/ModularBackend.Infrastructure/packages.lock.json",
+        "src/ModularBackend.Api/packages.lock.json",
+        "tools/ModularBackend.Migrator/packages.lock.json",
+        "tools/ModularBackend.Seeder/packages.lock.json",
+        "tools/ModularBackend.Worker/packages.lock.json",
+        "tests/ModularBackend.ContractTests/packages.lock.json",
+        "tests/ModularBackend.UnitTests/packages.lock.json"
+      ],
+      "migrations": {
+        "postgresql": [
+          "src/ModularBackend.Infrastructure/Persistence/Migrations/20260926101500_StoredFileRetentionIndex.cs",
+          "src/ModularBackend.Infrastructure/Persistence/Migrations/20260926101500_StoredFileRetentionIndex.Designer.cs"
+        ],
+        "mysql": []
+      },
+      "dependencies": [],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [
+        "Upload__*",
+        "S3_PORT",
+        "S3_ENDPOINT_DOCKER"
+      ],
+      "composeServices": [
+        "s3mock"
+      ]
+    },
+    "notifications": {
+      "requires": [
+        "auth"
+      ],
+      "files": [
+        "src/ModularBackend.Api/Controllers/NotificationsController.cs",
+        "src/ModularBackend.Application/NotificationService.cs",
+        "src/ModularBackend.Infrastructure/Persistence/NotificationStore.cs",
+        "tests/ModularBackend.IntegrationTests/**"
+      ],
+      "migrations": {
+        "postgresql": [
+          "src/ModularBackend.Infrastructure/Persistence/Migrations/20260929052522_AddNotifications.cs",
+          "src/ModularBackend.Infrastructure/Persistence/Migrations/20260929052522_AddNotifications.Designer.cs"
+        ],
+        "mysql": []
+      },
+      "dependencies": [],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [],
+      "composeServices": []
+    },
+    "email-worker": {
+      "requires": [
+        "notifications"
+      ],
+      "files": [
+        "src/ModularBackend.Infrastructure/Jobs/EmailWorker.cs",
+        "src/ModularBackend.Infrastructure/Mail/SmtpNotificationSender.cs",
+        "tools/ModularBackend.Worker/**",
+        "tests/ModularBackend.IntegrationTests/**",
+        "src/ModularBackend.Infrastructure/packages.lock.json",
+        "src/ModularBackend.Api/packages.lock.json",
+        "tools/ModularBackend.Migrator/packages.lock.json",
+        "tools/ModularBackend.Seeder/packages.lock.json",
+        "tools/ModularBackend.UploadCleanup/packages.lock.json",
+        "tests/ModularBackend.ContractTests/packages.lock.json",
+        "tests/ModularBackend.UnitTests/packages.lock.json"
+      ],
+      "migrations": {
+        "postgresql": [],
+        "mysql": []
+      },
+      "dependencies": [],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [
+        "Smtp__*",
+        "Worker__*",
+        "Cleanup__OutboxDays"
+      ],
+      "composeServices": [
+        "worker"
+      ]
+    },
+    "otel": {
+      "requires": [],
+      "files": [
+        "src/ModularBackend.Infrastructure/Observability/BackendTelemetry.cs",
+        "src/ModularBackend.Infrastructure/Observability/DatabaseTelemetryInterceptor.cs",
+        "tests/ModularBackend.UnitTests/TelemetryTests.cs",
+        "scripts/otel-collector.yaml",
+        "tests/ModularBackend.IntegrationTests/**",
+        "src/ModularBackend.Infrastructure/packages.lock.json",
+        "src/ModularBackend.Api/packages.lock.json",
+        "tools/ModularBackend.Migrator/packages.lock.json",
+        "tools/ModularBackend.Seeder/packages.lock.json",
+        "tools/ModularBackend.UploadCleanup/packages.lock.json",
+        "tools/ModularBackend.Worker/packages.lock.json",
+        "tests/ModularBackend.ContractTests/packages.lock.json",
+        "tests/ModularBackend.UnitTests/packages.lock.json"
+      ],
+      "migrations": {
+        "postgresql": [],
+        "mysql": []
+      },
+      "dependencies": [],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [
+        "Telemetry__*",
+        "OTEL_*"
+      ],
+      "composeServices": [
+        "otel-collector"
+      ]
+    }
+  }
+}

@@ -24,7 +24,11 @@ if (cleanup.AuditEnabled && configuration["Cleanup:AuditDays"] is null)
     throw new InvalidOperationException("Audit cleanup requires explicit Cleanup:AuditDays");
 var builder = Host.CreateApplicationBuilder();
 builder.Logging.AddBackendJsonLogs();
+
+// @feature:otel:start
 builder.Services.AddBackendTelemetry(configuration);
+
+// @feature:otel:end
 using var host = builder.Build();
 await host.StartAsync();
 await using var db = DatabaseProvider.Create(
@@ -91,9 +95,13 @@ else
         cursor = response.IsTruncated == true ? response.NextContinuationToken : null;
     } while (cursor is not null && candidates < cleanup.BatchSize);
 }
+
+// @feature:otel:start
 BackendTelemetry.Cleanup.Add(
     apply ? deleted : candidates,
     new KeyValuePair<string, object?>("kind", "upload"),
     new KeyValuePair<string, object?>("apply", apply)
 );
+
+// @feature:otel:end
 await host.StopAsync();

@@ -1,9 +1,11 @@
 import { z } from "zod";
 
+// @feature:auth:start
 const instant = z.iso.datetime({ offset: true });
 export const userCacheSchema = z.object({
   id: z.string(),
   email: z.email(),
+  // @feature:rbac:start
   roleId: z.string(),
   role: z
     .object({
@@ -14,9 +16,11 @@ export const userCacheSchema = z.object({
         .optional(),
     })
     .optional(),
+  // @feature:rbac:end
   createdAt: instant,
   updatedAt: instant,
 });
+// @feature:auth:end
 export const paginationCacheSchema = z.object({
   page: z.number().int(),
   limit: z.number().int(),
@@ -25,10 +29,13 @@ export const paginationCacheSchema = z.object({
   hasNextPage: z.boolean(),
   hasPrevPage: z.boolean(),
 });
+// @feature:auth:start
 export const userListCacheSchema = z.object({
   data: z.array(userCacheSchema),
   meta: paginationCacheSchema,
 });
+// @feature:auth:end
+// @feature:rbac:start
 export const permissionCacheSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -48,3 +55,4 @@ export const roleCacheSchema = z.object({
     }),
   ),
 });
+// @feature:rbac:end

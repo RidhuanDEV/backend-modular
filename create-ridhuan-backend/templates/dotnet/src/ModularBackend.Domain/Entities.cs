@@ -8,12 +8,17 @@ public abstract class Entity
     public uint Version { get; set; }
 }
 
+// @feature:auth:start
 public sealed class User : Entity
 {
     public required string Email { get; set; }
     public required string PasswordHash { get; set; }
+
+    // @feature:rbac:start
     public Guid RoleId { get; set; }
     public Role Role { get; set; } = null!;
+
+    // @feature:rbac:end
     public DateTimeOffset? DeletedAt { get; set; }
 }
 
@@ -39,12 +44,18 @@ public sealed class RefreshFamily
     public DateTimeOffset? RevokedAt { get; set; }
 }
 
+// @feature:auth:end
+
+// @feature:notifications:start
 public sealed class NotificationCounter
 {
     public Guid RecipientId { get; set; }
     public long Sequence { get; set; }
 }
 
+// @feature:notifications:end
+
+// @feature:email-worker:start
 public sealed class EmailJob
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -61,6 +72,9 @@ public sealed class EmailJob
     public DateTimeOffset CreatedAt { get; set; }
 }
 
+// @feature:email-worker:end
+
+// @feature:rbac:start
 public sealed class Role : Entity
 {
     public required string Name { get; set; }
@@ -80,6 +94,9 @@ public sealed class RolePermission
     public Permission Permission { get; set; } = null!;
 }
 
+// @feature:rbac:end
+
+// @feature:audit:start
 public sealed class ActivityLog
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -96,6 +113,9 @@ public sealed class ActivityLog
     public DateTimeOffset CreatedAt { get; set; }
 }
 
+// @feature:audit:end
+
+// @feature:uploads:start
 public sealed class StoredFile
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -108,6 +128,9 @@ public sealed class StoredFile
     public DateTimeOffset CreatedAt { get; set; }
 }
 
+// @feature:uploads:end
+
+// @feature:notifications:start
 public sealed class Notification
 {
     public long Sequence { get; set; }
@@ -120,3 +143,4 @@ public sealed class Notification
     public DateTimeOffset? ReadAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }
+// @feature:notifications:end

@@ -1,0 +1,160 @@
+{
+  "schemaVersion": 1,
+  "features": {
+    "auth": {
+      "requires": [],
+      "files": [
+        "app/Modules/Auth/**",
+        "app/Modules/Users/**",
+        "app/Console/Commands/BackendSeed.php",
+        "tests/Integration/ContractsTest.php",
+        "tests/Integration/InfrastructureTest.php",
+        "tests/Integration/ProcessTest.php"
+      ],
+      "migrations": {
+        "postgresql": [],
+        "mysql": []
+      },
+      "dependencies": ["firebase/php-jwt"],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [
+        "JWT_*",
+        "REFRESH_*",
+        "ADMIN_*",
+        "RATE_LIMIT_AUTH_*"
+      ],
+      "composeServices": ["seeder"]
+    },
+    "rbac": {
+      "requires": ["auth"],
+      "files": [
+        "app/Modules/Roles/**",
+        "app/Modules/Permissions/**",
+        "app/Modules/Users/Policies/AccessPolicy.php",
+        "tests/Integration/ContractsTest.php",
+        "tests/Integration/InfrastructureTest.php",
+        "tests/Integration/ProcessTest.php"
+      ],
+      "migrations": {
+        "postgresql": [],
+        "mysql": []
+      },
+      "dependencies": [],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [],
+      "composeServices": []
+    },
+    "audit": {
+      "requires": [],
+      "files": [
+        "app/Support/Audit/**",
+        "tests/Integration/ContractsTest.php",
+        "tests/Integration/InfrastructureTest.php"
+      ],
+      "migrations": {
+        "postgresql": [],
+        "mysql": []
+      },
+      "dependencies": [],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": ["CLEANUP_AUDIT_*"],
+      "composeServices": []
+    },
+    "redis": {
+      "requires": [],
+      "files": [
+        "tests/Integration/InfrastructureTest.php"
+      ],
+      "migrations": {
+        "postgresql": [],
+        "mysql": []
+      },
+      "dependencies": ["predis/predis"],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": ["REDIS_*", "CACHE_ENABLED", "RATE_LIMIT_STORE"],
+      "composeServices": ["redis"]
+    },
+    "uploads": {
+      "requires": ["auth"],
+      "files": [
+        "app/Modules/Uploads/**",
+        "app/Infrastructure/Storage/**",
+        "scripts/init-bucket.sh",
+        "scripts/minio.Dockerfile",
+        "tests/Integration/ContractsTest.php",
+        "tests/Integration/InfrastructureTest.php"
+      ],
+      "migrations": {
+        "postgresql": [],
+        "mysql": []
+      },
+      "dependencies": ["league/flysystem-aws-s3-v3"],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": ["UPLOAD_*", "S3_*", "MINIO_*"],
+      "composeServices": ["minio", "minio-init"]
+    },
+    "notifications": {
+      "requires": ["auth"],
+      "files": [
+        "app/Modules/Notifications/**",
+        "app/Infrastructure/RateLimit/StreamSlots.php",
+        "tests/Integration/ContractsTest.php",
+        "tests/Integration/ProcessTest.php"
+      ],
+      "migrations": {
+        "postgresql": [],
+        "mysql": []
+      },
+      "dependencies": [],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": ["SSE_*"],
+      "composeServices": []
+    },
+    "email-worker": {
+      "requires": ["notifications"],
+      "files": [
+        "app/Infrastructure/Outbox/**",
+        "app/Modules/Notifications/Models/EmailJob.php",
+        "app/Console/Commands/NotificationsWork.php",
+        "app/Console/Commands/NotificationDeliver.php",
+        "tests/Integration/ProcessTest.php"
+      ],
+      "migrations": {
+        "postgresql": [],
+        "mysql": []
+      },
+      "dependencies": [],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": ["MAIL_*", "SMTP_*", "WORKER_*"],
+      "composeServices": ["worker"]
+    },
+    "otel": {
+      "requires": [],
+      "files": [
+        "app/Support/Observability/Telemetry.php",
+        "app/Support/Observability/TelemetryScope.php",
+        "scripts/otel-collector.yaml"
+      ],
+      "migrations": {
+        "postgresql": [],
+        "mysql": []
+      },
+      "dependencies": [
+        "open-telemetry/sdk",
+        "open-telemetry/exporter-otlp",
+        "php-http/guzzle7-adapter"
+      ],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": ["OTEL_*"],
+      "composeServices": ["otel-collector"]
+    }
+  }
+}

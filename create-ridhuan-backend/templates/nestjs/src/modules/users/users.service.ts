@@ -6,13 +6,23 @@ import {
 } from "@nestjs/common";
 import bcrypt from "bcrypt";
 import type { Prisma } from "../../generated/prisma/client";
+// @feature:audit:start
 import { AuditService } from "../../common/audit/audit.service";
-import { CacheService } from "../../common/cache/cache.service";
+// @feature:audit:end
+// @feature:redis:start
+import {
+  CacheService,
+  isPaginationMeta,
+  isRecord,
+} from "../../common/cache/cache.service";
+// @feature:redis:end
 import {
   fieldsAllowed,
   type PageQueryDto,
 } from "../../common/dto/pagination.dto";
+// @feature:audit || redis:start
 import { EndpointPolicyService } from "../../common/endpoint/endpoint.registry";
+// @feature:audit || redis:end
 import type { Actor } from "../../common/http/request-context";
 import { pagination, type PaginationMeta } from "../../common/http/response";
 import { PrismaService } from "../../platform/database/prisma.service";
@@ -21,20 +31,25 @@ import type {
   UpdateUserDto,
   UserResponseDto,
 } from "./dto/user.dto";
+// @feature:rbac:start
 import {
   guardSystemPermissionHolders,
   assertRoleWithinActor,
   revokeUserSessions,
 } from "../../common/auth/privilege";
+// @feature:rbac:end
 
 const include = {
+  // @feature:rbac:start
   role: { include: { permissions: { include: { permission: true } } } },
+  // @feature:rbac:end
 } as const;
 type UserRecord = Prisma.UserGetPayload<{ include: typeof include }>;
 function mapUser(value: UserRecord): UserResponseDto {
   return {
     id: value.id,
     email: value.email,
+    // @feature:rbac:start
     roleId: value.roleId,
     role: {
       id: value.role.id,
@@ -44,6 +59,7 @@ function mapUser(value: UserRecord): UserResponseDto {
         name: grant.permission.name,
       })),
     },
+    // @feature:rbac:end
     createdAt: value.createdAt.toISOString(),
     updatedAt: value.updatedAt.toISOString(),
   };
@@ -57,33 +73,83 @@ function project(
   for (const field of fields) {
     if (field === "id") selected.id = value.id;
     if (field === "email") selected.email = value.email;
+    // @feature:rbac:start
     if (field === "roleId") selected.roleId = value.roleId;
+    // @feature:rbac:end
   }
   return selected;
 }
+// @feature:redis:start
+function isUserResponse(value: unknown): value is UserResponseDto {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.email === "string" &&
+    // @feature:rbac:start
+    typeof value.roleId === "string" &&
+    isRecord(value.role) &&
+    typeof value.role.id === "string" &&
+    typeof value.role.name === "string" &&
+    Array.isArray(value.role.permissions) &&
+    // @feature:rbac:end
+    typeof value.createdAt === "string" &&
+    typeof value.updatedAt === "string"
+  );
+}
+function isPartialUserResponse(
+  value: unknown,
+): value is Partial<UserResponseDto> {
+  return (
+    isRecord(value) &&
+    (value.id === undefined || typeof value.id === "string") &&
+    (value.email === undefined || typeof value.email === "string")
+  );
+}
+function isUserPage(
+  value: unknown,
+): value is { data: Partial<UserResponseDto>[]; meta: PaginationMeta } {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.data) &&
+    value.data.every(isPartialUserResponse) &&
+    isPaginationMeta(value.meta)
+  );
+}
+// @feature:redis:end
 @Injectable()
 export class UsersService {
   constructor(
     private readonly prisma: PrismaService,
+    // @feature:audit:start
     private readonly audit: AuditService,
+    // @feature:audit:end
+    // @feature:audit || redis:start
     private readonly policy: EndpointPolicyService,
+    // @feature:audit || redis:end
+    // @feature:redis:start
     private readonly cache: CacheService,
+    // @feature:redis:end
   ) {}
 
   async list(
     query: PageQueryDto,
     actor: Actor,
   ): Promise<{ data: Partial<UserResponseDto>[]; meta: PaginationMeta }> {
-    const fields = fieldsAllowed(query.fields, ["id", "email", "roleId"]);
+    const fields = fieldsAllowed(query.fields, [
+      "id",
+      "email",
+      // @feature:rbac:start
+      "roleId",
+      // @feature:rbac:end
+    ]);
+    // @feature:redis:start
     const version = await this.cache.version("users");
     const key = `users:${version}:list:${actor.id}:${JSON.stringify(query)}`;
     if (version && this.policy.for("user.list").cache === "read") {
-      const cached = await this.cache.get<{
-        data: Partial<UserResponseDto>[];
-        meta: PaginationMeta;
-      }>(key);
+      const cached = await this.cache.get(key, isUserPage);
       if (cached) return cached;
     }
+    // @feature:redis:end
     const matches = query.search
       ? await textSearchPage(this.prisma, "users", query)
       : undefined;
@@ -109,25 +175,31 @@ export class UsersService {
       data: items.map((item) => project(mapUser(item), fields)),
       meta: pagination(query.page, query.limit, total),
     };
+    // @feature:redis:start
     if (version && this.policy.for("user.list").cache === "read")
       await this.cache.set(key, result);
+    // @feature:redis:end
     return result;
   }
   async get(id: string, actor: Actor): Promise<UserResponseDto> {
+    // @feature:redis:start
     const version = await this.cache.version("users");
     const key = `users:${version}:get:${actor.id}:${id}`;
     if (version && this.policy.for("user.get").cache === "read") {
-      const cached = await this.cache.get<UserResponseDto>(key);
+      const cached = await this.cache.get(key, isUserResponse);
       if (cached) return cached;
     }
+    // @feature:redis:end
     const value = await this.prisma.user.findFirst({
       where: { id, deletedAt: null },
       include,
     });
     if (!value) throw new NotFoundException("User not found");
     const result = mapUser(value);
+    // @feature:redis:start
     if (version && this.policy.for("user.get").cache === "read")
       await this.cache.set(key, result, 120);
+    // @feature:redis:end
     return result;
   }
   async create(
@@ -136,31 +208,52 @@ export class UsersService {
     requestId?: string,
   ): Promise<UserResponseDto> {
     const password = await bcrypt.hash(dto.password, 12);
-    const value = await this.audit.transact(async (tx) => {
+    const execute = async (tx: Prisma.TransactionClient) => {
+      // @feature:rbac:start
       await assertRoleWithinActor(tx, actor.roleId, dto.roleId);
-      const next = await tx.user.create({
+      // @feature:rbac:end
+      return tx.user.create({
         data: {
           email: dto.email.trim().toLowerCase(),
           password,
+          // @feature:rbac:start
           roleId: dto.roleId,
+          // @feature:rbac:end
         },
         include,
       });
-      return [
-        next,
-        {
-          endpointId: "user.create",
-          policy: this.policy.for("user.create"),
-          actor,
-          behavior: "created",
-          module: "user",
-          entityId: next.id,
-          after: { id: next.id, email: next.email, roleId: next.roleId },
-          ...(requestId ? { requestId } : {}),
-        },
-      ] as const;
-    });
+    };
+    const value = await (async () => {
+      // @feature:audit:start
+      return this.audit.transact(async (tx) => {
+        const next = await execute(tx);
+        return [
+          next,
+          {
+            endpointId: "user.create",
+            policy: this.policy.for("user.create"),
+            actor,
+            behavior: "created",
+            module: "user",
+            entityId: next.id,
+            after: {
+              id: next.id,
+              email: next.email,
+              // @feature:rbac:start
+              roleId: next.roleId,
+              // @feature:rbac:end
+            },
+            ...(requestId ? { requestId } : {}),
+          },
+        ] as const;
+      });
+      // @feature:audit:else
+      return this.prisma.$transaction(execute);
+      // @feature:audit:end
+    })();
+    // @feature:redis:start
     await this.cache.invalidate("users");
+    // @feature:redis:end
     return mapUser(value);
   }
   async update(
@@ -169,12 +262,13 @@ export class UsersService {
     actor: Actor,
     requestId?: string,
   ): Promise<UserResponseDto> {
-    const value = await this.audit.transact(async (tx) => {
+    const execute = async (tx: Prisma.TransactionClient) => {
       const prior = await tx.user.findFirst({
         where: { id, deletedAt: null },
         include,
       });
       if (!prior) throw new NotFoundException("User not found");
+      // @feature:rbac:start
       await assertRoleWithinActor(tx, actor.roleId, prior.roleId);
       if (dto.roleId !== undefined)
         await assertRoleWithinActor(tx, actor.roleId, dto.roleId);
@@ -183,64 +277,130 @@ export class UsersService {
       const holders = roleChanged
         ? await guardSystemPermissionHolders(tx)
         : undefined;
+      // @feature:rbac:end
       const next = await tx.user.update({
         where: { id },
         data: {
           ...(dto.email !== undefined
             ? { email: dto.email.trim().toLowerCase() }
             : {}),
+          // @feature:rbac:start
           ...(dto.roleId !== undefined ? { roleId: dto.roleId } : {}),
+          // @feature:rbac:end
         },
         include,
       });
+      // @feature:rbac:start
       await holders?.();
       if (roleChanged) await revokeUserSessions(tx, id);
-      return [
-        next,
-        {
-          endpointId: "user.update",
-          policy: this.policy.for("user.update"),
-          actor,
-          behavior: "updated",
-          module: "user",
-          entityId: id,
-          before: { id, email: prior.email, roleId: prior.roleId },
-          after: { id, email: next.email, roleId: next.roleId },
-          ...(requestId ? { requestId } : {}),
-        },
-      ] as const;
-    });
+      // @feature:rbac:end
+      return { prior, next };
+    };
+    const value = await (async () => {
+      // @feature:audit:start
+      return this.audit.transact(async (tx) => {
+        const { prior, next } = await execute(tx);
+        return [
+          next,
+          {
+            endpointId: "user.update",
+            policy: this.policy.for("user.update"),
+            actor,
+            behavior: "updated",
+            module: "user",
+            entityId: id,
+            before: {
+              id,
+              email: prior.email,
+              // @feature:rbac:start
+              roleId: prior.roleId,
+              // @feature:rbac:end
+            },
+            after: {
+              id,
+              email: next.email,
+              // @feature:rbac:start
+              roleId: next.roleId,
+              // @feature:rbac:end
+            },
+            ...(requestId ? { requestId } : {}),
+          },
+        ] as const;
+      });
+      // @feature:audit:else
+      const { next } = await this.prisma.$transaction(execute);
+      return next;
+      // @feature:audit:end
+    })();
+    // @feature:redis:start
     await this.cache.invalidate("users");
+    // @feature:redis:end
     return mapUser(value);
   }
   async delete(id: string, actor: Actor, requestId?: string): Promise<void> {
     if (id === actor.id)
       throw new ForbiddenException("You cannot delete your own account");
-    await this.audit.transact(async (tx) => {
+    const execute = async (tx: Prisma.TransactionClient) => {
       const prior = await tx.user.findFirst({
         where: { id, deletedAt: null },
         include,
       });
       if (!prior) throw new NotFoundException("User not found");
+      // @feature:rbac:start
       await assertRoleWithinActor(tx, actor.roleId, prior.roleId);
       const holders = await guardSystemPermissionHolders(tx);
+      // @feature:rbac:end
       await tx.user.update({ where: { id }, data: { deletedAt: new Date() } });
+      // @feature:rbac:start
       await holders();
-      await revokeUserSessions(tx, id);
-      return [
-        undefined,
-        {
-          endpointId: "user.delete",
-          policy: this.policy.for("user.delete"),
-          actor,
-          behavior: "deleted",
-          module: "user",
-          entityId: id,
-          before: { id, email: prior.email, roleId: prior.roleId },
-          ...(requestId ? { requestId } : {}),
-        },
-      ] as const;
-    });
+      // @feature:rbac:end
+      await (async () => {
+        // @feature:rbac:start
+        return revokeUserSessions(tx, id);
+        // @feature:rbac:else
+        const now = new Date();
+        await tx.refreshFamily.updateMany({
+          where: { userId: id, revokedAt: null },
+          data: { revokedAt: now },
+        });
+        await tx.refreshToken.updateMany({
+          where: { userId: id, revokedAt: null },
+          data: { revokedAt: now },
+        });
+        // @feature:rbac:end
+      })();
+      return prior;
+    };
+    await (async () => {
+      // @feature:audit:start
+      return this.audit.transact(async (tx) => {
+        const prior = await execute(tx);
+        return [
+          undefined,
+          {
+            endpointId: "user.delete",
+            policy: this.policy.for("user.delete"),
+            actor,
+            behavior: "deleted",
+            module: "user",
+            entityId: id,
+            before: {
+              id,
+              email: prior.email,
+              // @feature:rbac:start
+              roleId: prior.roleId,
+              // @feature:rbac:end
+            },
+            ...(requestId ? { requestId } : {}),
+          },
+        ] as const;
+      });
+      // @feature:audit:else
+      await this.prisma.$transaction(execute);
+      // @feature:audit:end
+    })();
+    // @feature:redis:start
     await this.cache.invalidate("users");
+    // @feature:redis:end
   }
 }

@@ -1,10 +1,20 @@
+// @feature:otel:start
 import { observed } from "../observability/telemetry.js";
+// @feature:otel:end
 import type { ZodType } from "zod";
 import { redis } from "../../config/redis.js";
 import { env } from "../../config/env.js";
 import { logger } from "../logger/logger.js";
 import { currentEndpoint } from "../http/endpoint-context.js";
 import { endpointPolicy } from "../http/endpoint-registry.js";
+
+function runObserved<T>(work: () => Promise<T>): Promise<T> {
+  const runner = { exec: work };
+  // @feature:otel:start
+  runner.exec = () => observed("redis", work);
+  // @feature:otel:end
+  return runner.exec();
+}
 
 export class CacheService {
   constructor(
@@ -24,7 +34,7 @@ export class CacheService {
   }
 
   async get<T>(key: string, schema: ZodType<T>): Promise<T | null> {
-    return observed("redis", async () => {
+    return runObserved(async () => {
       if (!env.CACHE_ENABLED || !redis || !this.allowed()) return null;
       try {
         const raw = await redis.get(this.key(key));
@@ -40,7 +50,7 @@ export class CacheService {
   }
 
   async set(key: string, value: unknown, ttl = 300): Promise<void> {
-    return observed("redis", async () => {
+    return runObserved(async () => {
       if (!env.CACHE_ENABLED || !redis || !this.allowed()) return;
       try {
         await redis.set(this.key(key), JSON.stringify(value), "EX", ttl);
@@ -51,7 +61,7 @@ export class CacheService {
   }
 
   async del(key: string): Promise<void> {
-    return observed("redis", async () => {
+    return runObserved(async () => {
       if (!env.CACHE_ENABLED || !redis) return;
       try {
         await redis.del(this.key(key));
@@ -62,7 +72,7 @@ export class CacheService {
   }
 
   async invalidatePattern(pattern: string): Promise<void> {
-    return observed("redis", async () => {
+    return runObserved(async () => {
       if (!env.CACHE_ENABLED || !redis) return;
       try {
         let cursor = "0";

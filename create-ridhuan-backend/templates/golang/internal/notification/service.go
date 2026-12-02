@@ -4,13 +4,18 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	// @feature:audit:start
 	"github.com/RidhuanDEV/golang-backend/internal/audit"
+	// @feature:audit:end
 	"github.com/RidhuanDEV/golang-backend/internal/config"
 	"github.com/RidhuanDEV/golang-backend/internal/db"
 	"github.com/RidhuanDEV/golang-backend/internal/db/sqlc"
+	"github.com/RidhuanDEV/golang-backend/internal/model"
 	"github.com/google/uuid"
+	// @feature:email-worker:start
 	mail "github.com/wneessen/go-mail"
 	"log/slog"
+	// @feature:email-worker:end
 	"strings"
 	"time"
 )
@@ -31,9 +36,11 @@ type CreateInput struct {
 	SendEmail   bool   `json:"sendEmail"`
 }
 type Service struct {
-	Pool  db.Connection
+	Pool db.Connection
+	// @feature:audit:start
 	Audit *audit.Writer
-	SMTP  config.Config
+	// @feature:audit:end
+	SMTP config.Config
 }
 
 var ErrRecipient = errors.New("recipient not found")
@@ -48,7 +55,14 @@ func project(row sqlc.Notification) Item {
 	}
 	return Item{ID: row.ID, RecipientID: row.RecipientID, Title: row.Title, Body: row.Body, EmailStatus: row.EmailStatus, ReadAt: read, CreatedAt: row.CreatedAt.Time.UTC()}
 }
-func (s *Service) Create(ctx context.Context, policy audit.Policy, actor *audit.Actor, input CreateInput) (Item, error) {
+func (s *Service) Create(
+	ctx context.Context,
+	// @feature:audit:start
+	policy audit.Policy,
+	// @feature:audit:end
+	actor *model.Actor,
+	input CreateInput,
+) (Item, error) {
 	if strings.TrimSpace(input.Title) == "" || strings.TrimSpace(input.Body) == "" || len(input.Title) > 160 || len(input.Body) > 4000 || strings.ContainsAny(input.Title, "\r\n\x00") {
 		return Item{}, ErrInvalid
 	}
@@ -62,49 +76,72 @@ func (s *Service) Create(ctx context.Context, policy audit.Policy, actor *audit.
 	status := "NOT_REQUESTED"
 	if input.SendEmail {
 		status = "FAILED"
+		// @feature:email-worker:start
 		if s.SMTP.SMTPEnabled {
 			status = "PENDING"
 		}
+		// @feature:email-worker:end
 	}
-	value, err := audit.Mutate(ctx, s.Audit, policy, actor, "CREATE", func(q sqlc.Querier) (Item, audit.Change, error) {
+	run := func(q sqlc.Querier) (Item, error) {
 		locked, err := q.LockUser(ctx, input.RecipientID)
 		if errors.Is(err, sql.ErrNoRows) || (err == nil && locked.DeletedAt.Valid) {
-			return Item{}, audit.Change{}, ErrRecipient
+			return Item{}, ErrRecipient
 		}
 		if err != nil {
-			return Item{}, audit.Change{}, err
+			return Item{}, err
 		}
 		if err = q.EnsureNotificationCounter(ctx, input.RecipientID); err != nil {
-			return Item{}, audit.Change{}, err
+			return Item{}, err
 		}
 		if err = q.IncrementNotificationCounter(ctx, input.RecipientID); err != nil {
-			return Item{}, audit.Change{}, err
+			return Item{}, err
 		}
 		sequence, err := q.NotificationSequence(ctx, input.RecipientID)
 		if err != nil {
-			return Item{}, audit.Change{}, err
+			return Item{}, err
 		}
 		id := uuid.NewString()
 		err = q.CreateNotification(ctx, sqlc.CreateNotificationParams{ID: id, RecipientID: input.RecipientID, ActorID: &actor.ID, Title: strings.TrimSpace(input.Title), Body: strings.TrimSpace(input.Body), EmailStatus: status, Sequence: sequence})
 		if err != nil {
-			return Item{}, audit.Change{}, err
+			return Item{}, err
 		}
+		// @feature:email-worker:start
 		if input.SendEmail && s.SMTP.SMTPEnabled {
 			if err = q.EnqueueEmail(ctx, sqlc.EnqueueEmailParams{ID: uuid.NewString(), NotificationID: id, Recipient: locked.Email, Title: strings.TrimSpace(input.Title), Body: strings.TrimSpace(input.Body)}); err != nil {
-				return Item{}, audit.Change{}, err
+				return Item{}, err
 			}
 		}
+		// @feature:email-worker:end
 		row, err := q.FindNotification(ctx, id)
 		if err != nil {
-			return Item{}, audit.Change{}, err
+			return Item{}, err
 		}
-		value := project(row)
-		change, err := audit.Capture(id, (*Item)(nil), &value)
-		return value, change, err
-	})
-	return value, err
+		return project(row), nil
+	}
+	// @feature:audit:start
+	if s.Audit != nil {
+		return audit.Mutate(ctx, s.Audit, policy, actor, "CREATE", func(q sqlc.Querier) (Item, audit.Change, error) {
+			value, err := run(q)
+			if err != nil {
+				return Item{}, audit.Change{}, err
+			}
+			change, err := audit.Capture(value.ID, (*Item)(nil), &value)
+			return value, change, err
+		})
+	}
+	// @feature:audit:end
+	var value Item
+	if err = s.Pool.Transaction(ctx, func(q sqlc.Querier) error {
+		var txErr error
+		value, txErr = run(q)
+		return txErr
+	}); err != nil {
+		return Item{}, err
+	}
+	return value, nil
 }
 
+// @feature:email-worker:start
 func nonProdRecipientAllowed(cfg config.Config, recipient string) bool {
 	switch strings.ToLower(strings.TrimSpace(cfg.SMTPHost)) {
 	case "localhost", "127.0.0.1", "::1", "mailhog", "mailpit", "mailcatcher":
@@ -174,6 +211,8 @@ func (s *Service) Send(ctx context.Context, to, title, body string) error {
 	return client.DialAndSendWithContext(bounded, message)
 }
 
+// @feature:email-worker:end
+
 func (s *Service) List(ctx context.Context, recipient string, unread bool) ([]Item, error) {
 	rows, err := s.Pool.Queries().ListOwnNotifications(ctx, sqlc.ListOwnNotificationsParams{RecipientID: recipient, Unread: unread})
 	items := make([]Item, 0, len(rows))
@@ -182,27 +221,52 @@ func (s *Service) List(ctx context.Context, recipient string, unread bool) ([]It
 	}
 	return items, err
 }
-func (s *Service) Read(ctx context.Context, policy audit.Policy, actor *audit.Actor, id string) (Item, error) {
-	return audit.Mutate(ctx, s.Audit, policy, actor, "UPDATE", func(q sqlc.Querier) (Item, audit.Change, error) {
+func (s *Service) Read(
+	ctx context.Context,
+	// @feature:audit:start
+	policy audit.Policy,
+	// @feature:audit:end
+	actor *model.Actor,
+	id string,
+) (Item, error) {
+	run := func(q sqlc.Querier) (Item, Item, error) {
 		prior, err := q.LockOwnNotification(ctx, sqlc.LockOwnNotificationParams{ID: id, RecipientID: actor.ID})
 		if errors.Is(err, sql.ErrNoRows) {
-			return Item{}, audit.Change{}, ErrItem
+			return Item{}, Item{}, ErrItem
 		}
 		if err != nil {
-			return Item{}, audit.Change{}, err
+			return Item{}, Item{}, err
 		}
 		if err = q.ReadNotification(ctx, id); err != nil {
-			return Item{}, audit.Change{}, err
+			return Item{}, Item{}, err
 		}
 		row, err := q.FindNotification(ctx, id)
 		if err != nil {
-			return Item{}, audit.Change{}, err
+			return Item{}, Item{}, err
 		}
-		before := project(prior)
-		value := project(row)
-		change, err := audit.Capture(id, &before, &value)
-		return value, change, err
-	})
+		return project(prior), project(row), nil
+	}
+	// @feature:audit:start
+	if s.Audit != nil {
+		return audit.Mutate(ctx, s.Audit, policy, actor, "UPDATE", func(q sqlc.Querier) (Item, audit.Change, error) {
+			before, value, err := run(q)
+			if err != nil {
+				return Item{}, audit.Change{}, err
+			}
+			change, err := audit.Capture(id, &before, &value)
+			return value, change, err
+		})
+	}
+	// @feature:audit:end
+	var value Item
+	if err := s.Pool.Transaction(ctx, func(q sqlc.Querier) error {
+		var err error
+		_, value, err = run(q)
+		return err
+	}); err != nil {
+		return Item{}, err
+	}
+	return value, nil
 }
 
 // Cursor validates recipient ownership before a stream starts.

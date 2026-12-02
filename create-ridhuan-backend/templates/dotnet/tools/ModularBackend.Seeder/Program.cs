@@ -13,6 +13,8 @@ await using var tx = await db.Database.BeginTransactionAsync(
     ct
 );
 var now = TimeProvider.System.GetUtcNow();
+
+// @feature:rbac:start
 foreach (var name in new[] { "admin", "user" })
     if (!await db.Roles.AnyAsync(r => r.Name == name, ct))
         db.Roles.Add(
@@ -29,8 +31,12 @@ foreach (
         "manage_users",
         "manage_roles",
         "manage_permissions",
+        // @feature:uploads:start
         "manage_uploads",
+        // @feature:uploads:end
+        // @feature:notifications:start
         "manage_notifications",
+        // @feature:notifications:end
     }
 )
     if (!await db.Permissions.AnyAsync(p => p.Name == name, ct))
@@ -55,6 +61,8 @@ foreach (var p in await db.Permissions.ToArrayAsync(ct))
                 PermissionId = p.Id,
             }
         );
+
+// @feature:rbac:end
 var email = Environment.GetEnvironmentVariable("Bootstrap__Email")?.Trim().ToLowerInvariant();
 var password = Environment.GetEnvironmentVariable("Bootstrap__Password");
 if (
@@ -73,8 +81,10 @@ if (
     {
         Email = email,
         PasswordHash = "",
+        // @feature:rbac:start
         Role = admin,
         RoleId = admin.Id,
+        // @feature:rbac:end
         CreatedAt = now,
         UpdatedAt = now,
     };
@@ -82,8 +92,12 @@ if (
     db.Users.Add(user);
 }
 await db.SaveChangesAsync(ct);
+
+// @feature:redis:start
 await db
     .CacheGenerations.Where(x => x.Id == 1)
     .ExecuteUpdateAsync(s => s.SetProperty(x => x.Version, x => x.Version + 1), ct);
+
+// @feature:redis:end
 await tx.CommitAsync(ct);
 Console.WriteLine("Idempotent seed complete; existing account passwords preserved");

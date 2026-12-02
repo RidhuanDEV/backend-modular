@@ -91,6 +91,23 @@ create-ridhuan-backend my-api --template express-typescript --database postgresq
 create-ridhuan-backend my-api --template laravel --database mysql --mode docker --yes
 ```
 
+**Dynamic composable features (all 7 frameworks):**
+
+Choose a curated preset (`minimal`, `auth-rbac`, `full`) or pick any custom combination via `--features` across **Express, NestJS, Go, ASP.NET Core, FastAPI, Spring Boot, or Laravel** (dependencies auto-resolve cleanly; excluded modules, packages, env vars, migrations, and Compose services are pruned):
+
+```sh
+# Auth + RBAC only (no uploads, notifications, email worker, or Redis)
+create-ridhuan-backend my-api --template express-typescript --preset auth-rbac --yes
+
+# Auth + Redis + Uploads only (auto-enables auth; no RBAC or notifications)
+create-ridhuan-backend my-api --template nestjs --features uploads,redis --yes
+
+# Minimal API + Health + OpenAPI only
+create-ridhuan-backend my-api --template fastapi --preset minimal --yes
+```
+
+Available modular features: `auth`, `rbac` (requires `auth`), `audit`, `redis`, `uploads` (requires `auth`), `notifications` (requires `auth`), `email-worker` (requires `notifications`), `otel`.
+
 `--yes` accepts defaults for remaining settings. Without it, the CLI prompts for anything you have not supplied. Defaults are Express, PostgreSQL, and manual mode.
 
 The CLI creates your project; it does not start the application. Open **`GETTING-STARTED.md`** for the next commands. Generated passwords are saved in the ignored **`.env`** file and are not printed.
@@ -256,6 +273,8 @@ Keep settings in `.env` and restart/redeploy after changes. Generated escaping p
 | --- | --- |
 | Framework | `--template`, `-t` |
 | Database | `--database postgresql` or `--database mysql` |
+| Feature preset | `--preset minimal`, `--preset auth-rbac`, or `--preset full` |
+| Custom feature list | `--features auth,rbac,audit,redis,uploads,notifications,email-worker,otel` |
 | Remaining defaults without prompts | `--yes`, `-y` |
 | Manual or container setup | `--mode manual` or `--mode docker` |
 | Files only | `--no-install` |

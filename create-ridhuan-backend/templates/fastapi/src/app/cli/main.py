@@ -1,31 +1,58 @@
 import argparse
-import asyncio
 import importlib.util
 import json
 import subprocess
 import sys
-from datetime import timedelta
 from pathlib import Path
 
 import uvicorn
 from alembic import command
 from alembic.config import Config
 from alembic.script import Script
-from sqlalchemy import select
 
 from app.cli.generate import generate_module
-from app.cli.seed import seed
-from app.core.clock import now
-from app.core.event_loop import run
 from app.core.logging import configure_logging
 from app.core.settings import Settings
-from app.database.engine import create_database, sessions
 from app.main import create_app
+
+# isort: off
+# @feature:uploads || otel && auth || otel && audit || otel && email-worker:start
+import asyncio
+
+# @feature:uploads || otel && auth || otel && audit || otel && email-worker:end
+# @feature:uploads:start
+from datetime import timedelta
+from sqlalchemy import select
+from app.core.clock import now
 from app.modules.uploads.models import StoredFile
-from app.platform.jobs.cleanup import cleanup_rows
-from app.platform.jobs.worker import worker
 from app.platform.storage.service import Storage
-from app.platform.telemetry import cleanup_items, setup, shutdown
+
+# @feature:uploads:end
+# @feature:auth || redis:start
+from app.cli.seed import seed
+
+# @feature:auth || redis:end
+# @feature:auth || redis || audit || uploads || email-worker:start
+from app.core.event_loop import run
+
+# @feature:auth || redis || audit || uploads || email-worker:end
+# @feature:auth || audit || uploads || email-worker:start
+from app.database.engine import create_database, sessions
+from app.platform.jobs.cleanup import cleanup_rows
+
+# @feature:auth || audit || uploads || email-worker:end
+# @feature:email-worker:start
+from app.platform.jobs.worker import worker
+
+# @feature:email-worker:end
+# @feature:otel && auth || otel && audit || otel && uploads || otel && email-worker:start
+from app.platform.telemetry import setup, shutdown
+
+# @feature:otel && auth || otel && audit || otel && uploads || otel && email-worker:end
+# @feature:otel && uploads:start
+from app.platform.telemetry import cleanup_items
+# @feature:otel && uploads:end
+# isort: on
 
 
 class Arguments(argparse.Namespace):
@@ -44,13 +71,19 @@ def migration_config(settings: Settings) -> Config:
     return config
 
 
+# @feature:auth || audit || uploads || email-worker:start
 async def cleanup(settings: Settings, apply: bool) -> None:
+    # @feature:otel:start
     setup(settings)
+    # @feature:otel:end
     engine = create_database(settings)
+    # @feature:uploads:start
     storage = Storage(settings)
     cutoff = now() - timedelta(hours=settings.upload_orphan_grace_hours)
+    # @feature:uploads:end
     try:
         await cleanup_rows(sessions(engine), settings, apply)
+        # @feature:uploads:start
         # Inventory is bounded by storage paging. Recheck metadata immediately before deletion.
         iterator = storage.objects()
         candidates = 0
@@ -83,13 +116,25 @@ async def cleanup(settings: Settings, apply: bool) -> None:
                                 is None
                             ):
                                 await storage.delete(item.key)
+                                # @feature:otel:start
                                 cleanup_items("upload", 1, True)
+                                # @feature:otel:end
+                    # @feature:otel:start
                     else:
                         cleanup_items("upload", 1, False)
+                    # @feature:otel:end
+        # @feature:uploads:end
     finally:
         await engine.dispose()
+        # @feature:uploads:start
         await storage.close()
+        # @feature:uploads:end
+        # @feature:otel:start
         await asyncio.to_thread(shutdown)
+        # @feature:otel:end
+
+
+# @feature:auth || audit || uploads || email-worker:end
 
 
 def main() -> None:
@@ -98,10 +143,16 @@ def main() -> None:
         "command",
         choices=[
             "serve",
+            # @feature:email-worker:start
             "worker",
+            # @feature:email-worker:end
             "migrate",
+            # @feature:auth || redis:start
             "seed",
+            # @feature:auth || redis:end
+            # @feature:auth || audit || uploads || email-worker:start
             "cleanup",
+            # @feature:auth || audit || uploads || email-worker:end
             "openapi",
             "check-migrations",
             "generate-module",
@@ -160,12 +211,18 @@ def main() -> None:
         )
     elif args.command == "check-migrations":
         command.check(migration_config(settings))
+    # @feature:auth || redis:start
     elif args.command == "seed":
         run(seed(settings))
+    # @feature:auth || redis:end
+    # @feature:auth || audit || uploads || email-worker:start
     elif args.command == "cleanup":
         run(cleanup(settings, args.apply))
+    # @feature:auth || audit || uploads || email-worker:end
+    # @feature:email-worker:start
     elif args.command == "worker":
         run(worker(settings))
+    # @feature:email-worker:end
     elif args.command == "openapi":
         print(json.dumps(create_app(settings).openapi(), indent=2))
 

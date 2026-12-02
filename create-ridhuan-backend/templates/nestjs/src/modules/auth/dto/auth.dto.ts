@@ -25,7 +25,9 @@ export class RefreshDto {
 export class AuthUserResponseDto {
   id!: string;
   email!: string;
+  // @feature:rbac:start
   roleId!: string;
+  // @feature:rbac:end
   createdAt!: string;
   updatedAt!: string;
 }

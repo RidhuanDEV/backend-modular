@@ -41,13 +41,25 @@ export async function requireActiveUser(
   try {
     const user = await prisma.user.findUnique({
       where: { id: req.user.id },
-      select: { email: true, roleId: true, deletedAt: true },
+      select: {
+        email: true,
+        // @feature:rbac:start
+        roleId: true,
+        // @feature:rbac:end
+        deletedAt: true,
+      },
     });
     if (user === null || user.deletedAt !== null) {
       next(HttpError.unauthorized("User account is inactive or deleted"));
       return;
     }
-    req.user = { ...req.user, email: user.email, roleId: user.roleId };
+    req.user = {
+      ...req.user,
+      email: user.email,
+      // @feature:rbac:start
+      roleId: user.roleId,
+      // @feature:rbac:end
+    };
     next();
   } catch (err) {
     next(err);

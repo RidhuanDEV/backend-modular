@@ -28,6 +28,7 @@ test("public rate limit uses env value without Redis", async () => {
   }
 });
 
+// @feature:auth:start
 test("loginAccountLimiter normalizes email casing and whitespace into one bucket", async () => {
   const express = (await import("express")).default;
   const { extractNormalizedAccountEmail, loginAccountLimiter } =
@@ -68,3 +69,4 @@ test("loginAccountLimiter normalizes email casing and whitespace into one bucket
     await new Promise((resolve) => server.close(resolve));
   }
 });
+// @feature:auth:end

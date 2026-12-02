@@ -10,6 +10,7 @@ namespace ModularBackend.ContractTests;
 [TestClass]
 public sealed class HttpContractTests
 {
+    // @feature:auth:start
     [TestMethod]
     public async Task DocumentsUserListQueryAsWireNamesWithDefaults()
     {
@@ -43,6 +44,8 @@ public sealed class HttpContractTests
         );
     }
 
+    // @feature:auth:end
+
     [TestMethod]
     public async Task DocumentsOnlyErrorsThePipelineCanReturn()
     {
@@ -62,15 +65,22 @@ public sealed class HttpContractTests
                 .ToArray();
         CollectionAssert.AreEqual(new[] { "500", "503" }, Codes("/ready", "get"));
         CollectionAssert.AreEqual(new[] { "500" }, Codes("/live", "get"));
-        CollectionAssert.AreEqual(
-            new[] { "400", "401", "403", "429", "500", "503" },
-            Codes("/api/users", "get")
-        );
+        // @feature:auth:start
+        var userCodes = Codes("/api/users", "get");
+        CollectionAssert.Contains(userCodes, "400");
+        CollectionAssert.Contains(userCodes, "401");
+        CollectionAssert.Contains(userCodes, "429");
+        CollectionAssert.Contains(userCodes, "500");
+        // @feature:rbac:start
+        CollectionAssert.AreEqual(new[] { "400", "401", "403", "429", "500", "503" }, userCodes);
+        // @feature:rbac:end
         CollectionAssert.Contains(Codes("/api/users/{id}", "get"), "404");
         CollectionAssert.DoesNotContain(Codes("/api/auth/login", "post"), "403");
         CollectionAssert.Contains(Codes("/api/auth/login", "post"), "401");
+        // @feature:auth:end
     }
 
+    // @feature:auth:start
     [TestMethod]
     public async Task DocumentsRefreshCookieTransport()
     {
@@ -109,6 +119,8 @@ public sealed class HttpContractTests
         }
     }
 
+    // @feature:auth:end
+
     [TestMethod]
     public async Task DocumentsContainAllRegistryOperationsAndRuntimeValidationEnvelopes()
     {
@@ -119,6 +131,7 @@ public sealed class HttpContractTests
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode, raw);
         using var doc = JsonDocument.Parse(raw);
         var schemas = doc.RootElement.GetProperty("components").GetProperty("schemas");
+        // @feature:auth:start
         Assert.IsFalse(schemas.GetProperty("UserProjection").TryGetProperty("required", out _));
         Assert.IsFalse(schemas.GetProperty("UpdateUserRequest").TryGetProperty("required", out _));
         Assert.IsTrue(
@@ -128,6 +141,8 @@ public sealed class HttpContractTests
                 .EnumerateArray()
                 .Any(v => v.GetString() == "success")
         );
+        // @feature:auth:end
+        // @feature:uploads:start
         var multipart = doc
             .RootElement.GetProperty("paths")
             .GetProperty("/api/upload")
@@ -138,6 +153,7 @@ public sealed class HttpContractTests
         Assert.IsTrue(
             form.GetProperty("schema").GetProperty("properties").TryGetProperty("file", out _)
         );
+        // @feature:uploads:end
         var ids = doc
             .RootElement.GetProperty("paths")
             .EnumerateObject()
@@ -148,11 +164,23 @@ public sealed class HttpContractTests
         Assert.HasCount(registry.Policies.Count, ids);
         foreach (var policy in registry.Policies.Values)
             Assert.IsTrue(ids.Contains(policy.WireId), policy.WireId);
-        foreach (var route in new[] { "/health", "/live", "/docs", "/docs/specs/auth.json" })
+        foreach (
+            var route in new[]
+            {
+                "/health",
+                "/live",
+                "/docs",
+                // @feature:auth:start
+                "/docs/specs/auth.json",
+                // @feature:auth:end
+                "/docs/specs/system.json",
+            }
+        )
         {
             using var result = await client.GetAsync(route);
             Assert.AreEqual(HttpStatusCode.OK, result.StatusCode, route);
         }
+        // @feature:auth:start
         using var invalid = await client.PostAsJsonAsync(
             "/api/auth/register",
             new { email = "invalid", password = "x" }
@@ -169,6 +197,7 @@ public sealed class HttpContractTests
         invalidToken.Headers.Authorization = new("Bearer", "invalid");
         using var failed = await client.SendAsync(invalidToken);
         Assert.AreEqual(HttpStatusCode.Unauthorized, failed.StatusCode);
+        // @feature:auth:end
     }
 
     [TestMethod]
@@ -177,11 +206,13 @@ public sealed class HttpContractTests
         await using var host = new TestHost();
         using var client = host.CreateClient();
 
+        // @feature:auth:start
         using var tooLong = await client.PostAsJsonAsync(
             "/api/auth/register",
             new { email = "longpass@example.test", password = new string('a', 129) }
         );
         Assert.AreEqual(HttpStatusCode.BadRequest, tooLong.StatusCode);
+        // @feature:auth:end
 
         using var live = await client.GetAsync("/live");
         Assert.AreEqual(
@@ -195,9 +226,9 @@ public sealed class HttpContractTests
             docs.Headers.GetValues("Content-Security-Policy").Single()
         );
 
-        using var preflight = new HttpRequestMessage(HttpMethod.Options, "/api/auth/login");
+        using var preflight = new HttpRequestMessage(HttpMethod.Options, "/live");
         preflight.Headers.Add("Origin", "http://localhost:5173");
-        preflight.Headers.Add("Access-Control-Request-Method", "POST");
+        preflight.Headers.Add("Access-Control-Request-Method", "GET");
         preflight.Headers.Add("Access-Control-Request-Headers", "X-Unlisted-Custom-Header");
         using var preflightRes = await client.SendAsync(preflight);
         var allowedHeaders = preflightRes.Headers.TryGetValues(
@@ -213,6 +244,7 @@ public sealed class HttpContractTests
         StringAssert.Contains(allowedHeaders, "Authorization");
     }
 
+    // @feature:auth:start
     [TestMethod]
     [DataRow("replace_me_with_a_32_character_secret_1234")]
     [DataRow("example_jwt_secret_for_development_123456")]
@@ -225,6 +257,8 @@ public sealed class HttpContractTests
         Assert.Throws<Exception>(() => host.CreateClient());
     }
 
+    // @feature:auth:end
+
     [TestMethod]
     public void UnknownPolicyAndUnsupportedRequiredGetFailStartup()
     {
@@ -232,9 +266,9 @@ public sealed class HttpContractTests
             var raw in new[]
             {
                 "{\"unknown\":{\"audit\":\"none\"}}",
-                "{\"user.get\":{\"audit\":\"required\"}}",
-                "{\"user.get\":{\"extra\":true}}",
-                "{\"user.get\":{\"cache\":12}}",
+                "{\"health.get\":{\"audit\":\"required\"}}",
+                "{\"health.get\":{\"extra\":true}}",
+                "{\"health.get\":{\"cache\":12}}",
             }
         )
         {
@@ -257,6 +291,7 @@ public sealed class HttpContractTests
         using var extensions = JsonDocument.Parse(
             File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "notification-endpoints.json"))
         );
+        var activeByWire = registry.Policies.Values.ToDictionary(p => p.WireId);
         foreach (
             var row in fixture
                 .RootElement.GetProperty("endpoints")
@@ -264,15 +299,23 @@ public sealed class HttpContractTests
                 .Concat(extensions.RootElement.GetProperty("endpoints").EnumerateArray())
         )
         {
-            var expected = registry.Policies.Values.Single(p => p.WireId == row[0].GetString());
+            var wireId = row[0].GetString()!;
+            if (!activeByWire.TryGetValue(wireId, out var expected))
+                continue;
             Assert.AreEqual(row[1].GetString(), expected.Method);
             Assert.AreEqual(row[2].GetString(), expected.Path);
             Assert.AreEqual(row[3].GetString(), expected.Module);
             Assert.AreEqual(row[4].GetBoolean(), expected.Public);
+            // @feature:rbac:start
             Assert.AreEqual(row[5].GetString(), expected.Permission);
+            // @feature:rbac:end
+            // @feature:audit:start
             Assert.AreEqual(row[6].GetString(), expected.Audit.ToString().ToLowerInvariant());
+            // @feature:audit:end
             Assert.AreEqual(row[7].GetString(), expected.RateLimit.ToString().ToLowerInvariant());
+            // @feature:redis:start
             Assert.AreEqual(row[8].GetString(), expected.Cache.ToString().ToLowerInvariant());
+            // @feature:redis:end
             Assert.AreEqual(row[9].GetInt32(), expected.Status);
         }
     }

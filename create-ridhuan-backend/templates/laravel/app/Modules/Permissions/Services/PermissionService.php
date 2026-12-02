@@ -7,7 +7,9 @@ namespace App\Modules\Permissions\Services;
 use App\Modules\Permissions\Models\Permission;
 use App\Modules\Users\Models\User;
 use App\Modules\Users\Policies\AccessPolicy;
+// @feature:audit:start
 use App\Support\Audit\Audit;
+// @feature:audit:end
 use App\Support\Http\ApiException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -16,8 +18,11 @@ final class PermissionService
 {
     public function __construct(
         private readonly AccessPolicy $policy,
+        // @feature:audit:start
         private readonly Audit $audit,
-    ) {}
+    ) {
+        // @feature:audit:end
+    }
 
     /** @return Collection<int, Permission> */
     public function list(): Collection
@@ -39,12 +44,18 @@ final class PermissionService
             $name,
         );
 
-        return DB::transaction(function () use ($name, $actor): Permission {
+        return DB::transaction(function () use (
+            // @feature:audit:start
+            $actor,
+            // @feature:audit:end
+            $name,
+        ): Permission {
             if (Permission::query()->where('name', $name)->exists()) {
                 throw new ApiException(409, 'Permission exists');
             }
             $role = Permission::query()->create(['name' => $name]);
             $this->policy->grantToPermissionManagers($role);
+            // @feature:audit:start
             $this->audit->write(
                 'CREATE',
                 'permission',
@@ -52,6 +63,7 @@ final class PermissionService
                 $actor->id,
                 after: ['name' => $name],
             );
+            // @feature:audit:end
 
             return $role;
         });
@@ -76,7 +88,9 @@ final class PermissionService
                 );
             }
             $this->policy->within($actor, [$id]);
+            // @feature:audit:start
             $before = ['name' => $role->name];
+            // @feature:audit:end
             if ($name !== null) {
                 if (
                     Permission::query()
@@ -89,6 +103,7 @@ final class PermissionService
                 $role->name = $name;
                 $role->save();
             }
+            // @feature:audit:start
             $this->audit->write(
                 'UPDATE',
                 'permission',
@@ -97,6 +112,7 @@ final class PermissionService
                 $before,
                 ['name' => $role->name],
             );
+            // @feature:audit:end
         });
 
         return $this->get($id);
@@ -115,9 +131,11 @@ final class PermissionService
             );
             $this->policy->within($actor, [$id]);
             $role->delete();
+            // @feature:audit:start
             $this->audit->write('DELETE', 'permission', $id, $actor->id, [
                 'name' => $role->name,
             ]);
+            // @feature:audit:end
         });
     }
 }

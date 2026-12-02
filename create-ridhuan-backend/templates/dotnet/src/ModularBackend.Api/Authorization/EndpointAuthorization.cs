@@ -1,12 +1,17 @@
 using System.Security.Claims;
+// @feature:rbac:start
 using Microsoft.AspNetCore.Authorization;
+// @feature:rbac:end
+// @feature:auth:start
 using Microsoft.AspNetCore.Mvc;
+// @feature:auth:end
 using Microsoft.AspNetCore.Mvc.Filters;
 using ModularBackend.Api.Endpoints;
 using ModularBackend.Application;
 
 namespace ModularBackend.Api.Authorization;
 
+// @feature:rbac:start
 public sealed record PermissionRequirement(string Permission) : IAuthorizationRequirement;
 
 public sealed class PermissionHandler(IBackendStore store, IHttpContextAccessor accessor)
@@ -29,9 +34,13 @@ public sealed class PermissionHandler(IBackendStore store, IHttpContextAccessor 
     }
 }
 
+// @feature:rbac:end
+
 public sealed class EndpointFilter(
     EndpointRegistry registry,
+    // @feature:rbac:start
     IAuthorizationService authorization,
+    // @feature:rbac:end
     BackendService service,
     ILogger<EndpointFilter> logger
 ) : IAsyncActionFilter
@@ -52,6 +61,7 @@ public sealed class EndpointFilter(
                     ?? "anonymous",
             }
         );
+        // @feature:auth:start
         if (!policy.Public)
         {
             if (context.HttpContext.User.Identity?.IsAuthenticated != true)
@@ -62,6 +72,7 @@ public sealed class EndpointFilter(
                 };
                 return;
             }
+            // @feature:rbac:start
             if (
                 policy.Permission.Length > 0
                 && !(
@@ -79,7 +90,9 @@ public sealed class EndpointFilter(
                 };
                 return;
             }
+            // @feature:rbac:end
         }
+        // @feature:auth:end
         var result = await next();
         if (result.Exception is null && policy.Method == "GET")
             await service.ReadAuditAsync(
@@ -93,9 +106,18 @@ public sealed class EndpointFilter(
         Actor? actor = null;
         if (
             Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
+            // @feature:rbac:start
             && Guid.TryParse(http.User.FindFirstValue("roleId"), out var roleId)
+        // @feature:rbac:end
         )
-            actor = new(id, http.User.FindFirstValue(ClaimTypes.Email) ?? "", roleId);
+            actor = new(
+                id,
+                http.User.FindFirstValue(ClaimTypes.Email) ?? ""
+                // @feature:rbac:start
+                ,
+                roleId
+            // @feature:rbac:end
+            );
         return new(policy.WireId, policy.Module, policy.Audit, actor, http.TraceIdentifier);
     }
 }

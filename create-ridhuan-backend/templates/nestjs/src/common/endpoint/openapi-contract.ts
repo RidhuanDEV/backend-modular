@@ -26,6 +26,7 @@ function isParameter(
 const endpointErrors: Partial<Record<EndpointId, Record<number, string>>> = {
   "ready.get": { 503: "Database or Redis rate-limit store is unavailable" },
   "docs.moduleSpec": { 404: "Unknown documentation module" },
+  // @feature:auth:start
   "auth.register": { 409: "Email already registered" },
   "auth.login": { 401: "Invalid email or password" },
   "auth.refresh": {
@@ -37,14 +38,20 @@ const endpointErrors: Partial<Record<EndpointId, Record<number, string>>> = {
     400: "No refreshToken in the body and no refresh cookie",
     403: "Refresh cookie sent without the X-Requested-With header",
   },
+  // @feature:auth:end
+  // @feature:uploads:start
   "upload.create": { 503: "Uploads are disabled" },
+  // @feature:uploads:end
+  // @feature:notifications:start
   "notification.create": { 404: "Recipient not found" },
   "notification.stream": {
     400: "Unknown or foreign Last-Event-ID cursor",
     429: "Too many open notification streams",
   },
+  // @feature:notifications:end
 };
 
+// @feature:auth:start
 const refreshCookieOperations = new Set<EndpointId>([
   "auth.login",
   "auth.refresh",
@@ -89,6 +96,7 @@ function documentRefreshCookie(
         },
       };
 }
+// @feature:auth:end
 
 /**
  * Error responses derived from what the request pipeline actually enforces:
@@ -114,8 +122,10 @@ function errorResponses(
       401,
       "Missing, invalid or expired access token, or inactive user",
     );
+    // @feature:rbac:start
     if (definition.permission)
       codes.set(403, "Missing permission or privilege for this operation");
+    // @feature:rbac:end
     if (definition.method !== "GET")
       codes.set(409, "Conflicting or still-referenced resource");
   }
@@ -178,8 +188,10 @@ export function documentContract(document: OpenAPIObject): void {
           parameter.schema.default !== undefined
         )
           parameter.required = false;
+      // @feature:auth:start
       if (refreshCookieOperations.has(operation.operationId))
         documentRefreshCookie(operation.operationId, operation);
+      // @feature:auth:end
       operation.responses = {
         ...operation.responses,
         ...errorResponses(

@@ -14,21 +14,49 @@ public class BackendDbContext : DbContext
     protected BackendDbContext(DbContextOptions options)
         : base(options) { }
 
+    // @feature:auth:start
     public DbSet<User> Users => Set<User>();
+
+    // @feature:auth:end
+    // @feature:rbac:start
     public DbSet<Role> Roles => Set<Role>();
     public DbSet<Permission> Permissions => Set<Permission>();
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
+
+    // @feature:rbac:end
+    // @feature:audit:start
     public DbSet<ActivityLog> ActivityLogs => Set<ActivityLog>();
+
+    // @feature:audit:end
+    // @feature:uploads:start
     public DbSet<StoredFile> StoredFiles => Set<StoredFile>();
+
+    // @feature:uploads:end
+    // @feature:auth:start
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<RefreshFamily> RefreshFamilies => Set<RefreshFamily>();
+
+    // @feature:auth:end
+    // @feature:notifications:start
     public DbSet<NotificationCounter> NotificationCounters => Set<NotificationCounter>();
+
+    // @feature:notifications:end
+    // @feature:email-worker:start
     public DbSet<EmailJob> EmailJobs => Set<EmailJob>();
+
+    // @feature:email-worker:end
+    // @feature:notifications:start
     public DbSet<Notification> Notifications => Set<Notification>();
+
+    // @feature:notifications:end
+    // @feature:redis:start
     public DbSet<CacheGeneration> CacheGenerations => Set<CacheGeneration>();
+
+    // @feature:redis:end
 
     protected override void OnModelCreating(ModelBuilder model)
     {
+        // @feature:auth:start
         model.Entity<RefreshFamily>(b =>
         {
             b.ToTable("refresh_families");
@@ -45,6 +73,8 @@ public class BackendDbContext : DbContext
             .WithMany()
             .HasForeignKey(x => x.FamilyId)
             .OnDelete(DeleteBehavior.Cascade);
+        // @feature:auth:end
+        // @feature:notifications:start
         model.Entity<NotificationCounter>(b =>
         {
             b.ToTable("notification_counters");
@@ -55,6 +85,8 @@ public class BackendDbContext : DbContext
                 .OnDelete(DeleteBehavior.Cascade);
         });
         model.Entity<Notification>().HasIndex(x => new { x.RecipientId, x.Sequence }).IsUnique();
+        // @feature:notifications:end
+        // @feature:email-worker:start
         model.Entity<EmailJob>(b =>
         {
             b.ToTable("email_jobs");
@@ -75,12 +107,16 @@ public class BackendDbContext : DbContext
             b.Property(x => x.Body).HasMaxLength(4000).IsRequired();
             b.Property(x => x.Status).HasMaxLength(16).IsRequired();
         });
+        // @feature:email-worker:end
+        // @feature:redis:start
         model.Entity<CacheGeneration>(b =>
         {
             b.ToTable("cache_generation");
             b.HasKey(x => x.Id);
             b.HasData(new CacheGeneration { Id = 1, Version = 0 });
         });
+        // @feature:redis:end
+        // @feature:auth:start
         model.Entity<User>(b =>
         {
             b.ToTable("users");
@@ -88,14 +124,18 @@ public class BackendDbContext : DbContext
             b.Property(x => x.Email).IsRequired();
             b.Property(x => x.PasswordHash).IsRequired();
             b.HasIndex(x => x.Email).IsUnique();
+            // @feature:rbac:start
             b.HasIndex(x => x.RoleId);
             b.HasOne(x => x.Role)
                 .WithMany()
                 .HasForeignKey(x => x.RoleId)
                 .OnDelete(DeleteBehavior.Restrict);
+            // @feature:rbac:end
             b.HasQueryFilter(x => x.DeletedAt == null);
             b.Property(x => x.Version).IsRowVersion();
         });
+        // @feature:auth:end
+        // @feature:rbac:start
         model.Entity<Role>(b =>
         {
             b.ToTable("roles");
@@ -126,14 +166,18 @@ public class BackendDbContext : DbContext
                 .OnDelete(DeleteBehavior.Cascade);
             b.HasIndex(x => x.PermissionId);
         });
+        // @feature:rbac:end
+        // @feature:audit:start
         model.Entity<ActivityLog>(b =>
         {
             b.ToTable("activity_logs");
             b.HasKey(x => x.Id);
+            // @feature:auth:start
             b.HasOne<User>()
                 .WithMany()
                 .HasForeignKey(x => x.UserId)
                 .OnDelete(DeleteBehavior.SetNull);
+            // @feature:auth:end
             b.Property(x => x.Before).HasColumnType("jsonb");
             b.Property(x => x.After).HasColumnType("jsonb");
             b.HasIndex(x => new
@@ -147,6 +191,8 @@ public class BackendDbContext : DbContext
             b.HasIndex(x => x.RequestId);
             b.HasIndex(x => x.CreatedAt);
         });
+        // @feature:audit:end
+        // @feature:uploads:start
         model.Entity<StoredFile>(b =>
         {
             b.ToTable("stored_files");
@@ -160,6 +206,8 @@ public class BackendDbContext : DbContext
                 .OnDelete(DeleteBehavior.SetNull);
             b.HasIndex(x => new { x.UploaderId, x.CreatedAt });
         });
+        // @feature:uploads:end
+        // @feature:auth:start
         model.Entity<RefreshToken>(b =>
         {
             b.ToTable("refresh_tokens");
@@ -174,6 +222,8 @@ public class BackendDbContext : DbContext
                 .HasForeignKey(x => x.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
+        // @feature:auth:end
+        // @feature:notifications:start
         model.Entity<Notification>(b =>
         {
             b.ToTable(
@@ -205,12 +255,18 @@ public class BackendDbContext : DbContext
                 x.Id,
             });
         });
+        // @feature:notifications:end
         if (Database.IsMySql())
         {
             RelationalModelBuilderExtensions.UseCollation(model, "utf8mb4_bin");
+            // @feature:auth:start
             model.Entity<User>().Property(x => x.Email).HasMaxLength(255);
             model.Entity<User>().Property(x => x.PasswordHash).HasMaxLength(255);
+            // @feature:auth:end
+            // @feature:uploads:start
             model.Entity<StoredFile>().Property(x => x.ObjectKey).HasMaxLength(255);
+            // @feature:uploads:end
+            // @feature:audit:start
             model.Entity<ActivityLog>().Property(x => x.Module).HasMaxLength(64);
             model.Entity<ActivityLog>().Property(x => x.Behavior).HasMaxLength(64);
             model.Entity<ActivityLog>().Property(x => x.EndpointId).HasMaxLength(128);
@@ -218,11 +274,23 @@ public class BackendDbContext : DbContext
             model.Entity<ActivityLog>().Property(x => x.ActorEmailSnapshot).HasMaxLength(255);
             model.Entity<ActivityLog>().Property(x => x.Before).HasColumnType("json");
             model.Entity<ActivityLog>().Property(x => x.After).HasColumnType("json");
-            foreach (var type in new[] { typeof(User), typeof(Role), typeof(Permission) })
+            // @feature:audit:end
+            // @feature:auth:start
+            foreach (
+                var type in new[]
+                {
+                    typeof(User),
+                    // @feature:rbac:start
+                    typeof(Role),
+                    typeof(Permission),
+                    // @feature:rbac:end
+                }
+            )
             {
                 var version = model.Entity(type).Property(nameof(Entity.Version));
                 version.IsConcurrencyToken().ValueGeneratedNever();
             }
+            // @feature:auth:end
         }
         var utc = new ValueConverter<DateTimeOffset, DateTime>(
             instant => instant.UtcDateTime,

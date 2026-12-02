@@ -6,7 +6,9 @@ public enum EndpointId {
   READY_GET("ready.get"),
   DOCS_SPEC("docs.spec"),
   DOCS_MODULE_SPEC("docs.moduleSpec"),
-  DOCS_UI("docs.ui"),
+  DOCS_UI("docs.ui")
+  // @feature:auth:start
+  ,
   AUTH_REGISTER("auth.register"),
   AUTH_LOGIN("auth.login"),
   AUTH_REFRESH("auth.refresh"),
@@ -16,7 +18,10 @@ public enum EndpointId {
   USER_GET("user.get"),
   USER_CREATE("user.create"),
   USER_UPDATE("user.update"),
-  USER_DELETE("user.delete"),
+  USER_DELETE("user.delete")
+  // @feature:auth:end
+  // @feature:rbac:start
+  ,
   ROLE_LIST("role.list"),
   ROLE_GET("role.get"),
   ROLE_CREATE("role.create"),
@@ -27,13 +32,21 @@ public enum EndpointId {
   PERMISSION_GET("permission.get"),
   PERMISSION_CREATE("permission.create"),
   PERMISSION_UPDATE("permission.update"),
-  PERMISSION_DELETE("permission.delete"),
+  PERMISSION_DELETE("permission.delete")
+  // @feature:rbac:end
+  // @feature:uploads:start
+  ,
   UPLOAD_CREATE("upload.create"),
-  UPLOAD_GET("upload.get"),
+  UPLOAD_GET("upload.get")
+  // @feature:uploads:end
+  // @feature:notifications:start
+  ,
   NOTIFICATION_CREATE("notification.create"),
   NOTIFICATION_LIST("notification.list"),
   NOTIFICATION_READ("notification.read"),
-  NOTIFICATION_STREAM("notification.stream");
+  NOTIFICATION_STREAM("notification.stream")
+// @feature:notifications:end
+;
   private final String wire;
 
   EndpointId(String wire) {

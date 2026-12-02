@@ -1,9 +1,13 @@
 package com.example.backend.users;
 
+// @feature:rbac:start
 import com.example.backend.permissions.PermissionDto;
+// @feature:rbac:end
 import jakarta.validation.constraints.*;
 import java.time.Instant;
+// @feature:rbac:start
 import java.util.List;
+// @feature:rbac:end
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
@@ -11,28 +15,53 @@ public final class UserDto {
   private UserDto() {}
 
   public record Create(
-      @NotBlank @Email String email,
-      @NotBlank @Size(min = 6) String password,
-      @NotNull UUID roleId) {}
+      @NotBlank @Email String email, // user email
+      // @feature:rbac:start
+      @NotNull UUID roleId, // assigned role
+      // @feature:rbac:end
+      @NotBlank @Size(min = 6) String password) {}
 
-  public record Update(@Nullable @Email String email, @Nullable UUID roleId) {}
+  public record Update(
+      // @feature:rbac:start
+      @Nullable UUID roleId, // optional role change
+      // @feature:rbac:end
+      @Nullable @Email String email) {}
 
-  public record Safe(UUID id, String email, UUID roleId, Instant createdAt, Instant updatedAt) {}
+  public record Safe(
+      UUID id, // user id
+      String email, // user email
+      // @feature:rbac:start
+      UUID roleId, // assigned role
+      // @feature:rbac:end
+      Instant createdAt,
+      Instant updatedAt) {}
 
+  // @feature:rbac:start
   public record Role(UUID id, String name, List<PermissionDto.Brief> permissions) {}
 
+  // @feature:rbac:end
+
   public record Response(
-      UUID id, String email, UUID roleId, Instant createdAt, Instant updatedAt, Role role) {}
+      UUID id, // user id
+      String email, // user email
+      // @feature:rbac:start
+      UUID roleId, // assigned role
+      Role role, // expanded role
+      // @feature:rbac:end
+      Instant createdAt,
+      Instant updatedAt) {}
 
   @com.fasterxml.jackson.annotation.JsonInclude(
       com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
   public record Projection(
-      @Nullable UUID id,
-      @Nullable String email,
-      @Nullable UUID roleId,
+      @Nullable UUID id, // user id
+      @Nullable String email, // user email
+      // @feature:rbac:start
+      @Nullable UUID roleId, // assigned role
+      @Nullable Role role, // expanded role
+      // @feature:rbac:end
       @Nullable Instant createdAt,
-      @Nullable Instant updatedAt,
-      @Nullable Role role) {}
+      @Nullable Instant updatedAt) {}
 
   public record Query(
       @Min(1) int page,

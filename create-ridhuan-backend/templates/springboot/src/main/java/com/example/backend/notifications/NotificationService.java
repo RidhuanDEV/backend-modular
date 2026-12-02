@@ -1,11 +1,17 @@
 package com.example.backend.notifications;
 
+// @feature:email-worker:start
 import com.example.backend.config.Settings;
+// @feature:email-worker:end
+// @feature:audit:start
 import com.example.backend.platform.audit.AuditService;
 import com.example.backend.platform.audit.AuditService.Snapshot;
 import com.example.backend.platform.endpoint.EndpointId;
+// @feature:audit:end
 import com.example.backend.platform.http.ApiException;
+// @feature:email-worker:start
 import com.example.backend.platform.http.RequestContext;
+// @feature:email-worker:end
 import com.example.backend.platform.jobs.Db;
 import com.example.backend.users.UserRepository;
 import java.sql.ResultSet;
@@ -20,17 +26,36 @@ import org.springframework.transaction.annotation.Transactional;
 public class NotificationService {
   private final Db db;
   private final UserRepository users;
+  // @feature:email-worker:start
   private final Settings settings;
+  // @feature:email-worker:end
   private final Clock clock;
+  // @feature:audit:start
   private final AuditService audit;
 
+  // @feature:audit:end
+
   public NotificationService(
-      Db db, UserRepository users, Settings settings, Clock clock, AuditService audit) {
+      Db db,
+      UserRepository users,
+      // @feature:email-worker:start
+      Settings settings,
+      // @feature:email-worker:end
+      Clock clock
+          // @feature:audit:start
+          ,
+      AuditService audit
+      // @feature:audit:end
+      ) {
     this.db = db;
     this.users = users;
+    // @feature:email-worker:start
     this.settings = settings;
+    // @feature:email-worker:end
     this.clock = clock;
+    // @feature:audit:start
     this.audit = audit;
+    // @feature:audit:end
   }
 
   @Transactional
@@ -47,11 +72,13 @@ public class NotificationService {
         db.count("SELECT sequence FROM notification_counters WHERE recipient_id=?", recipient.id);
     UUID id = UUID.randomUUID();
     var now = clock.instant();
+    boolean smtpEnabled = false;
+    // @feature:email-worker:start
+    smtpEnabled = settings.bool("SMTP_ENABLED", false);
+    // @feature:email-worker:end
     var status =
         input.sendEmail()
-            ? settings.bool("SMTP_ENABLED", false)
-                ? NotificationDto.EmailStatus.PENDING
-                : NotificationDto.EmailStatus.FAILED
+            ? smtpEnabled ? NotificationDto.EmailStatus.PENDING : NotificationDto.EmailStatus.FAILED
             : NotificationDto.EmailStatus.NOT_REQUESTED;
     db.update(
         "INSERT INTO notifications(id,recipient_id,actor_id,sequence,title,body,email_status,created_at) VALUES(?,?,?,?,?,?,?,?)",
@@ -63,9 +90,12 @@ public class NotificationService {
         input.body().trim(),
         status.name(),
         now);
+    // @feature:email-worker:start
     var requestContext = RequestContext.current();
+    String traceParent = null;
+    // @feature:otel:start
     var span = io.opentelemetry.api.trace.Span.current().getSpanContext();
-    String traceParent =
+    traceParent =
         span.isValid()
             ? "00-"
                 + span.getTraceId()
@@ -74,6 +104,7 @@ public class NotificationService {
                 + "-"
                 + span.getTraceFlags().asHex()
             : null;
+    // @feature:otel:end
     if (status == NotificationDto.EmailStatus.PENDING)
       db.update(
           "INSERT INTO email_jobs(id,notification_id,recipient,title,body,status,attempts,available_at,created_at,request_id,trace_parent) VALUES(?,?,?,?,?,'PENDING',0,?,?,?,?)",
@@ -86,6 +117,8 @@ public class NotificationService {
           now,
           requestContext == null ? null : requestContext.requestId(),
           traceParent);
+    // @feature:email-worker:end
+    // @feature:audit:start
     audit.write(
         EndpointId.NOTIFICATION_CREATE,
         actor,
@@ -93,6 +126,7 @@ public class NotificationService {
         id,
         null,
         new Snapshot(id, null, null, input.sendEmail(), null));
+    // @feature:audit:end
     return get(id, recipient.id);
   }
 
@@ -144,6 +178,7 @@ public class NotificationService {
           id,
           actor);
     var after = get(id, actor);
+    // @feature:audit:start
     audit.write(
         EndpointId.NOTIFICATION_READ,
         actor,
@@ -151,6 +186,7 @@ public class NotificationService {
         id,
         new Snapshot(id, null, null, null, before.readAt()),
         new Snapshot(id, null, null, null, after.readAt()));
+    // @feature:audit:end
     return after;
   }
 

@@ -25,12 +25,17 @@ async function main(): Promise<void> {
     adapter: createDatabaseAdapter(url, databaseProvider()),
   });
   try {
+    // @feature:rbac:start
     const permissions = [
       "manage_users",
       "manage_roles",
       "manage_permissions",
+      // @feature:uploads:start
       "manage_uploads",
+      // @feature:uploads:end
+      // @feature:notifications:start
       "manage_notifications",
+      // @feature:notifications:end
     ] as const;
     const admin = await prisma.role.upsert({
       where: { name: "admin" },
@@ -59,13 +64,16 @@ async function main(): Promise<void> {
         update: {},
       });
     }
+    // @feature:rbac:end
     const existing = await prisma.user.findUnique({ where: { email } });
     if (!existing)
       await prisma.user.create({
         data: {
           email,
           password: await bcrypt.hash(password, 12),
+          // @feature:rbac:start
           roleId: admin.id,
+          // @feature:rbac:end
         },
       });
     process.stdout.write("Seed completed\n");

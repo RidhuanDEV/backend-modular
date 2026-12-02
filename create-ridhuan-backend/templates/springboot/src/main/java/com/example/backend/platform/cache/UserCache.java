@@ -4,7 +4,9 @@ import com.example.backend.auth.AuthService;
 import com.example.backend.config.Settings;
 import com.example.backend.platform.http.Api;
 import com.example.backend.platform.jobs.Db;
+// @feature:otel:start
 import com.example.backend.platform.observability.Telemetry;
+// @feature:otel:end
 import com.example.backend.users.UserDto;
 import java.time.Duration;
 import java.util.*;
@@ -20,16 +22,25 @@ public final class UserCache {
   private final StringRedisTemplate redis;
   private final ObjectMapper mapper;
   private final Db db;
+  // @feature:otel:start
   private final Telemetry telemetry;
+
+  // @feature:otel:end
 
   public UserCache(
       Settings settings,
       StringRedisTemplate redis,
       ObjectMapper mapper,
-      Db db,
-      Telemetry telemetry) {
+      Db db
+          // @feature:otel:start
+          ,
+      Telemetry telemetry
+      // @feature:otel:end
+      ) {
     this.db = db;
+    // @feature:otel:start
     this.telemetry = telemetry;
+    // @feature:otel:end
     this.settings = settings;
     this.redis = redis;
     this.mapper = mapper;
@@ -53,8 +64,14 @@ public final class UserCache {
   public Api.@Nullable Success<List<UserDto.Projection>> get(String key) {
     if (!settings.bool("CACHE_ENABLED", false) || key.endsWith(":unavailable")) return null;
     try {
-      String value =
+      String value = null;
+      boolean observed = false;
+      // @feature:otel:start
+      observed = true;
+      value =
           telemetry.observe(Telemetry.Operation.redis_query, () -> redis.opsForValue().get(key));
+      // @feature:otel:end
+      if (!observed) value = redis.opsForValue().get(key);
       return value == null
           ? null
           : mapper.readValue(value, new TypeReference<Api.Success<List<UserDto.Projection>>>() {});

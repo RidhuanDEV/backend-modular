@@ -1,11 +1,17 @@
 package com.example.backend.platform.jobs;
 
 import com.example.backend.config.Settings;
+// @feature:otel:start
 import com.example.backend.platform.observability.Telemetry;
+// @feature:otel:end
 import java.sql.*;
 import java.time.Instant;
 import java.util.*;
+import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
+// @feature:otel:start
+import org.springframework.beans.factory.annotation.Autowired;
+// @feature:otel:end
 import org.springframework.jdbc.core.*;
 import org.springframework.stereotype.Component;
 
@@ -13,31 +19,59 @@ import org.springframework.stereotype.Component;
 public final class Db {
   private final JdbcTemplate jdbc;
   private final Settings settings;
-  private final Telemetry telemetry;
+  // @feature:otel:start
+  private @Nullable Telemetry telemetry;
 
-  public Db(JdbcTemplate jdbc, Settings settings, Telemetry telemetry) {
+  // @feature:otel:end
+
+  public Db(JdbcTemplate jdbc, Settings settings) {
     this.jdbc = jdbc;
     this.settings = settings;
+  }
+
+  // @feature:otel:start
+  @Autowired
+  void setTelemetry(Telemetry telemetry) {
     this.telemetry = telemetry;
   }
 
+  // @feature:otel:end
+
   public int update(String sql, @Nullable Object... args) {
-    return telemetry.observe(
-        Telemetry.Operation.jdbc_mutation, () -> jdbc.update(sql, adapt(args)));
+    Supplier<Integer> action = () -> jdbc.update(sql, adapt(args));
+    // @feature:otel:start
+    Telemetry active = telemetry;
+    if (active != null) {
+      Supplier<Integer> base = action;
+      action = () -> active.observe(Telemetry.Operation.jdbc_mutation, base);
+    }
+    // @feature:otel:end
+    return action.get();
   }
 
   public <T extends @Nullable Object> List<T> query(
       String sql, RowMapper<T> mapper, @Nullable Object... args) {
-    return telemetry.observe(
-        Telemetry.Operation.jdbc_query, () -> jdbc.query(sql, mapper, adapt(args)));
+    Supplier<List<T>> action = () -> jdbc.query(sql, mapper, adapt(args));
+    // @feature:otel:start
+    Telemetry active = telemetry;
+    if (active != null) {
+      Supplier<List<T>> base = action;
+      action = () -> active.observe(Telemetry.Operation.jdbc_query, base);
+    }
+    // @feature:otel:end
+    return action.get();
   }
 
   public long count(String sql, @Nullable Object... args) {
-    Long result =
-        telemetry.observe(
-            Telemetry.Operation.jdbc_query,
-            () -> jdbc.queryForObject(sql, Long.class, adapt(args)));
-    return Objects.requireNonNull(result);
+    Supplier<@Nullable Long> action = () -> jdbc.queryForObject(sql, Long.class, adapt(args));
+    // @feature:otel:start
+    Telemetry active = telemetry;
+    if (active != null) {
+      Supplier<@Nullable Long> base = action;
+      action = () -> active.observe(Telemetry.Operation.jdbc_query, base);
+    }
+    // @feature:otel:end
+    return Objects.requireNonNull(action.get());
   }
 
   private @Nullable Object[] adapt(@Nullable Object[] args) {

@@ -10,7 +10,9 @@ import (
 	"time"
 
 	"github.com/RidhuanDEV/golang-backend/internal/notification"
+	// @feature:otel:start
 	"github.com/RidhuanDEV/golang-backend/internal/telemetry"
+	// @feature:otel:end
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
 )
@@ -73,7 +75,14 @@ func (s *Server) mountNotifications() {
 		if err := validUUID(input.Body.RecipientID); err != nil {
 			return Success[notification.Item]{}, err
 		}
-		item, err := s.Notifications.Create(ctx, s.policy(ctx, "notification.create"), actor, input.Body)
+		item, err := s.Notifications.Create(
+			ctx,
+			// @feature:audit:start
+			s.policy(ctx, "notification.create"),
+			// @feature:audit:end
+			actor,
+			input.Body,
+		)
 		if errors.Is(err, notification.ErrRecipient) {
 			return Success[notification.Item]{}, notFound()
 		}
@@ -94,11 +103,20 @@ func (s *Server) mountNotifications() {
 		if err != nil {
 			return nil, apiError(err)
 		}
+		// @feature:audit:start
 		s.Audit.Read(ctx, s.policy(ctx, "notification.list"), actor, "")
+		// @feature:audit:end
 		return &notificationPageOutput{Next: next, Body: ok(values)}, nil
 	})
 	register[IDInput, notification.Item](s, "notification.read", func(ctx context.Context, input *IDInput, actor *Actor) (Success[notification.Item], error) {
-		item, err := s.Notifications.Read(ctx, s.policy(ctx, "notification.read"), actor, input.ID)
+		item, err := s.Notifications.Read(
+			ctx,
+			// @feature:audit:start
+			s.policy(ctx, "notification.read"),
+			// @feature:audit:end
+			actor,
+			input.ID,
+		)
 		if errors.Is(err, notification.ErrItem) {
 			return Success[notification.Item]{}, notFound()
 		}
@@ -128,8 +146,10 @@ func (s *Server) mountNotifications() {
 		}
 		return &huma.StreamResponse{Body: func(hctx huma.Context) {
 			defer s.sse.release(actor.ID)
+			// @feature:otel:start
 			telemetry.SSE(ctx, 1)
 			defer telemetry.SSE(ctx, -1)
+			// @feature:otel:end
 			_, w := humachi.Unwrap(hctx)
 			control := http.NewResponseController(w)
 			defer func() {

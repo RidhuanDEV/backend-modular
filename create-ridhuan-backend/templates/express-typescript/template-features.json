@@ -1,0 +1,169 @@
+{
+  "schemaVersion": 1,
+  "features": {
+    "auth": {
+      "requires": [],
+      "files": [
+        "src/modules/auth/**",
+        "src/modules/user/**",
+        "src/core/auth/auth.middleware.ts",
+        "src/core/auth/jwt.service.ts",
+        "src/core/auth/refresh-family.ts",
+        "src/core/http/refresh-cookie.ts",
+        "src/scripts/seed.ts",
+        "tests/session.integration.mjs",
+        "tests/refresh-cookie.integration.mjs",
+        "tests/postman-collection.test.mjs"
+      ],
+      "migrations": {
+        "postgresql": ["prisma/migrations/20260926120000_refresh_tokens"],
+        "mysql": []
+      },
+      "dependencies": ["bcrypt", "jsonwebtoken"],
+      "devDependencies": ["@types/bcrypt", "@types/jsonwebtoken"],
+      "scripts": ["seed", "seed:prod", "test:database"],
+      "envKeys": [
+        "JWT_*",
+        "REFRESH_*",
+        "ADMIN_EMAIL",
+        "ADMIN_PASSWORD",
+        "USER_EMAIL",
+        "USER_PASSWORD",
+        "RATE_LIMIT_AUTH_*",
+        "CLEANUP_SESSION_DAYS"
+      ],
+      "composeServices": []
+    },
+    "rbac": {
+      "requires": ["auth"],
+      "files": [
+        "src/modules/roles/**",
+        "src/modules/permissions/**",
+        "src/core/auth/rbac.middleware.ts",
+        "src/core/auth/privilege.ts",
+        "src/constants/permissions.constants.ts",
+        "tests/privilege.integration.mjs",
+        "tests/audit-hardening.integration.mjs",
+        "tests/postman-collection.test.mjs"
+      ],
+      "migrations": {
+        "postgresql": [],
+        "mysql": []
+      },
+      "dependencies": [],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [],
+      "composeServices": []
+    },
+    "audit": {
+      "requires": [],
+      "files": [
+        "src/core/audit/**",
+        "src/constants/audit.constants.ts",
+        "tests/audit-hardening.integration.mjs"
+      ],
+      "migrations": {
+        "postgresql": [],
+        "mysql": []
+      },
+      "dependencies": [],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": ["CLEANUP_AUDIT_*"],
+      "composeServices": []
+    },
+    "redis": {
+      "requires": [],
+      "files": ["src/config/redis.ts", "src/core/cache/**"],
+      "migrations": {
+        "postgresql": [],
+        "mysql": []
+      },
+      "dependencies": ["ioredis", "rate-limit-redis"],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": ["REDIS_*", "CACHE_ENABLED", "RATE_LIMIT_STORE"],
+      "composeServices": ["redis"]
+    },
+    "uploads": {
+      "requires": ["auth"],
+      "files": [
+        "src/modules/upload/**",
+        "src/scripts/cleanup-orphan-uploads.ts",
+        "scripts/init-bucket.sh",
+        "scripts/minio.Dockerfile",
+        "tests/storage.test.mjs",
+        "tests/audit-hardening.integration.mjs",
+        "tests/postman-collection.test.mjs"
+      ],
+      "migrations": {
+        "postgresql": [],
+        "mysql": []
+      },
+      "dependencies": ["multer", "@aws-sdk/client-s3"],
+      "devDependencies": ["@types/multer"],
+      "scripts": ["uploads:cleanup", "cleanup"],
+      "envKeys": ["UPLOAD_*", "S3_*", "MINIO_*"],
+      "composeServices": ["minio", "minio-init"]
+    },
+    "notifications": {
+      "requires": ["auth"],
+      "files": [
+        "src/modules/notifications/**",
+        "src/core/http/notification-stream.ts",
+        "tests/notifications.integration.mjs",
+        "tests/postman-collection.test.mjs"
+      ],
+      "migrations": {
+        "postgresql": ["prisma/migrations/20260929051704_add_notifications"],
+        "mysql": []
+      },
+      "dependencies": [],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [],
+      "composeServices": []
+    },
+    "email-worker": {
+      "requires": ["notifications"],
+      "files": [
+        "src/scripts/email-worker.ts",
+        "src/core/jobs/email-safety.ts"
+      ],
+      "migrations": {
+        "postgresql": [],
+        "mysql": []
+      },
+      "dependencies": ["nodemailer"],
+      "devDependencies": ["@types/nodemailer"],
+      "scripts": ["worker"],
+      "envKeys": [
+        "SMTP_*",
+        "EMAIL_DEV_ALLOWLIST",
+        "WORKER_*",
+        "CLEANUP_OUTBOX_DAYS"
+      ],
+      "composeServices": ["worker"]
+    },
+    "otel": {
+      "requires": [],
+      "files": ["src/core/observability/**", "scripts/otel-collector.yaml"],
+      "migrations": {
+        "postgresql": [],
+        "mysql": []
+      },
+      "dependencies": [
+        "@opentelemetry/api",
+        "@opentelemetry/exporter-metrics-otlp-http",
+        "@opentelemetry/exporter-trace-otlp-http",
+        "@opentelemetry/sdk-metrics",
+        "@opentelemetry/sdk-node"
+      ],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": ["OTEL_*"],
+      "composeServices": ["otel-collector"]
+    }
+  }
+}

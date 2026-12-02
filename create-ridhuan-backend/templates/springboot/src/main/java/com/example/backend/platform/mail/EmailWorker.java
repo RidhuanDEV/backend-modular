@@ -1,7 +1,9 @@
 package com.example.backend.platform.mail;
 
 import com.example.backend.config.Settings;
+// @feature:otel:start
 import com.example.backend.platform.observability.Telemetry;
+// @feature:otel:end
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.Arrays;
 import java.util.Locale;
@@ -18,7 +20,9 @@ public class EmailWorker implements SmartLifecycle {
   private final EmailJobs jobs;
   private final JavaMailSender sender;
   private final MeterRegistry metrics;
+  // @feature:otel:start
   private final Telemetry telemetry;
+  // @feature:otel:end
   private final ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(2);
   private final ExecutorService deliveries;
   private final Semaphore capacity;
@@ -28,9 +32,15 @@ public class EmailWorker implements SmartLifecycle {
       Settings settings,
       EmailJobs jobs,
       JavaMailSender sender,
-      MeterRegistry metrics,
-      Telemetry telemetry) {
+      MeterRegistry metrics
+          // @feature:otel:start
+          ,
+      Telemetry telemetry
+      // @feature:otel:end
+      ) {
+    // @feature:otel:start
     this.telemetry = telemetry;
+    // @feature:otel:end
     this.settings = settings;
     this.jobs = jobs;
     this.sender = sender;
@@ -86,39 +96,28 @@ public class EmailWorker implements SmartLifecycle {
             settings.integer("EMAIL_RENEW_SECONDS", 20, 1, 120),
             settings.integer("EMAIL_RENEW_SECONDS", 20, 1, 120),
             TimeUnit.SECONDS);
-    var context = io.opentelemetry.context.Context.root();
-    String parent = claim.traceParent();
-    if (parent != null && parent.matches("00-[0-9a-f]{32}-[0-9a-f]{16}-0[01]")) {
-      var remote =
-          io.opentelemetry.api.trace.SpanContext.createFromRemoteParent(
-              parent.substring(3, 35),
-              parent.substring(36, 52),
-              io.opentelemetry.api.trace.TraceFlags.fromHex(parent, 53),
-              io.opentelemetry.api.trace.TraceState.getDefault());
-      context = context.with(io.opentelemetry.api.trace.Span.wrap(remote));
-    }
     if (claim.requestId() != null) org.slf4j.MDC.put("requestId", claim.requestId());
     org.slf4j.MDC.put("jobId", claim.id().toString());
-    try (var scope = context.makeCurrent()) {
-      if (!owned.get()) return;
-      String from = settings.text("SMTP_FROM", "noreply@example.com");
-      rejectHeaderInjection(from);
-      rejectHeaderInjection(claim.recipient());
-      rejectHeaderInjection(claim.title());
-      String recipient = resolveRecipient(claim.recipient());
-      var message = new SimpleMailMessage();
-      message.setFrom(from);
-      message.setTo(recipient);
-      message.setSubject(claim.title());
-      message.setText(claim.body());
-      telemetry.observe(
-          Telemetry.Operation.email_delivery,
-          () -> {
-            sender.send(message);
-            return true;
-          });
-      if (owned.get()) jobs.finish(claim, true);
-      metrics.counter("backend.email.attempts", "status", "sent").increment();
+    try {
+      boolean traced = false;
+      // @feature:otel:start
+      traced = true;
+      var context = io.opentelemetry.context.Context.root();
+      String parent = claim.traceParent();
+      if (parent != null && parent.matches("00-[0-9a-f]{32}-[0-9a-f]{16}-0[01]")) {
+        var remote =
+            io.opentelemetry.api.trace.SpanContext.createFromRemoteParent(
+                parent.substring(3, 35),
+                parent.substring(36, 52),
+                io.opentelemetry.api.trace.TraceFlags.fromHex(parent, 53),
+                io.opentelemetry.api.trace.TraceState.getDefault());
+        context = context.with(io.opentelemetry.api.trace.Span.wrap(remote));
+      }
+      try (var scope = context.makeCurrent()) {
+        deliverMessage(claim, owned);
+      }
+      // @feature:otel:end
+      if (!traced) deliverMessage(claim, owned);
     } catch (RuntimeException failure) {
       if (owned.get())
         try {
@@ -133,6 +132,33 @@ public class EmailWorker implements SmartLifecycle {
       org.slf4j.MDC.remove("requestId");
       org.slf4j.MDC.remove("jobId");
     }
+  }
+
+  private void deliverMessage(EmailJobs.Claim claim, AtomicBoolean owned) {
+    if (!owned.get()) return;
+    String from = settings.text("SMTP_FROM", "noreply@example.com");
+    rejectHeaderInjection(from);
+    rejectHeaderInjection(claim.recipient());
+    rejectHeaderInjection(claim.title());
+    String recipient = resolveRecipient(claim.recipient());
+    var message = new SimpleMailMessage();
+    message.setFrom(from);
+    message.setTo(recipient);
+    message.setSubject(claim.title());
+    message.setText(claim.body());
+    boolean observed = false;
+    // @feature:otel:start
+    observed = true;
+    telemetry.observe(
+        Telemetry.Operation.email_delivery,
+        () -> {
+          sender.send(message);
+          return true;
+        });
+    // @feature:otel:end
+    if (!observed) sender.send(message);
+    if (owned.get()) jobs.finish(claim, true);
+    metrics.counter("backend.email.attempts", "status", "sent").increment();
   }
 
   private static void rejectHeaderInjection(String value) {

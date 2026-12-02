@@ -35,9 +35,11 @@ public sealed class ActiveUserMiddleware(RequestDelegate next)
         }
         if (http.User.Identity is ClaimsIdentity identity)
         {
+            // @feature:rbac:start
             foreach (var claim in identity.FindAll("roleId").ToArray())
                 identity.RemoveClaim(claim);
             identity.AddClaim(new Claim("roleId", user.RoleId.ToString()));
+            // @feature:rbac:end
             foreach (var claim in identity.FindAll(ClaimTypes.Email).ToArray())
                 identity.RemoveClaim(claim);
             identity.AddClaim(new Claim(ClaimTypes.Email, user.Email));

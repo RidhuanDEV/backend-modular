@@ -6,12 +6,18 @@ namespace App\Modules\Notifications\Services;
 
 use App\Modules\Notifications\Data\CreateNotification;
 use App\Modules\Notifications\Data\EmailStatus;
+// @feature:email-worker:start
 use App\Modules\Notifications\Models\EmailJob;
+// @feature:email-worker:end
 use App\Modules\Notifications\Models\Notification;
 use App\Modules\Notifications\Models\NotificationCounter;
 use App\Modules\Users\Models\User;
+// @feature:audit:start
 use App\Support\Audit\Audit;
+// @feature:audit:end
+// @feature:email-worker:start
 use App\Support\Config\Settings;
+// @feature:email-worker:end
 use App\Support\Http\ApiException;
 use App\Support\Time\Clock;
 use Illuminate\Database\Eloquent\Collection;
@@ -21,7 +27,9 @@ use Illuminate\Support\Str;
 final class NotificationService
 {
     public function __construct(
+        // @feature:audit:start
         private readonly Audit $audit,
+        // @feature:audit:end
         private readonly Clock $clock,
     ) {}
 
@@ -41,7 +49,7 @@ final class NotificationService
             );
             $counter->sequence++;
             $counter->save();
-            $smtp = Settings::boolean('backend.smtp');
+            $smtp = $this->smtpEnabled();
             $notification = Notification::query()->create([
                 'recipient_id' => $recipient->id,
                 'actor_id' => $actor->id,
@@ -54,6 +62,7 @@ final class NotificationService
                         : EmailStatus::Failed)
                     : EmailStatus::NotRequested,
             ]);
+            // @feature:email-worker:start
             if ($data->sendEmail && $smtp) {
                 EmailJob::query()->create([
                     'notification_id' => $notification->id,
@@ -63,6 +72,8 @@ final class NotificationService
                     'available_at' => $this->clock->now(),
                 ]);
             }
+            // @feature:email-worker:end
+            // @feature:audit:start
             $this->audit->write(
                 'CREATE',
                 'notification',
@@ -73,9 +84,21 @@ final class NotificationService
                     'emailRequested' => $data->sendEmail,
                 ],
             );
+            // @feature:audit:end
 
             return $notification;
         });
+    }
+
+    private function smtpEnabled(): bool
+    {
+        // @feature:email-worker:start
+        if (Settings::boolean('backend.smtp')) {
+            return true;
+        }
+        // @feature:email-worker:end
+
+        return false;
     }
 
     public function cursor(User $actor, ?string $id): ?int
@@ -140,9 +163,12 @@ final class NotificationService
                     ->lockForUpdate()
                     ->first() ??
                 throw new ApiException(404, 'Notification not found');
+            // @feature:audit:start
             $before = ['readAt' => $item->read_at?->toIso8601ZuluString()];
+            // @feature:audit:end
             $item->read_at ??= $this->clock->now();
             $item->save();
+            // @feature:audit:start
             $this->audit->write(
                 'UPDATE',
                 'notification',
@@ -151,6 +177,7 @@ final class NotificationService
                 $before,
                 ['readAt' => $item->read_at->toIso8601ZuluString()],
             );
+            // @feature:audit:end
 
             return $item;
         });

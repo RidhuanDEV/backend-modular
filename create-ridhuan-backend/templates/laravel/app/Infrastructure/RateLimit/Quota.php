@@ -6,12 +6,16 @@ namespace App\Infrastructure\RateLimit;
 
 use App\Support\Config\Settings;
 use App\Support\Http\ApiException;
+// @feature:otel:start
 use App\Support\Observability\Telemetry;
+// @feature:otel:end
 use Illuminate\Filesystem\Filesystem;
+// @feature:redis:start
 use Illuminate\Redis\Connections\Connection;
 use Illuminate\Redis\Connections\PhpRedisConnection;
 use Illuminate\Redis\Connections\PredisConnection;
 use Illuminate\Redis\RedisManager;
+// @feature:redis:end
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -43,10 +47,7 @@ final class Quota
             ':' .
             intdiv(time(), $window);
         try {
-            $hits =
-                Settings::string('backend.rate.store') === 'redis'
-                    ? $this->redis($key, $window)
-                    : $this->file($key, $window);
+            $hits = $this->increment($key, $window);
         } catch (Throwable $error) {
             $reason = match ($error->getMessage()) {
                 'Quota directory unavailable' => 'directory',
@@ -75,9 +76,23 @@ final class Quota
         }
     }
 
+    private function increment(string $key, int $window): int
+    {
+        // @feature:redis:start
+        if (Settings::string('backend.rate.store') === 'redis') {
+            return $this->redis($key, $window);
+        }
+        // @feature:redis:end
+
+        return $this->file($key, $window);
+    }
+
+    // @feature:redis:start
     private function redis(string $key, int $seconds): int
     {
+        // @feature:otel:start
         $started = microtime(true);
+        // @feature:otel:end
         $lua =
             "local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],ARGV[1]); end; return n";
         $manager = app(RedisManager::class);
@@ -90,10 +105,12 @@ final class Quota
         if (!is_int($value)) {
             throw new \RuntimeException('Invalid quota reply');
         }
+        // @feature:otel:start
         app(Telemetry::class)->measure(
             'redis.quota',
             microtime(true) - $started,
         );
+        // @feature:otel:end
 
         return $value;
     }
@@ -120,6 +137,7 @@ final class Quota
             ),
         };
     }
+    // @feature:redis:end
 
     private function file(string $key, int $seconds): int
     {

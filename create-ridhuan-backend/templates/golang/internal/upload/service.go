@@ -2,12 +2,17 @@ package upload
 
 import (
 	"context"
+	// @feature:audit:start
 	"github.com/RidhuanDEV/golang-backend/internal/audit"
+	// @feature:audit:end
+	"github.com/RidhuanDEV/golang-backend/internal/db"
 	"github.com/RidhuanDEV/golang-backend/internal/db/projection"
 	"github.com/RidhuanDEV/golang-backend/internal/db/sqlc"
 	"github.com/RidhuanDEV/golang-backend/internal/fault"
 	"github.com/RidhuanDEV/golang-backend/internal/model"
+	// @feature:rbac:start
 	"github.com/RidhuanDEV/golang-backend/internal/role"
+	// @feature:rbac:end
 	"github.com/RidhuanDEV/golang-backend/internal/storage"
 	"github.com/google/uuid"
 	"io"
@@ -17,8 +22,11 @@ import (
 )
 
 type Service struct {
+	Pool    db.Connection
 	Queries sqlc.Querier
-	Audit   *audit.Writer
+	// @feature:audit:start
+	Audit *audit.Writer
+	// @feature:audit:end
 	Storage storage.Storage
 	Kind    string
 	Log     *slog.Logger
@@ -31,7 +39,7 @@ type Input struct {
 
 // Get returns a file to its uploader or a root user; others get 404 so
 // existence is not revealed.
-func (s *Service) Get(ctx context.Context, actor *audit.Actor, id string) (model.StoredFile, error) {
+func (s *Service) Get(ctx context.Context, actor *model.Actor, id string) (model.StoredFile, error) {
 	if err := fault.UUID(id); err != nil {
 		return model.StoredFile{}, err
 	}
@@ -43,11 +51,15 @@ func (s *Service) Get(ctx context.Context, actor *audit.Actor, id string) (model
 		return model.StoredFile{}, fault.New(fault.Missing, "Not found")
 	}
 	if row.UploaderID == nil || *row.UploaderID != actor.ID {
+		allowed := false
+		// @feature:rbac:start
 		root, err := role.IsRootRole(ctx, s.Queries, actor.RoleID)
 		if err != nil {
 			return model.StoredFile{}, err
 		}
-		if !root {
+		allowed = root
+		// @feature:rbac:end
+		if !allowed {
 			return model.StoredFile{}, fault.New(fault.Missing, "Not found")
 		}
 	}
@@ -67,7 +79,14 @@ func cleanName(name string) string {
 	}
 	return name
 }
-func (s *Service) Create(ctx context.Context, p audit.Policy, actor *audit.Actor, input Input) (model.StoredFile, error) {
+func (s *Service) Create(
+	ctx context.Context,
+	// @feature:audit:start
+	p audit.Policy,
+	// @feature:audit:end
+	actor *model.Actor,
+	input Input,
+) (model.StoredFile, error) {
 	if s.Storage == nil {
 		return model.StoredFile{}, fault.New(fault.Unavailable, "Upload disabled")
 	}
@@ -76,7 +95,7 @@ func (s *Service) Create(ctx context.Context, p audit.Policy, actor *audit.Actor
 		s.Log.Error("upload storage write failed", "storage", s.Kind, "error", err)
 		return model.StoredFile{}, fault.DB(err)
 	}
-	out, err := audit.Mutate(ctx, s.Audit, p, actor, "CREATE", func(q sqlc.Querier) (model.StoredFile, audit.Change, error) {
+	run := func(q sqlc.Querier) (model.StoredFile, error) {
 		var uploader *string
 		if actor != nil {
 			value := actor.ID
@@ -84,12 +103,32 @@ func (s *Service) Create(ctx context.Context, p audit.Policy, actor *audit.Actor
 		}
 		row, err := q.CreateFile(ctx, sqlc.CreateFileParams{Storage: s.Kind, ObjectKey: key, OriginalName: cleanName(input.Name), MimeType: input.MIME, Size: input.Size, UploaderID: uploader})
 		if err != nil {
-			return model.StoredFile{}, audit.Change{}, fault.DB(err)
+			return model.StoredFile{}, fault.DB(err)
 		}
-		out := projection.File(row)
-		change, err := audit.Capture(out.ID, (*model.StoredFile)(nil), &out)
-		return out, change, err
-	})
+		return projection.File(row), nil
+	}
+	var out model.StoredFile
+	var err error
+	// @feature:audit:start
+	if s.Audit != nil {
+		out, err = audit.Mutate(ctx, s.Audit, p, actor, "CREATE", func(q sqlc.Querier) (model.StoredFile, audit.Change, error) {
+			value, err := run(q)
+			if err != nil {
+				return model.StoredFile{}, audit.Change{}, err
+			}
+			change, err := audit.Capture(value.ID, (*model.StoredFile)(nil), &value)
+			return value, change, err
+		})
+	} else {
+		// @feature:audit:end
+		err = fault.DB(s.Pool.Transaction(ctx, func(q sqlc.Querier) error {
+			var txErr error
+			out, txErr = run(q)
+			return txErr
+		}))
+		// @feature:audit:start
+	}
+	// @feature:audit:end
 	if err != nil {
 		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()

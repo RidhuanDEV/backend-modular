@@ -7,7 +7,9 @@ using Microsoft.Extensions.Options;
 using ModularBackend.Application;
 using ModularBackend.Domain;
 using ModularBackend.Infrastructure.Configuration;
+// @feature:otel:start
 using ModularBackend.Infrastructure.Observability;
+// @feature:otel:end
 using ModularBackend.Infrastructure.Persistence;
 using MySql.EntityFrameworkCore.Extensions;
 
@@ -75,12 +77,14 @@ public sealed class EmailWorker(
     {
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<BackendDbContext>();
+        // @feature:otel:start
         var pending = db.EmailJobs.Where(x => x.Status == "PENDING" || x.Status == "PROCESSING");
         BackendTelemetry.Backlog.Record(await pending.LongCountAsync(ct));
         var oldest = await pending.Select(x => (DateTimeOffset?)x.CreatedAt).MinAsync(ct);
         BackendTelemetry.Oldest.Record(
             oldest is null ? 0 : Math.Max(0, (DateTimeOffset.UtcNow - oldest.Value).TotalSeconds)
         );
+        // @feature:otel:end
         await using var tx = await db.Database.BeginTransactionAsync(
             System.Data.IsolationLevel.ReadCommitted,
             ct
@@ -162,8 +166,10 @@ public sealed class EmailWorker(
 
     private async Task DeliverAsync(EmailJob job, CancellationToken stoppingToken)
     {
+        // @feature:otel:start
         using var activity = BackendTelemetry.Source.StartActivity("email");
         activity?.SetTag("operationId", "notification.create");
+        // @feature:otel:end
         using var logScope = logger.BeginScope(
             new Dictionary<string, string>
             {
@@ -225,10 +231,12 @@ public sealed class EmailWorker(
                 .Notifications.Where(x => x.Id == job.NotificationId)
                 .ExecuteUpdateAsync(u => u.SetProperty(x => x.EmailStatus, status), finish.Token);
         await tx.CommitAsync(finish.Token);
+        // @feature:otel:start
         if (changed == 1)
             BackendTelemetry.Email.Add(
                 1,
                 new KeyValuePair<string, object?>("outcome", terminal ? status : "RETRY")
             );
+        // @feature:otel:end
     }
 }

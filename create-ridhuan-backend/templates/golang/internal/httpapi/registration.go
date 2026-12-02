@@ -2,13 +2,21 @@ package httpapi
 
 import (
 	"context"
+	// @feature:redis:start
 	"encoding/json"
+	// @feature:redis:end
+	// @feature:auth:start
 	"github.com/RidhuanDEV/golang-backend/internal/auth"
+	// @feature:auth:end
+	// @feature:otel:start
 	"github.com/RidhuanDEV/golang-backend/internal/telemetry"
+	// @feature:otel:end
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
 	"net/http"
+	// @feature:redis:start
 	"reflect"
+	// @feature:redis:end
 	"strconv"
 	"strings"
 )
@@ -33,12 +41,15 @@ func (s *Server) operation(id EndpointID) huma.Operation {
 	if !ep.Public {
 		op.Security = []map[string][]string{{"bearer": {}}}
 	}
+	// @feature:auth:start
 	if id == "auth.login" || id == "auth.refresh" || id == "auth.logout" {
 		documentRefreshCookie(&op, id)
 	}
+	// @feature:auth:end
 	return op
 }
 
+// @feature:auth:start
 const refreshCookieModes = "Refresh token transport is set by REFRESH_TOKEN_TRANSPORT. " +
 	"body (default): the refresh token travels in JSON. " +
 	"cookie: login and refresh set it as an httpOnly cookie scoped to /api/auth and omit it from the response body; " +
@@ -65,15 +76,21 @@ func documentRefreshCookie(op *huma.Operation, id EndpointID) {
 		})
 	}
 }
+
+// @feature:auth:end
+
 func (s *Server) enforce(ep Endpoint) func(huma.Context, func(huma.Context)) {
 	return func(ctx huma.Context, next func(huma.Context)) {
+		// @feature:otel:start
 		ctx = huma.WithValue(ctx, telemetry.OperationKey{}, string(ep.ID))
+		// @feature:otel:end
 		r, w := humachi.Unwrap(ctx)
 		if tracked, ok := w.(*statusWriter); ok {
 			tracked.endpointID = string(ep.ID)
 		}
 		// Verify the token without the database, throttle, then load the user:
 		// rejected or throttled requests never reach a query.
+		// @feature:auth:start
 		var claims *auth.Claims
 		if !ep.Public {
 			var err error
@@ -83,11 +100,14 @@ func (s *Server) enforce(ep Endpoint) func(huma.Context, func(huma.Context)) {
 				return
 			}
 		}
+		// @feature:auth:end
 		if ep.ID != "health.get" && ep.ID != "live.get" && ep.ID != "ready.get" {
 			key := s.clientIP(r)
+			// @feature:auth:start
 			if claims != nil && ep.Rate == RateInternal {
 				key = claims.ID
 			}
+			// @feature:auth:end
 			allowed, err := s.Limiter.Allow(ctx.Context(), string(ep.Rate), key, s.Config.Rates[string(ep.Rate)])
 			if err != nil {
 				s.Logger.Warn("rate store unavailable", "endpoint", ep.ID, "error", err)
@@ -101,6 +121,7 @@ func (s *Server) enforce(ep Endpoint) func(huma.Context, func(huma.Context)) {
 			}
 		}
 		var actor *Actor
+		// @feature:auth:start
 		if claims != nil {
 			var err error
 			actor, err = s.Auth.LoadActor(ctx.Context(), claims)
@@ -116,13 +137,16 @@ func (s *Server) enforce(ep Endpoint) func(huma.Context, func(huma.Context)) {
 				tracked.actorID = actor.ID
 			}
 		}
+		// @feature:auth:end
 		if strings.Contains(strings.ToLower(r.Header.Get("Content-Type")), "application/json") == false && r.Body != http.NoBody && r.ContentLength != 0 && ep.ID != "upload.create" && ep.Method != http.MethodGet && ep.Method != http.MethodDelete {
 			writeError(w, badRequest("Content-Type must be application/json"))
 			return
 		}
 		ctx = huma.WithValue(ctx, actorKey{}, actor)
 		ctx = huma.WithValue(ctx, requestKey{}, r)
+		// @feature:auth:start
 		ctx = huma.WithValue(ctx, writerKey{}, w)
+		// @feature:auth:end
 		next(ctx)
 	}
 }
@@ -132,6 +156,8 @@ func register[I, T any](s *Server, id EndpointID, handler func(context.Context, 
 	huma.Register(s.Docs, op, func(ctx context.Context, input *I) (*output[T], error) {
 		actor, _ := ctx.Value(actorKey{}).(*Actor)
 		r, _ := ctx.Value(requestKey{}).(*http.Request)
+		_ = r
+		// @feature:redis:start
 		cacheKey := ""
 		if ep.Cache == CacheRead && ep.Method == http.MethodGet {
 			who := "public"
@@ -149,25 +175,31 @@ func register[I, T any](s *Server, id EndpointID, handler func(context.Context, 
 				} else if data != nil {
 					var cached Success[T]
 					if validCachePayload[T](s, data) && json.Unmarshal(data, &cached) == nil && cached.Success {
+						// @feature:audit:start
 						s.Audit.Read(ctx, s.policy(ctx, id), actor, ctxEntityID(r))
+						// @feature:audit:end
 						return &output[T]{Body: cached}, nil
 					}
 					s.Logger.Warn("invalid cache payload", "endpoint", id)
 				}
 			}
 		}
+		// @feature:redis:end
 		result, err := handler(ctx, input, actor)
 		if err != nil {
 			return nil, apiError(err)
 		}
+		// @feature:redis:start
 		if ep.Method != http.MethodGet {
 			if err = s.Cache.Invalidate(ctx); err != nil {
 				s.Logger.Warn("cache invalidation failed", "error", err)
 			}
 		}
+		// @feature:redis:end
 		if ep.Status == 204 {
 			return nil, nil
 		}
+		// @feature:redis:start
 		if cacheKey != "" {
 			data, err := json.Marshal(result)
 			if err == nil {
@@ -177,13 +209,17 @@ func register[I, T any](s *Server, id EndpointID, handler func(context.Context, 
 				s.Logger.Warn("cache write unavailable", "error", err)
 			}
 		}
+		// @feature:redis:end
+		// @feature:audit:start
 		if ep.Method == http.MethodGet {
 			s.Audit.Read(ctx, s.policy(ctx, id), actor, ctxEntityID(r))
 		}
+		// @feature:audit:end
 		return &output[T]{Body: result}, nil
 	})
 }
 
+// @feature:redis:start
 func validCachePayload[T any](s *Server, data []byte) bool {
 	var value any
 	if json.Unmarshal(data, &value) != nil {
@@ -195,6 +231,10 @@ func validCachePayload[T any](s *Server, data []byte) bool {
 	huma.Validate(registry, schema, huma.NewPathBuffer(nil, 0), huma.ModeReadFromServer, value, result)
 	return len(result.Errors) == 0
 }
+
+// @feature:redis:end
+
+// @feature:audit:start
 func ctxEntityID(r *http.Request) string {
 	parts := strings.Split(strings.TrimSuffix(r.URL.Path, "/"), "/")
 	if len(parts) > 0 && validUUID(parts[len(parts)-1]) == nil {
@@ -202,6 +242,8 @@ func ctxEntityID(r *http.Request) string {
 	}
 	return ""
 }
+
+// @feature:audit:end
 
 type rawOutput struct {
 	ContentType string `header:"Content-Type"`
@@ -214,7 +256,9 @@ func raw[I any](s *Server, id EndpointID, handler func(context.Context, *I) (*ra
 		if err != nil {
 			return nil, apiError(err)
 		}
+		// @feature:audit:start
 		s.Audit.Read(ctx, s.policy(ctx, id), nil, "")
+		// @feature:audit:end
 		return out, nil
 	})
 }

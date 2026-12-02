@@ -22,7 +22,9 @@ COPY prisma ./prisma
 COPY prisma.config.ts ./
 RUN DATABASE_URL="${DB_PROVIDER}://build:build@localhost/build" npx prisma generate
 COPY --from=builder /app/dist ./dist
+# @feature:uploads:start
 RUN mkdir -p /app/uploads && chown node:node /app/uploads
+# @feature:uploads:end
 EXPOSE 3000
 USER node
 CMD ["node", "dist/server.js"]

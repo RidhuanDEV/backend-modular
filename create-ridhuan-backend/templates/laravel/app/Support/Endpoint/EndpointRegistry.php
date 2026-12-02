@@ -4,14 +4,24 @@ declare(strict_types=1);
 
 namespace App\Support\Endpoint;
 
+// @feature:auth:start
 use App\Modules\Auth\Http\AuthController;
+// @feature:auth:end
+// @feature:notifications:start
 use App\Modules\Notifications\Http\NotificationController;
+// @feature:notifications:end
+// @feature:rbac:start
 use App\Modules\Permissions\Http\PermissionController;
 use App\Modules\Roles\Http\RoleController;
+// @feature:rbac:end
 use App\Modules\System\Http\DocsController;
 use App\Modules\System\Http\SystemController;
+// @feature:uploads:start
 use App\Modules\Uploads\Http\UploadController;
+// @feature:uploads:end
+// @feature:auth:start
 use App\Modules\Users\Http\UserController;
+// @feature:auth:end
 use App\Support\Config\Settings;
 use Illuminate\Support\Facades\Route;
 use InvalidArgumentException;
@@ -118,6 +128,7 @@ final class EndpointRegistry
                 'off',
                 'text/html',
             ),
+            // @feature:auth:start
             new EndpointDefinition(
                 EndpointId::auth_register,
                 'POST',
@@ -278,6 +289,8 @@ final class EndpointRegistry
                 'off',
                 'application/json',
             ),
+            // @feature:auth:end
+            // @feature:rbac:start
             new EndpointDefinition(
                 EndpointId::role_list,
                 'GET',
@@ -454,6 +467,8 @@ final class EndpointRegistry
                 'off',
                 'application/json',
             ),
+            // @feature:rbac:end
+            // @feature:uploads:start
             new EndpointDefinition(
                 EndpointId::upload_create,
                 'POST',
@@ -486,6 +501,8 @@ final class EndpointRegistry
                 'read',
                 'application/json',
             ),
+            // @feature:uploads:end
+            // @feature:notifications:start
             new EndpointDefinition(
                 EndpointId::notification_create,
                 'POST',
@@ -550,6 +567,7 @@ final class EndpointRegistry
                 'off',
                 'text/event-stream',
             ),
+            // @feature:notifications:end
         ];
         foreach (glob(app_path('Modules/*/endpoints.php')) ?: [] as $file) {
             $extra = require $file;

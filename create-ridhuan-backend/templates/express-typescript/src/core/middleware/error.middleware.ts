@@ -1,7 +1,9 @@
 import type { Request, Response, NextFunction } from "express";
 import { HttpError } from "../errors/http-error.js";
 import { logger } from "../logger/logger.js";
+// @feature:uploads:start
 import multer from "multer";
+// @feature:uploads:end
 import { Prisma } from "@prisma/client";
 import { currentEndpoint } from "../http/endpoint-context.js";
 
@@ -36,6 +38,7 @@ export function errorMiddleware(
 ): void {
   const requestId = req.requestId;
 
+  // @feature:uploads:start
   if (err instanceof multer.MulterError) {
     const statusCode = err.code === "LIMIT_FILE_SIZE" ? 413 : 400;
     res
@@ -43,6 +46,7 @@ export function errorMiddleware(
       .json({ success: false, message: err.message, errors: [] });
     return;
   }
+  // @feature:uploads:end
 
   if (err instanceof HttpError) {
     logger.warn({
@@ -60,24 +64,23 @@ export function errorMiddleware(
     return;
   }
 
-  if (
-    err instanceof Prisma.PrismaClientKnownRequestError &&
-    prismaClientErrors[err.code]
-  ) {
-    const mapped = prismaClientErrors[err.code]!;
-    logger.warn(
-      {
-        requestId,
-        code: err.code,
-        endpointId: currentEndpoint()?.endpointId ?? "unregistered",
-        method: req.method,
-      },
-      mapped.message,
-    );
-    res
-      .status(mapped.status)
-      .json({ success: false, message: mapped.message, errors: [] });
-    return;
+  if (err instanceof Prisma.PrismaClientKnownRequestError) {
+    const mapped = prismaClientErrors[err.code];
+    if (mapped) {
+      logger.warn(
+        {
+          requestId,
+          code: err.code,
+          endpointId: currentEndpoint()?.endpointId ?? "unregistered",
+          method: req.method,
+        },
+        mapped.message,
+      );
+      res
+        .status(mapped.status)
+        .json({ success: false, message: mapped.message, errors: [] });
+      return;
+    }
   }
 
   if (isBodyParserError(err)) {

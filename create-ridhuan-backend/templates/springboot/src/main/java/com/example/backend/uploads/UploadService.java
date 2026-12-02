@@ -80,8 +80,12 @@ public class UploadService {
   /** Only the uploader and root users may read a file; 404 hides whether it exists. */
   private UploadPersistence.Stored owned(UUID id, UUID actor) {
     var stored = persistence.stored(id);
-    if (!actor.toString().equalsIgnoreCase(String.valueOf(stored.uploader()))
-        && !access.isRoot(actor)) throw ApiException.missing();
+    boolean isRoot = false;
+    // @feature:rbac:start
+    isRoot = access.isRoot(actor);
+    // @feature:rbac:end
+    if (!actor.toString().equalsIgnoreCase(String.valueOf(stored.uploader())) && !isRoot)
+      throw ApiException.missing();
     return stored;
   }
 }

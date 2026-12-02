@@ -3,7 +3,9 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+// @feature:otel:start
 using ModularBackend.Infrastructure.Observability;
+// @feature:otel:end
 using MySql.Data.MySqlClient;
 using Npgsql;
 
@@ -62,13 +64,21 @@ public static class DatabaseProvider
             return new MySqlBackendDbContext(
                 new DbContextOptionsBuilder<MySqlBackendDbContext>()
                     .UseMySQL(connection, options => options.CommandTimeout(10))
-                    .AddInterceptors(new MySqlUtcInterceptor(), new DatabaseTelemetryInterceptor())
+                    .AddInterceptors(
+                        new MySqlUtcInterceptor()
+                        // @feature:otel:start
+                        ,
+                        new DatabaseTelemetryInterceptor()
+                    // @feature:otel:end
+                    )
                     .Options
             );
         return new BackendDbContext(
             new DbContextOptionsBuilder<BackendDbContext>()
                 .UseNpgsql(connection, options => options.CommandTimeout(10))
+                // @feature:otel:start
                 .AddInterceptors(new DatabaseTelemetryInterceptor())
+                // @feature:otel:end
                 .Options
         );
     }

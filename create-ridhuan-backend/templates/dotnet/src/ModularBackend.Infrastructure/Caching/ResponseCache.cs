@@ -4,7 +4,9 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ModularBackend.Application;
 using ModularBackend.Infrastructure.Configuration;
+// @feature:otel:start
 using ModularBackend.Infrastructure.Observability;
+// @feature:otel:end
 using ModularBackend.Infrastructure.Persistence;
 using StackExchange.Redis;
 
@@ -55,7 +57,9 @@ public sealed class ResponseCache(
     {
         if (!options.Value.Enabled || !allowed)
             return await factory(ct);
+        // @feature:otel:start
         using var activity = BackendTelemetry.Redis.StartActivity("cache.read");
+        // @feature:otel:end
         string? cacheKey = null;
         try
         {

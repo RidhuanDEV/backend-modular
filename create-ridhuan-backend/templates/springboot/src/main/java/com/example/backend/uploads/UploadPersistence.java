@@ -1,9 +1,11 @@
 package com.example.backend.uploads;
 
 import com.example.backend.config.Settings;
+// @feature:audit:start
 import com.example.backend.platform.audit.AuditService;
 import com.example.backend.platform.audit.AuditService.Snapshot;
 import com.example.backend.platform.endpoint.EndpointId;
+// @feature:audit:end
 import com.example.backend.platform.http.ApiException;
 import com.example.backend.platform.jobs.Db;
 import java.util.*;
@@ -16,12 +18,21 @@ public class UploadPersistence {
       UploadDto dto, String key, @org.jspecify.annotations.Nullable String uploader) {}
 
   private final Db db;
+  // @feature:audit:start
   private final AuditService audit;
+  // @feature:audit:end
   private final Settings settings;
 
-  public UploadPersistence(Db db, AuditService audit, Settings settings) {
+  public UploadPersistence(
+      Db db,
+      // @feature:audit:start
+      AuditService audit,
+      // @feature:audit:end
+      Settings settings) {
     this.db = db;
+    // @feature:audit:start
     this.audit = audit;
+    // @feature:audit:end
     this.settings = settings;
   }
 
@@ -37,6 +48,7 @@ public class UploadPersistence {
         value.size(),
         actor,
         value.createdAt());
+    // @feature:audit:start
     audit.write(
         EndpointId.UPLOAD_CREATE,
         actor,
@@ -44,6 +56,7 @@ public class UploadPersistence {
         value.id(),
         null,
         new Snapshot(value.id(), null, null, null, null));
+    // @feature:audit:end
     return value;
   }
 

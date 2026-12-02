@@ -1,5 +1,6 @@
 import { z, type ZodType } from "zod";
 import { env } from "../../config/env.js";
+// @feature:auth:start
 import {
   registerSchema,
   loginSchema,
@@ -12,6 +13,8 @@ import {
   userIdSchema,
   searchUserSchema,
 } from "../../modules/user/user.schema.js";
+// @feature:auth:end
+// @feature:rbac:start
 import {
   createRoleSchema,
   updateRoleSchema,
@@ -23,15 +26,30 @@ import {
   updatePermissionSchema,
   permissionIdSchema,
 } from "../../modules/permissions/permission.schema.js";
+// @feature:rbac:end
 import type { RateLimitGroup } from "../middleware/rate-limit.middleware.js";
+// @feature:rbac:start
 import type { PermissionName } from "../../constants/permissions.constants.js";
+// @feature:rbac:end
 
 export type AuditMode = "required" | "optional" | "none";
 export type CacheMode = "read" | "off";
 export type HttpMethod = "GET" | "POST" | "PATCH" | "DELETE";
+export type PublicAccess = { kind: "public" };
+// @feature:auth:start
+export type InternalAccess = {
+  kind: "internal";
+  // @feature:rbac:start
+  permission?: PermissionName;
+  // @feature:rbac:end
+};
+// @feature:auth:end
 export type Access =
-  | { kind: "public" }
-  | { kind: "internal"; permission?: PermissionName };
+  | PublicAccess
+  // @feature:auth:start
+  | InternalAccess
+  // @feature:auth:end
+  | never;
 
 export interface EndpointDefinition {
   method: HttpMethod;
@@ -52,7 +70,8 @@ export interface EndpointDefinition {
   contentType?: "text/html";
 }
 
-const isoDate = z.iso.datetime({ offset: true });
+export const isoDate = z.iso.datetime({ offset: true });
+// @feature:rbac:start
 const permission = z.object({ id: z.string(), name: z.string() });
 const baseRole = z.object({
   id: z.string(),
@@ -63,12 +82,23 @@ const baseRole = z.object({
 const role = baseRole.extend({
   permissions: z.array(z.object({ permission })),
 });
+const dbPermission = z.object({
+  id: z.string(),
+  name: z.string(),
+  createdAt: isoDate,
+  updatedAt: isoDate,
+});
+// @feature:rbac:end
+// @feature:auth:start
 const user = z.object({
   id: z.string(),
   email: z.email(),
+  // @feature:rbac:start
   roleId: z.string(),
+  // @feature:rbac:end
   createdAt: isoDate,
   updatedAt: isoDate,
+  // @feature:rbac:start
   role: z
     .object({
       id: z.string(),
@@ -76,17 +106,14 @@ const user = z.object({
       permissions: z.array(permission),
     })
     .optional(),
-});
-const dbPermission = z.object({
-  id: z.string(),
-  name: z.string(),
-  createdAt: isoDate,
-  updatedAt: isoDate,
+  // @feature:rbac:end
 });
 const safeAuthUser = z.object({
   id: z.string(),
   email: z.email(),
+  // @feature:rbac:start
   roleId: z.string(),
+  // @feature:rbac:end
   createdAt: isoDate,
   updatedAt: isoDate,
 });
@@ -95,6 +122,8 @@ const authTokens = z.object({
   token: z.string(),
   refreshToken: z.string().optional(),
 });
+// @feature:auth:end
+// @feature:uploads:start
 const file = z.object({
   id: z.string(),
   originalName: z.string(),
@@ -102,6 +131,7 @@ const file = z.object({
   size: z.number().int(),
   createdAt: isoDate,
 });
+// @feature:uploads:end
 const pagination = z.object({
   page: z.number().int(),
   limit: z.number().int(),
@@ -112,7 +142,8 @@ const pagination = z.object({
 });
 const success = (data: ZodType) =>
   z.object({ success: z.literal(true), data, meta: pagination.optional() });
-const noContent = z.undefined();
+export const noContent = z.undefined();
+// @feature:notifications:start
 const notification = z.object({
   id: z.uuid(),
   recipientId: z.uuid(),
@@ -136,10 +167,13 @@ const createNotification = z
         "Title must not contain CR, LF, or NUL characters",
       ),
     body: z.string().trim().min(1).max(4000),
+    // @feature:email-worker:start
     sendEmail: z.boolean().default(false),
+    // @feature:email-worker:end
   })
   .strict();
 export { createNotification };
+// @feature:notifications:end
 
 export const endpointRegistry = {
   "health.get": {
@@ -219,6 +253,7 @@ export const endpointRegistry = {
     status: 200,
     contentType: "text/html",
   },
+  // @feature:auth:start
   "auth.register": {
     method: "POST",
     auditCapability: "transaction",
@@ -293,7 +328,12 @@ export const endpointRegistry = {
     path: "/api/users",
     module: "user",
     summary: "List users",
-    access: { kind: "internal", permission: "manage_users" },
+    access: {
+      kind: "internal",
+      // @feature:rbac:start
+      permission: "manage_users",
+      // @feature:rbac:end
+    },
     audit: "none",
     rateLimit: "internal",
     cache: "read",
@@ -308,7 +348,12 @@ export const endpointRegistry = {
     path: "/api/users/:id",
     module: "user",
     summary: "Get user",
-    access: { kind: "internal", permission: "manage_users" },
+    access: {
+      kind: "internal",
+      // @feature:rbac:start
+      permission: "manage_users",
+      // @feature:rbac:end
+    },
     audit: "none",
     rateLimit: "internal",
     cache: "read",
@@ -322,7 +367,12 @@ export const endpointRegistry = {
     path: "/api/users",
     module: "user",
     summary: "Create user",
-    access: { kind: "internal", permission: "manage_users" },
+    access: {
+      kind: "internal",
+      // @feature:rbac:start
+      permission: "manage_users",
+      // @feature:rbac:end
+    },
     audit: "required",
     rateLimit: "internal",
     cache: "off",
@@ -336,7 +386,12 @@ export const endpointRegistry = {
     path: "/api/users/:id",
     module: "user",
     summary: "Update user",
-    access: { kind: "internal", permission: "manage_users" },
+    access: {
+      kind: "internal",
+      // @feature:rbac:start
+      permission: "manage_users",
+      // @feature:rbac:end
+    },
     audit: "required",
     rateLimit: "internal",
     cache: "off",
@@ -351,7 +406,12 @@ export const endpointRegistry = {
     path: "/api/users/:id",
     module: "user",
     summary: "Delete user",
-    access: { kind: "internal", permission: "manage_users" },
+    access: {
+      kind: "internal",
+      // @feature:rbac:start
+      permission: "manage_users",
+      // @feature:rbac:end
+    },
     audit: "required",
     rateLimit: "internal",
     cache: "off",
@@ -359,6 +419,8 @@ export const endpointRegistry = {
     params: userIdSchema,
     response: noContent,
   },
+  // @feature:auth:end
+  // @feature:rbac:start
   "role.list": {
     method: "GET",
     auditCapability: "read",
@@ -514,13 +576,20 @@ export const endpointRegistry = {
     params: permissionIdSchema,
     response: noContent,
   },
+  // @feature:rbac:end
+  // @feature:uploads:start
   "upload.create": {
     method: "POST",
     auditCapability: "transaction",
     path: "/api/upload",
     module: "upload",
     summary: "Upload file",
-    access: { kind: "internal", permission: "manage_uploads" },
+    access: {
+      kind: "internal",
+      // @feature:rbac:start
+      permission: "manage_uploads",
+      // @feature:rbac:end
+    },
     audit: "required",
     rateLimit: "internal",
     cache: "off",
@@ -534,7 +603,12 @@ export const endpointRegistry = {
     path: "/api/upload/:id",
     module: "upload",
     summary: "Get file metadata",
-    access: { kind: "internal", permission: "manage_uploads" },
+    access: {
+      kind: "internal",
+      // @feature:rbac:start
+      permission: "manage_uploads",
+      // @feature:rbac:end
+    },
     audit: "none",
     rateLimit: "internal",
     cache: "read",
@@ -542,13 +616,20 @@ export const endpointRegistry = {
     params: z.object({ id: z.uuid() }),
     response: success(file),
   },
+  // @feature:uploads:end
+  // @feature:notifications:start
   "notification.create": {
     method: "POST",
     auditCapability: "transaction",
     path: "/api/notifications",
     module: "notifications",
     summary: "Create notification",
-    access: { kind: "internal", permission: "manage_notifications" },
+    access: {
+      kind: "internal",
+      // @feature:rbac:start
+      permission: "manage_notifications",
+      // @feature:rbac:end
+    },
     audit: "required",
     rateLimit: "internal",
     cache: "off",
@@ -596,16 +677,31 @@ export const endpointRegistry = {
     cache: "off",
     status: 200,
   },
+  // @feature:notifications:end
 } as const satisfies Record<string, EndpointDefinition>;
 
 export type EndpointId = keyof typeof endpointRegistry;
+export function isEndpointId(value: string): value is EndpointId {
+  return Object.hasOwn(endpointRegistry, value);
+}
+const rateLimitValues: [RateLimitGroup, ...RateLimitGroup[]] = [
+  "public",
+  "internal",
+  // @feature:auth:start
+  "auth",
+  // @feature:auth:end
+];
 const overrideSchema = z.record(
   z.string(),
   z
     .object({
+      // @feature:audit:start
       audit: z.enum(["required", "optional", "none"]).optional(),
-      rateLimit: z.enum(["auth", "public", "internal"]).optional(),
+      // @feature:audit:end
+      rateLimit: z.enum(rateLimitValues).optional(),
+      // @feature:redis:start
       cache: z.enum(["read", "off"]).optional(),
+      // @feature:redis:end
     })
     .strict(),
 );
@@ -619,16 +715,22 @@ for (const id of Object.keys(overrides)) {
 export function endpointPolicy(id: EndpointId): EndpointDefinition {
   const base: EndpointDefinition = endpointRegistry[id];
   const override = overrides[id];
+  // @feature:audit:start
   if (override?.audit === "required" && base.auditCapability !== "transaction")
     throw new Error(
       `Read-only endpoint ${id} needs an audit producer before required mode`,
     );
   if (override?.audit === "optional" && base.auditCapability === "none")
     throw new Error(`Endpoint ${id} has no audit producer`);
+  // @feature:audit:end
   return {
     ...base,
+    // @feature:audit:start
     ...(override?.audit ? { audit: override.audit } : {}),
+    // @feature:audit:end
     ...(override?.rateLimit ? { rateLimit: override.rateLimit } : {}),
+    // @feature:redis:start
     ...(override?.cache ? { cache: override.cache } : {}),
+    // @feature:redis:end
   };
 }

@@ -36,6 +36,7 @@ public sealed class PolicyTransformer(EndpointRegistry registry) : IOpenApiOpera
         DocumentQueryParameters(operation, context);
         var schema = await context.GetOrCreateSchemaAsync(typeof(Failure), cancellationToken: ct);
         operation.Responses ??= new OpenApiResponses();
+        // @feature:notifications:start
         if (
             id == EndpointId.NotificationList
             && operation.Responses.TryGetValue("200", out var response)
@@ -75,8 +76,11 @@ public sealed class PolicyTransformer(EndpointRegistry registry) : IOpenApiOpera
                 },
             };
         }
+        // @feature:notifications:end
+        // @feature:auth:start
         if (id is EndpointId.AuthLogin or EndpointId.AuthRefresh or EndpointId.AuthLogout)
             DocumentRefreshCookie(operation, id);
+        // @feature:auth:end
         foreach (var status in ErrorStatuses(policy, operation))
             operation.Responses[status] = new OpenApiResponse
             {
@@ -101,14 +105,26 @@ public sealed class PolicyTransformer(EndpointRegistry registry) : IOpenApiOpera
         var body = operation.RequestBody is not null;
         if (write || body || operation.Parameters is { Count: > 0 })
             yield return "400";
-        if (!policy.Public || id is EndpointId.AuthLogin or EndpointId.AuthRefresh)
+        if (
+            !policy.Public
+            // @feature:auth:start
+            || id is EndpointId.AuthLogin or EndpointId.AuthRefresh
+        // @feature:auth:end
+        )
             yield return "401";
         if (
             !string.IsNullOrEmpty(policy.Permission)
+            // @feature:auth:start
             || id is EndpointId.AuthRefresh or EndpointId.AuthLogout
+        // @feature:auth:end
         )
             yield return "403";
-        if (policy.Path.Contains('{') || id == EndpointId.NotificationCreate)
+        if (
+            policy.Path.Contains('{')
+            // @feature:notifications:start
+            || id == EndpointId.NotificationCreate
+        // @feature:notifications:end
+        )
             yield return "404";
         if (write)
             yield return "409";
@@ -169,6 +185,7 @@ public sealed class PolicyTransformer(EndpointRegistry registry) : IOpenApiOpera
             ?.DefaultValue;
     }
 
+    // @feature:auth:start
     private const string RefreshCookieModes =
         "Refresh token transport is set by RefreshCookie:Transport (RefreshCookie__Transport). "
         + "body (default): the refresh token travels in JSON. "
@@ -211,6 +228,7 @@ public sealed class PolicyTransformer(EndpointRegistry registry) : IOpenApiOpera
             }
         );
     }
+    // @feature:auth:end
 }
 
 public sealed class DocumentTransformer(EndpointRegistry registry) : IOpenApiDocumentTransformer

@@ -11,26 +11,43 @@ import {
   ApiResponse,
   getSchemaPath,
 } from "@nestjs/swagger";
+// @feature:auth:start
 import {
   AuthResponseDto,
   AuthUserResponseDto,
 } from "../../modules/auth/dto/auth.dto";
+// @feature:auth:end
+// @feature:rbac:start
 import { PermissionResponseDto } from "../../modules/permissions/dto/permission.dto";
 import { RoleResponseDto } from "../../modules/roles/dto/role.dto";
+// @feature:rbac:end
+// @feature:uploads:start
 import { UploadResponseDto } from "../../modules/uploads/dto/upload.dto";
+// @feature:uploads:end
+// @feature:auth:start
 import { UserResponseDto } from "../../modules/users/dto/user.dto";
+// @feature:auth:end
+// @feature:notifications:start
 import { NotificationResponseDto } from "../../modules/notifications/dto/notification.dto";
+// @feature:notifications:end
 import type { AppConfig } from "../../config/env.validation";
 
 export type AuditMode = "required" | "optional" | "none";
 export type CacheMode = "read" | "off";
 export type RateGroup = "auth" | "public" | "internal";
+// @feature:rbac:start
 export type PermissionName =
   | "manage_users"
   | "manage_roles"
   | "manage_permissions"
+  // @feature:uploads:start
   | "manage_uploads"
-  | "manage_notifications";
+  // @feature:uploads:end
+  // @feature:notifications:start
+  | "manage_notifications"
+  // @feature:notifications:end
+  | never;
+// @feature:rbac:end
 
 export interface EndpointDefinition {
   method: "GET" | "POST" | "PATCH" | "DELETE";
@@ -38,7 +55,9 @@ export interface EndpointDefinition {
   module: string;
   summary: string;
   public: boolean;
+  // @feature:rbac:start
   permission?: PermissionName;
+  // @feature:rbac:end
   audit: AuditMode;
   auditCapability: "transaction" | "read" | "none";
   cache: CacheMode;
@@ -56,7 +75,9 @@ const definition = (
   cache: CacheMode,
   rateLimit: RateGroup,
   status: number,
+  // @feature:rbac:start
   permission?: PermissionName,
+  // @feature:rbac:end
 ): EndpointDefinition => ({
   method,
   path,
@@ -68,7 +89,9 @@ const definition = (
   cache,
   rateLimit,
   status,
+  // @feature:rbac:start
   ...(permission ? { permission } : {}),
+  // @feature:rbac:end
 });
 
 export const endpointRegistry = {
@@ -144,6 +167,7 @@ export const endpointRegistry = {
     "public",
     200,
   ),
+  // @feature:auth:start
   "auth.register": definition(
     "POST",
     "/api/auth/register",
@@ -209,7 +233,9 @@ export const endpointRegistry = {
     "read",
     "internal",
     200,
+    // @feature:rbac:start
     "manage_users",
+    // @feature:rbac:end
   ),
   "user.get": definition(
     "GET",
@@ -221,7 +247,9 @@ export const endpointRegistry = {
     "read",
     "internal",
     200,
+    // @feature:rbac:start
     "manage_users",
+    // @feature:rbac:end
   ),
   "user.create": definition(
     "POST",
@@ -233,7 +261,9 @@ export const endpointRegistry = {
     "off",
     "internal",
     201,
+    // @feature:rbac:start
     "manage_users",
+    // @feature:rbac:end
   ),
   "user.update": definition(
     "PATCH",
@@ -245,7 +275,9 @@ export const endpointRegistry = {
     "off",
     "internal",
     200,
+    // @feature:rbac:start
     "manage_users",
+    // @feature:rbac:end
   ),
   "user.delete": definition(
     "DELETE",
@@ -257,8 +289,12 @@ export const endpointRegistry = {
     "off",
     "internal",
     204,
+    // @feature:rbac:start
     "manage_users",
+    // @feature:rbac:end
   ),
+  // @feature:auth:end
+  // @feature:rbac:start
   "role.list": definition(
     "GET",
     "/api/roles",
@@ -391,6 +427,8 @@ export const endpointRegistry = {
     204,
     "manage_permissions",
   ),
+  // @feature:rbac:end
+  // @feature:uploads:start
   "upload.create": definition(
     "POST",
     "/api/upload",
@@ -401,7 +439,9 @@ export const endpointRegistry = {
     "off",
     "internal",
     201,
+    // @feature:rbac:start
     "manage_uploads",
+    // @feature:rbac:end
   ),
   "upload.get": definition(
     "GET",
@@ -413,8 +453,12 @@ export const endpointRegistry = {
     "read",
     "internal",
     200,
+    // @feature:rbac:start
     "manage_uploads",
+    // @feature:rbac:end
   ),
+  // @feature:uploads:end
+  // @feature:notifications:start
   "notification.create": definition(
     "POST",
     "/api/notifications",
@@ -425,7 +469,9 @@ export const endpointRegistry = {
     "off",
     "internal",
     201,
+    // @feature:rbac:start
     "manage_notifications",
+    // @feature:rbac:end
   ),
   "notification.list": definition(
     "GET",
@@ -460,6 +506,7 @@ export const endpointRegistry = {
     "internal",
     200,
   ),
+  // @feature:notifications:end
 } as const satisfies Record<string, EndpointDefinition>;
 
 export type EndpointId = keyof typeof endpointRegistry;
@@ -467,6 +514,7 @@ export const ENDPOINT_ID_METADATA = Symbol("endpoint-id");
 const responseTypes: Partial<
   Record<EndpointId, { type: Type<unknown>; list?: true }>
 > = {
+  // @feature:auth:start
   "auth.register": { type: AuthUserResponseDto },
   "auth.login": { type: AuthResponseDto },
   "auth.refresh": { type: AuthResponseDto },
@@ -475,6 +523,8 @@ const responseTypes: Partial<
   "user.get": { type: UserResponseDto },
   "user.create": { type: UserResponseDto },
   "user.update": { type: UserResponseDto },
+  // @feature:auth:end
+  // @feature:rbac:start
   "role.list": { type: RoleResponseDto, list: true },
   "role.get": { type: RoleResponseDto },
   "role.create": { type: RoleResponseDto },
@@ -484,11 +534,16 @@ const responseTypes: Partial<
   "permission.get": { type: PermissionResponseDto },
   "permission.create": { type: PermissionResponseDto },
   "permission.update": { type: PermissionResponseDto },
+  // @feature:rbac:end
+  // @feature:uploads:start
   "upload.create": { type: UploadResponseDto },
   "upload.get": { type: UploadResponseDto },
+  // @feature:uploads:end
+  // @feature:notifications:start
   "notification.create": { type: NotificationResponseDto },
   "notification.list": { type: NotificationResponseDto, list: true },
   "notification.read": { type: NotificationResponseDto },
+  // @feature:notifications:end
 };
 export const Endpoint = (id: EndpointId): MethodDecorator => {
   const response = responseTypes[id];
@@ -499,6 +554,7 @@ export const Endpoint = (id: EndpointId): MethodDecorator => {
     ApiResponse({
       status: endpointRegistry[id].status,
       description: endpointRegistry[id].summary,
+      // @feature:notifications:start
       ...(id === "notification.list"
         ? {
             headers: {
@@ -510,6 +566,7 @@ export const Endpoint = (id: EndpointId): MethodDecorator => {
             },
           }
         : {}),
+      // @feature:notifications:end
       ...(response
         ? {
             schema: {
@@ -551,14 +608,17 @@ type PolicyOverride = Partial<
 >;
 const allowedProperties = new Set(["audit", "cache", "rateLimit"]);
 
+function isEndpointId(key: string): key is EndpointId {
+  return Object.hasOwn(endpointRegistry, key);
+}
+
 function parseOverrides(raw: string): Map<EndpointId, PolicyOverride> {
   const parsed: unknown = JSON.parse(raw);
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
     throw new Error("ENDPOINT_POLICIES_JSON must be an object");
   const result = new Map<EndpointId, PolicyOverride>();
   for (const [key, value] of Object.entries(parsed)) {
-    if (!Object.hasOwn(endpointRegistry, key))
-      throw new Error(`Unknown endpoint policy: ${key}`);
+    if (!isEndpointId(key)) throw new Error(`Unknown endpoint policy: ${key}`);
     if (!value || typeof value !== "object" || Array.isArray(value))
       throw new Error(`Invalid endpoint policy: ${key}`);
     const override: PolicyOverride = {};
@@ -581,7 +641,7 @@ function parseOverrides(raw: string): Map<EndpointId, PolicyOverride> {
         override.rateLimit = item;
       }
     }
-    result.set(key as EndpointId, override);
+    result.set(key, override);
   }
   return result;
 }
@@ -594,20 +654,22 @@ export class EndpointPolicyService {
     const overrides = parseOverrides(
       config.get("ENDPOINT_POLICIES_JSON", { infer: true }),
     );
-    const entries = Object.entries(endpointRegistry).map(([key, base]) => {
-      const id = key as EndpointId;
-      const policy = { ...base, ...overrides.get(id) } as EndpointDefinition;
+    const entries: Array<readonly [EndpointId, EndpointDefinition]> = [];
+    for (const key of Object.keys(endpointRegistry)) {
+      if (!isEndpointId(key)) continue;
+      const base: EndpointDefinition = endpointRegistry[key];
+      const policy: EndpointDefinition = { ...base, ...overrides.get(key) };
       if (policy.cache === "read" && policy.method !== "GET")
-        throw new Error(`Cache is only valid for GET: ${id}`);
+        throw new Error(`Cache is only valid for GET: ${key}`);
       if (
         policy.audit === "required" &&
         policy.auditCapability !== "transaction"
       )
-        throw new Error(`Required GET audit producer missing: ${id}`);
+        throw new Error(`Required GET audit producer missing: ${key}`);
       if (policy.audit !== "none" && policy.auditCapability === "none")
-        throw new Error(`Missing audit producer: ${id}`);
-      return [id, policy] as const;
-    });
+        throw new Error(`Missing audit producer: ${key}`);
+      entries.push([key, policy] as const);
+    }
     this.policies = new Map(entries);
   }
 

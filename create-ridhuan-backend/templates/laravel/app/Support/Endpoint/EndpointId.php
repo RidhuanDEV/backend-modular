@@ -12,6 +12,7 @@ enum EndpointId: string
     case docs_spec = 'docs.spec';
     case docs_moduleSpec = 'docs.moduleSpec';
     case docs_ui = 'docs.ui';
+    // @feature:auth:start
     case auth_register = 'auth.register';
     case auth_login = 'auth.login';
     case auth_refresh = 'auth.refresh';
@@ -22,6 +23,8 @@ enum EndpointId: string
     case user_create = 'user.create';
     case user_update = 'user.update';
     case user_delete = 'user.delete';
+    // @feature:auth:end
+    // @feature:rbac:start
     case role_list = 'role.list';
     case role_get = 'role.get';
     case role_create = 'role.create';
@@ -33,10 +36,15 @@ enum EndpointId: string
     case permission_create = 'permission.create';
     case permission_update = 'permission.update';
     case permission_delete = 'permission.delete';
+    // @feature:rbac:end
+    // @feature:uploads:start
     case upload_create = 'upload.create';
     case upload_get = 'upload.get';
+    // @feature:uploads:end
+    // @feature:notifications:start
     case notification_create = 'notification.create';
     case notification_list = 'notification.list';
     case notification_read = 'notification.read';
     case notification_stream = 'notification.stream';
+    // @feature:notifications:end
 }

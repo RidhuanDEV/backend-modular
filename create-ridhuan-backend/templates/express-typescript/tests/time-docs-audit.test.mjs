@@ -41,8 +41,12 @@ test("every registered endpoint appears once in generated OpenAPI", async () => 
   );
   assert.equal(ids.length, Object.keys(endpointRegistry).length);
   assert.equal(new Set(ids).size, ids.length);
+  // @feature:uploads:start
   assert.ok(ids.includes("upload.create"));
+  // @feature:uploads:end
+  // @feature:auth:start
   assert.ok(spec.paths["/api/users/{id}"].patch.requestBody);
+  // @feature:auth:end
 });
 
 test("module OpenAPI route contains only its module", async () => {
@@ -50,20 +54,25 @@ test("module OpenAPI route contains only its module", async () => {
   const server = app.listen(0);
   try {
     const base = "http://127.0.0.1:" + server.address().port;
-    const response = await fetch(base + "/docs/specs/user.json");
+    const target = { module: "docs" };
+    // @feature:auth:start
+    target.module = "user";
+    // @feature:auth:end
+    const response = await fetch(`${base}/docs/specs/${target.module}.json`);
     assert.equal(response.status, 200);
     const spec = await response.json();
     const ids = Object.values(spec.paths).flatMap((path) =>
       Object.values(path).map((operation) => operation.operationId),
     );
     assert.ok(ids.length > 0);
-    assert.ok(ids.every((id) => id.startsWith("user.")));
+    assert.ok(ids.every((id) => id.startsWith(`${target.module}.`)));
     assert.equal((await fetch(base + "/docs/specs/missing.json")).status, 404);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
 });
 
+// @feature:audit:start
 test("audit snapshot redacts secrets recursively and preserves actor identity", async () => {
   const { auditLogRepository } =
     await import("../dist/core/audit/audit-log.repository.js");
@@ -94,7 +103,9 @@ test("audit snapshot redacts secrets recursively and preserves actor identity", 
   assert.equal(written.before.nested[0].apiKey, "[REDACTED]");
   assert.equal(written.before.nested[0].safe, "visible");
 });
+// @feature:audit:end
 
+// @feature:audit && auth:start
 test("audit modes enforce required, queue optional, and skip none", async () => {
   const { auditLogRepository } =
     await import("../dist/core/audit/audit-log.repository.js");
@@ -157,3 +168,4 @@ test("audit modes enforce required, queue optional, and skip none", async () => 
     auditLogRepository.create = original;
   }
 });
+// @feature:audit && auth:end

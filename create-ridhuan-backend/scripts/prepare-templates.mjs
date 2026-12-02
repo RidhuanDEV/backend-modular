@@ -251,6 +251,10 @@ for (const [id, descriptor] of Object.entries(descriptors)) {
       throw new Error(`${id}: required snapshot path absent: ${path}`);
     for (const file of matching) if (!unsafe.test(file)) selected.add(file);
   }
+  // Include optional dynamic feature manifest when present in the submodule.
+  if (tracked.has("template-features.json")) {
+    selected.add("template-features.json");
+  }
   for (const file of [...selected].sort()) {
     // A live nested .gitattributes would re-encode snapshot files on checkout and break their LF checksums.
     const output = file.replace(/(^|\/)\.(gitignore|gitattributes)$/, "$1$2.template");
@@ -269,6 +273,40 @@ for (const [id, descriptor] of Object.entries(descriptors)) {
       }
     }
     await writeFile(join(target, output), normalized);
+    if (selected.has("template-features.json") && !bytes.includes(0)) {
+      const text = normalized.toString("utf8");
+      if (text.includes("@feature:")) {
+        const stack = [];
+        const lines = text.split("\n");
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i];
+          const start = /^\s*(?:\/\/|#|--|\/\*|<!--)\s*@feature:([A-Za-z0-9_!&|\s-]+):start(?:\s*(?:\*\/|-->))?\s*$/.exec(line);
+          if (start) { stack.push({ expr: start[1].trim(), inElse: false }); continue; }
+          const el = /^\s*(?:\/\/|#|--|\/\*|<!--)\s*@feature:([A-Za-z0-9_!&|\s-]+):else(?:\s*(?:\*\/|-->))?\s*$/.exec(line);
+          if (el) {
+            const top = stack[stack.length - 1];
+            if (!top || top.expr !== el[1].trim() || top.inElse)
+              throw new Error(`${id}: mismatched @feature:${el[1].trim()}:else in ${file}:${i + 1}`);
+            top.inElse = true;
+            continue;
+          }
+          const end = /^\s*(?:\/\/|#|--|\/\*|<!--)\s*@feature:([A-Za-z0-9_!&|\s-]+):end(?:\s*(?:\*\/|-->))?\s*$/.exec(line);
+          if (end) {
+            const top = stack.pop();
+            if (!top || top.expr !== end[1].trim())
+              throw new Error(`${id}: mismatched @feature:${end[1].trim()}:end in ${file}:${i + 1}`);
+          }
+        }
+        if (stack.length > 0)
+          throw new Error(`${id}: unclosed @feature:${stack[stack.length - 1].expr}:start in ${file}`);
+      }
+    }
+  }
+  if (selected.has("template-features.json")) {
+    const manifestJson = JSON.parse(await readFile(join(target, "template-features.json"), "utf8"));
+    if (manifestJson.schemaVersion !== 1 || !manifestJson.features || typeof manifestJson.features !== "object") {
+      throw new Error(`${id}: invalid template-features.json schema`);
+    }
   }
   // Compose bind-mounts missing host files as empty directories, which breaks container
   // startup at runtime; fail here instead when a referenced script is not in the snapshot.

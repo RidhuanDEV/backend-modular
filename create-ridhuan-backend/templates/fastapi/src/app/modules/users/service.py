@@ -7,15 +7,9 @@ from sqlalchemy.sql.elements import ColumnElement
 from app.core.clock import now
 from app.core.context import Context
 from app.core.errors import ApiError
-from app.core.runtime import Runtime
 from app.core.security import passwords
-from app.modules.roles.repository import (
-    SystemPermissionHolders,
-    revoke_user_sessions,
-    role_within_actor,
-)
 from app.modules.users.models import User
-from app.modules.users.repository import user_by_id
+from app.modules.users.repository import revoke_user_sessions, user_by_id
 from app.modules.users.schemas import (
     CreateUser,
     Pagination,
@@ -27,19 +21,42 @@ from app.modules.users.schemas import (
     public_user,
 )
 
+# isort: off
+# @feature:redis:start
+from app.core.runtime import Runtime
 
-async def get_user(ctx: Context, id: UUID, run: Runtime) -> UserResponse:
+# @feature:redis:end
+# @feature:rbac:start
+from app.modules.roles.repository import (
+    SystemPermissionHolders,
+    role_within_actor,
+)
+# @feature:rbac:end
+# isort: on
+
+
+async def get_user(
+    ctx: Context,
+    id: UUID,
+    # @feature:redis:start
+    run: Runtime,
+    # @feature:redis:end
+) -> UserResponse:
+    # @feature:redis:start
     key = await run.cache.key(ctx.session, f"user:{id}")
     if ctx.policy.cache == "read":
         cached = await run.cache.get(key, UserResponse)
         if cached:
             return cached
+    # @feature:redis:end
     user = await user_by_id(ctx.session, id)
     if user is None:
         raise ApiError(404, "User not found")
     response = public_user(user)
+    # @feature:redis:start
     if ctx.policy.cache == "read":
         await run.cache.set(key, response)
+    # @feature:redis:end
     return response
 
 
@@ -82,12 +99,16 @@ async def list_users(ctx: Context, query: UserQuery) -> UserList:
 
 
 async def create(ctx: Context, dto: CreateUser) -> UserResponse:
+    # @feature:rbac:start
     role = await role_within_actor(ctx.session, ctx.require_actor(), dto.roleId)
+    # @feature:rbac:end
     user = User(
         email=str(dto.email),
         password_hash=await ctx.work.run(passwords.hash, dto.password),
+        # @feature:rbac:start
         role_id=role.id,
         role=role,
+        # @feature:rbac:end
     )
     ctx.session.add(user)
     await ctx.session.flush()
@@ -100,8 +121,11 @@ async def update_user(ctx: Context, id: UUID, dto: UpdateUser) -> UserResponse:
     user = await user_by_id(ctx.session, id, lock=True)
     if user is None:
         raise ApiError(404, "User not found")
+    # @feature:rbac:start
     await role_within_actor(ctx.session, ctx.require_actor(), user.role_id)
+    # @feature:rbac:end
     before = public_user(user)
+    # @feature:rbac:start
     if dto.roleId is not None and dto.roleId != user.role_id:
         next_role = await role_within_actor(
             ctx.session, ctx.require_actor(), dto.roleId
@@ -111,6 +135,7 @@ async def update_user(ctx: Context, id: UUID, dto: UpdateUser) -> UserResponse:
         user.role_id = dto.roleId
         await holders.check()
         await revoke_user_sessions(ctx.session, id)
+    # @feature:rbac:end
     if dto.email is not None:
         user.email = str(dto.email)
     await ctx.session.flush()
@@ -126,10 +151,14 @@ async def delete_user(ctx: Context, id: UUID) -> None:
     user = await user_by_id(ctx.session, id, lock=True)
     if user is None:
         raise ApiError(404, "User not found")
+    # @feature:rbac:start
     await role_within_actor(ctx.session, actor, user.role_id)
     holders = await SystemPermissionHolders(ctx.session).lock()
+    # @feature:rbac:end
     before = public_user(user)
     user.deleted_at = now()
+    # @feature:rbac:start
     await holders.check()
+    # @feature:rbac:end
     await revoke_user_sessions(ctx.session, id)
     await ctx.commit(id, before=before)

@@ -7,9 +7,11 @@ import sys
 
 def main() -> None:
     environment = os.environ.copy()
+    # @feature:auth:start
     environment.setdefault(
         "JWT_SECRET", "verification-only-secret-that-is-never-used-for-deployment"
     )
+    # @feature:auth:end
     commands = (
         [sys.executable, "-m", "ruff", "check", "."],
         [sys.executable, "-m", "ruff", "format", "--check", "."],

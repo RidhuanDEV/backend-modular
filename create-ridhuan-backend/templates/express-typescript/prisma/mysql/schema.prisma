@@ -8,6 +8,7 @@ datasource db {
   provider = "mysql"
 }
 
+// @feature:rbac:start
 // ─────────────────────────────────────────
 // RBAC MODELS
 // ─────────────────────────────────────────
@@ -42,7 +43,9 @@ model RolePermission {
 
   @@id([roleId, permissionId])
 }
+// @feature:rbac:end
 
+// @feature:auth:start
 // ─────────────────────────────────────────
 // CORE MODELS
 // ─────────────────────────────────────────
@@ -51,7 +54,9 @@ model User {
   id       String  @id @default(uuid()) @db.Char(36)
   email    String  @unique @db.VarChar(255)
   password String @db.VarChar(255)
+  // @feature:rbac:start
   roleId   String @db.Char(36)
+  // @feature:rbac:end
 
   // Soft delete
   deletedAt DateTime? @db.DateTime(3)
@@ -60,18 +65,32 @@ model User {
   updatedAt DateTime @updatedAt @db.DateTime(3)
 
   // Relations
+  // @feature:rbac:start
   role          Role           @relation(fields: [roleId], references: [id])
+  // @feature:rbac:end
+  // @feature:audit:start
   activityLogs  ActivityLog[]
+  // @feature:audit:end
+  // @feature:uploads:start
   uploadedFiles StoredFile[]
+  // @feature:uploads:end
   refreshFamilies RefreshFamily[]
+  // @feature:notifications:start
   notificationCounter NotificationCounter?
+  // @feature:notifications:end
   refreshTokens RefreshToken[]
+  // @feature:notifications:start
   receivedNotifications Notification[] @relation("NotificationRecipient")
   sentNotifications Notification[] @relation("NotificationActor")
+  // @feature:notifications:end
 
+  // @feature:rbac:start
   @@index([roleId])
+  // @feature:rbac:end
 }
+// @feature:auth:end
 
+// @feature:notifications:start
 enum NotificationEmailStatus {
   NOT_REQUESTED
   PENDING
@@ -81,7 +100,9 @@ enum NotificationEmailStatus {
 
 model Notification {
   sequence BigInt
+  // @feature:email-worker:start
   emailJob EmailJob?
+  // @feature:email-worker:end
   @@unique([recipientId, sequence])
   id String @id @default(uuid()) @db.Char(36)
   recipientId String @db.Char(36)
@@ -95,7 +116,9 @@ model Notification {
   actor User? @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
   @@index([recipientId, createdAt, id])
 }
+// @feature:notifications:end
 
+// @feature:audit:start
 // ─────────────────────────────────────────
 // AUDIT
 // ─────────────────────────────────────────
@@ -114,7 +137,9 @@ model ActivityLog {
 
   createdAt DateTime @default(now()) @db.DateTime(3)
 
+  // @feature:auth:start
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  // @feature:auth:end
 
   @@index([module, entityId, createdAt])
   @@index([userId, createdAt])
@@ -122,7 +147,9 @@ model ActivityLog {
   @@index([createdAt])
   @@map("CrudAuditLog")
 }
+// @feature:audit:end
 
+// @feature:uploads:start
 model StoredFile {
   id           String @id @default(uuid()) @db.Char(36)
   storage      String @db.VarChar(16)
@@ -137,7 +164,9 @@ model StoredFile {
 
   @@index([uploaderId, createdAt])
 }
+// @feature:uploads:end
 
+// @feature:auth:start
 model RefreshToken {
   id        String    @id @default(uuid()) @db.Char(36)
   tokenHash String    @unique @db.Char(64)
@@ -164,13 +193,17 @@ model RefreshFamily {
   tokens RefreshToken[]
   @@index([expiresAt, revokedAt])
 }
+// @feature:auth:end
 
+// @feature:notifications:start
 model NotificationCounter {
   recipientId String @id @db.Char(36)
   sequence BigInt @default(0)
   recipient User @relation(fields: [recipientId], references: [id], onDelete: Cascade)
 }
+// @feature:notifications:end
 
+// @feature:email-worker:start
 model EmailJob {
   id String @id @default(uuid()) @db.Char(36)
   notificationId String @unique @db.Char(36)
@@ -187,3 +220,4 @@ model EmailJob {
   notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
   @@index([status, availableAt, leaseUntil])
 }
+// @feature:email-worker:end

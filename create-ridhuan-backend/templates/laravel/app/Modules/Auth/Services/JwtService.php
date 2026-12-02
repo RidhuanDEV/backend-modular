@@ -27,7 +27,9 @@ final class JwtService
                 'sub' => $user->id,
                 'id' => $user->id,
                 'email' => $user->email,
+                // @feature:rbac:start
                 'roleId' => $user->role_id,
+                // @feature:rbac:end
                 'iss' => Settings::string('backend.jwt.issuer'),
                 'aud' => Settings::string('backend.jwt.audience'),
                 'iat' => $now,

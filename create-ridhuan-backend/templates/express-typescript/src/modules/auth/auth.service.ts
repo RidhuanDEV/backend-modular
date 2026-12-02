@@ -3,27 +3,42 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { AuthRepository } from "./auth.repository.js";
 import { signToken } from "../../core/auth/jwt.service.js";
 import { HttpError } from "../../core/errors/http-error.js";
+// @feature:audit:start
 import { auditService } from "../../core/audit/audit.service.js";
-import { prisma } from "../../config/prisma.js";
-import { env } from "../../config/env.js";
 import { AuditAction } from "../../constants/audit.constants.js";
 import { AUTH_MODULE, USER_MODULE } from "../../constants/modules.constants.js";
+// @feature:audit:end
+import { prisma } from "../../config/prisma.js";
+import { env } from "../../config/env.js";
 import type { RegisterDto, LoginDto } from "./auth.schema.js";
-import type { User } from "@prisma/client";
+import type { Prisma, User } from "@prisma/client";
 import type { AuthUserResponseDto } from "./dto/auth-user-response.dto.js";
 
 import { lockRefreshFamily } from "../../core/auth/refresh-family.js";
 
 const SALT_ROUNDS = 12;
+// @feature:rbac:start
 const DEFAULT_ROLE = "user";
+// @feature:rbac:end
 const DAY_MS = 24 * 60 * 60 * 1000;
 const repository = new AuthRepository();
+
+const transactionRunner = {
+  run: <T>(
+    operation: (tx: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> => prisma.$transaction(operation),
+};
+// @feature:audit:start
+transactionRunner.run = (operation) => auditService.transaction(operation);
+// @feature:audit:end
 
 function toAuthUserResponse(user: User): AuthUserResponseDto {
   return {
     id: user.id,
     email: user.email,
+    // @feature:rbac:start
     roleId: user.roleId,
+    // @feature:rbac:end
     createdAt: user.createdAt.toISOString(),
     updatedAt: user.updatedAt.toISOString(),
   };
@@ -55,40 +70,46 @@ function dummyPasswordHash(): Promise<string> {
 }
 
 export class AuthService {
-  async register(dto: RegisterDto, requestId?: string) {
+  async register(dto: RegisterDto, _requestId?: string) {
     const exists = await repository.emailExists(dto.email);
     if (exists) {
       throw HttpError.conflict("Email already registered");
     }
 
+    // @feature:rbac:start
     const defaultRole = await repository.findRoleByName(DEFAULT_ROLE);
     if (!defaultRole) {
       throw HttpError.internal(
         "Default role not found. Please seed the database.",
       );
     }
+    // @feature:rbac:end
 
     const hashedPassword = await bcrypt.hash(dto.password, SALT_ROUNDS);
 
-    const user = await auditService.transaction(async (tx) => {
+    const user = await transactionRunner.run(async (tx) => {
       const created = await repository.createUser(
         {
           email: dto.email,
           password: hashedPassword,
+          // @feature:rbac:start
           roleId: defaultRole.id,
+          // @feature:rbac:end
         },
         tx,
       );
 
+      // @feature:audit:start
       await auditService.persist({
         action: AuditAction.REGISTER,
         module: USER_MODULE,
         entityId: created.id,
         userId: created.id,
         after: created,
-        requestId,
+        requestId: _requestId,
         trx: tx,
       });
+      // @feature:audit:end
 
       return created;
     });
@@ -96,7 +117,7 @@ export class AuthService {
     return toAuthUserResponse(user);
   }
 
-  async login(dto: LoginDto, requestId?: string) {
+  async login(dto: LoginDto, _requestId?: string) {
     const user = await repository.findByEmail(dto.email);
     const isMatch = await bcrypt.compare(
       dto.password,
@@ -109,12 +130,14 @@ export class AuthService {
     const token = signToken({
       id: user.id,
       email: user.email,
+      // @feature:rbac:start
       roleId: user.roleId,
+      // @feature:rbac:end
     });
     const refreshToken = createRefreshToken();
     const now = new Date();
 
-    await auditService.transaction(async (tx) => {
+    await transactionRunner.run(async (tx) => {
       const familyId = randomUUID();
       const expiresAt = new Date(
         now.getTime() + env.REFRESH_TOKEN_ABSOLUTE_DAYS * DAY_MS,
@@ -130,14 +153,16 @@ export class AuthService {
           expiresAt: idleExpiry(now, expiresAt),
         },
       });
+      // @feature:audit:start
       await auditService.persist({
         action: AuditAction.LOGIN,
         module: AUTH_MODULE,
         userId: user.id,
         after: { email: user.email },
-        requestId,
+        requestId: _requestId,
         trx: tx,
       });
+      // @feature:audit:end
     });
 
     return { token, refreshToken };
@@ -145,7 +170,7 @@ export class AuthService {
 
   async refresh(
     rawRefreshToken: string,
-    requestId?: string,
+    _requestId?: string,
   ): Promise<{ token: string; refreshToken: string }> {
     const stored = await prisma.refreshToken.findUnique({
       where: { tokenHash: hashRefreshToken(rawRefreshToken) },
@@ -153,7 +178,7 @@ export class AuthService {
     if (!stored)
       throw HttpError.unauthorized("Invalid or expired refresh token");
     const nextRefreshToken = createRefreshToken();
-    const result = await auditService.transaction(async (tx) => {
+    const result = await transactionRunner.run(async (tx) => {
       const family = await lockRefreshFamily(tx, stored.familyId);
       const now = new Date();
       const session = await tx.refreshToken.findUnique({
@@ -161,10 +186,12 @@ export class AuthService {
         include: { user: true },
       });
       if (!family || !session) return undefined;
+      // @feature:audit:start
       const before = {
         expiresAt: family.expiresAt.toISOString(),
         revoked: Boolean(family.revokedAt),
       };
+      // @feature:audit:end
       if (
         family.revokedAt ||
         family.expiresAt <= now ||
@@ -180,6 +207,7 @@ export class AuthService {
           where: { familyId: family.id, revokedAt: null },
           data: { revokedAt: now },
         });
+        // @feature:audit:start
         await auditService.persist({
           action: AuditAction.REPLAY,
           module: AUTH_MODULE,
@@ -187,9 +215,10 @@ export class AuthService {
           userId: family.userId,
           before,
           after: { expiresAt: before.expiresAt, revoked: true },
-          requestId,
+          requestId: _requestId,
           trx: tx,
         });
+        // @feature:audit:end
         return undefined;
       }
       // Rotation never extends the family: its expiry is the absolute lifetime.
@@ -205,6 +234,7 @@ export class AuthService {
           expiresAt: idleExpiry(now, family.expiresAt),
         },
       });
+      // @feature:audit:start
       await auditService.persist({
         action: AuditAction.REFRESH,
         module: AUTH_MODULE,
@@ -212,9 +242,10 @@ export class AuthService {
         userId: family.userId,
         before,
         after: { expiresAt: before.expiresAt, revoked: false },
-        requestId,
+        requestId: _requestId,
         trx: tx,
       });
+      // @feature:audit:end
       return session.user;
     });
     if (!result)
@@ -223,30 +254,38 @@ export class AuthService {
       token: signToken({
         id: result.id,
         email: result.email,
+        // @feature:rbac:start
         roleId: result.roleId,
+        // @feature:rbac:end
       }),
       refreshToken: nextRefreshToken,
     };
   }
 
-  async logout(rawRefreshToken: string, requestId?: string): Promise<void> {
+  async logout(rawRefreshToken: string, _requestId?: string): Promise<void> {
     const stored = await prisma.refreshToken.findUnique({
       where: { tokenHash: hashRefreshToken(rawRefreshToken) },
     });
     if (!stored) {
+      // @feature:audit:start
       auditService.noLogoutMutation();
+      // @feature:audit:end
       return;
     }
-    await auditService.transaction(async (tx) => {
+    await transactionRunner.run(async (tx) => {
       const family = await lockRefreshFamily(tx, stored.familyId);
       if (!family || family.revokedAt) {
+        // @feature:audit:start
         auditService.noLogoutMutation();
+        // @feature:audit:end
         return;
       }
+      // @feature:audit:start
       const before = {
         expiresAt: family.expiresAt.toISOString(),
         revoked: false,
       };
+      // @feature:audit:end
       const revokedAt = new Date();
       await tx.refreshFamily.update({
         where: { id: family.id },
@@ -256,6 +295,7 @@ export class AuthService {
         where: { familyId: family.id, revokedAt: null },
         data: { revokedAt },
       });
+      // @feature:audit:start
       await auditService.persist({
         action: AuditAction.LOGOUT,
         module: AUTH_MODULE,
@@ -263,9 +303,10 @@ export class AuthService {
         userId: family.userId,
         before,
         after: { expiresAt: before.expiresAt, revoked: true },
-        requestId,
+        requestId: _requestId,
         trx: tx,
       });
+      // @feature:audit:end
     });
   }
 

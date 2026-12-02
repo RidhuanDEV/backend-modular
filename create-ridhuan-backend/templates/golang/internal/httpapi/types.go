@@ -7,8 +7,12 @@ import (
 
 	"github.com/RidhuanDEV/golang-backend/internal/fault"
 	"github.com/RidhuanDEV/golang-backend/internal/model"
+	// @feature:uploads:start
 	"github.com/danielgtaylor/huma/v2"
+	// @feature:uploads:end
+	// @feature:audit || notifications:start
 	"github.com/google/uuid"
+	// @feature:audit || notifications:end
 )
 
 type Empty struct{}
@@ -23,38 +27,41 @@ type Failure struct {
 	Errors  []string `json:"errors"`
 }
 type Pagination = model.Pagination
+
+// @feature:auth:start
 type User = model.User
 type AuthUser = AuthUserResponse
+type Token = TokenResponse
+type Credentials = model.Credentials
+type CreateUserBody = model.CreateUserBody
+type UpdateUserBody = model.UpdateUserBody
+
+// @feature:auth:end
+
+// @feature:rbac:start
 type UserRole = model.UserRole
 type NamedPermission = model.NamedPermission
 type Role = model.Role
 type RolePermission = model.RolePermission
 type Permission = model.Permission
-type StoredFile = model.StoredFile
-type Token = TokenResponse
-type Status = model.Status
 type NameBody = model.NameBody
-type Credentials = model.Credentials
-type CreateUserBody = model.CreateUserBody
-type UpdateUserBody = model.UpdateUserBody
 type PermissionAssignment = model.PermissionAssignment
+
+// @feature:rbac:end
+
+// @feature:uploads:start
+type StoredFile = model.StoredFile
+
+// @feature:uploads:end
+
+type Status = model.Status
+
 type IDInput struct {
 	ID string `path:"id" format:"uuid"`
 }
+
+// @feature:rbac:start
 type NamedInput struct{ Body NameBody }
-type CredentialsInput struct{ Body Credentials }
-type RefreshInput struct {
-	Body struct {
-		// Optional so cookie mode can read the httpOnly cookie instead; the handler enforces presence.
-		RefreshToken string `json:"refreshToken,omitempty" required:"false" minLength:"1"`
-	}
-}
-type RegisterInput struct {
-	Body struct {
-		Email    string `json:"email" format:"email"`
-		Password string `json:"password" minLength:"6" maxLength:"72"`
-	}
-}
 type RoleInput struct {
 	Body struct {
 		Name string `json:"name" minLength:"1" maxLength:"64"`
@@ -72,11 +79,6 @@ type UpdatePermissionInput struct {
 		Name *string `json:"name,omitempty" minLength:"1" maxLength:"128"`
 	}
 }
-type UserInput struct{ Body CreateUserBody }
-type UpdateUserInput struct {
-	ID   string `path:"id" format:"uuid"`
-	Body UpdateUserBody
-}
 type UpdateNameInput struct {
 	ID   string `path:"id" format:"uuid"`
 	Body NameBody
@@ -84,6 +86,28 @@ type UpdateNameInput struct {
 type AssignmentInput struct {
 	ID   string `path:"id" format:"uuid"`
 	Body PermissionAssignment
+}
+
+// @feature:rbac:end
+
+// @feature:auth:start
+type CredentialsInput struct{ Body Credentials }
+type RefreshInput struct {
+	Body struct {
+		// Optional so cookie mode can read the httpOnly cookie instead; the handler enforces presence.
+		RefreshToken string `json:"refreshToken,omitempty" required:"false" minLength:"1"`
+	}
+}
+type RegisterInput struct {
+	Body struct {
+		Email    string `json:"email" format:"email"`
+		Password string `json:"password" minLength:"6" maxLength:"72"`
+	}
+}
+type UserInput struct{ Body CreateUserBody }
+type UpdateUserInput struct {
+	ID   string `path:"id" format:"uuid"`
+	Body UpdateUserBody
 }
 type UserListInput struct {
 	Page    int    `query:"page" default:"1" minimum:"1"`
@@ -93,9 +117,15 @@ type UserListInput struct {
 	Search  string `query:"search"`
 	Fields  string `query:"fields"`
 }
+
+// @feature:auth:end
+
+// @feature:uploads:start
 type UploadInput struct {
 	RawBody huma.MultipartFormFiles[UploadForm]
 }
+
+// @feature:uploads:end
 
 type APIError struct {
 	Success bool     `json:"success"`
@@ -148,6 +178,8 @@ func writeError(w http.ResponseWriter, err error) {
 	writeJSON(w, apiErr.Status, Failure{false, apiErr.Message, apiErr.Errors})
 }
 func ok[T any](data T) Success[T] { return Success[T]{Success: true, Data: data} }
+
+// @feature:audit || notifications:start
 func validUUID(v string) error {
 	if _, err := uuid.Parse(v); err != nil {
 		return badRequest("Invalid UUID")
@@ -155,9 +187,14 @@ func validUUID(v string) error {
 	return nil
 }
 
+// @feature:audit || notifications:end
+
+// @feature:uploads:start
 type UploadForm struct {
 	File huma.FormFile `form:"file" required:"true"`
 }
+
+// @feature:uploads:end
 type ModuleInput struct {
 	Module string `path:"module" minLength:"1"`
 }

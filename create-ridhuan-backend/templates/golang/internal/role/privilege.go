@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/RidhuanDEV/golang-backend/internal/audit"
 	"github.com/RidhuanDEV/golang-backend/internal/db/sqlc"
 	"github.com/RidhuanDEV/golang-backend/internal/fault"
+	"github.com/RidhuanDEV/golang-backend/internal/model"
 )
 
 // RootRole is the seeded administrator role. Access is decided by RBAC
@@ -24,7 +24,17 @@ var SystemRoles = []string{RootRole, DefaultRole}
 // SystemPermissions are checked by name on routes. Renaming or deleting one
 // would let a permission manager mint access it was never granted. The
 // registry test keeps this list in sync with every endpoint permission.
-var SystemPermissions = []string{"manage_users", "manage_roles", "manage_permissions", "manage_uploads", "manage_notifications"}
+var SystemPermissions = []string{
+	"manage_users",
+	"manage_roles",
+	"manage_permissions",
+	// @feature:uploads:start
+	"manage_uploads",
+	// @feature:uploads:end
+	// @feature:notifications:start
+	"manage_notifications",
+	// @feature:notifications:end
+}
 
 // NotSystemName rejects creating, renaming or deleting a system role or permission.
 func NotSystemName(names []string, kind, name string) error {
@@ -38,7 +48,7 @@ func NotSystemName(names []string, kind, name string) error {
 // grant, assign or manage permissions it already holds. Route permissions
 // (manage_users, manage_roles) decide who may call an endpoint; this decides
 // what they may hand out through it.
-func PermissionsWithinActor(ctx context.Context, q sqlc.Querier, actor *audit.Actor, permissionIDs []string) error {
+func PermissionsWithinActor(ctx context.Context, q sqlc.Querier, actor *model.Actor, permissionIDs []string) error {
 	if len(permissionIDs) == 0 {
 		return nil
 	}
@@ -58,7 +68,7 @@ func PermissionsWithinActor(ctx context.Context, q sqlc.Querier, actor *audit.Ac
 }
 
 // RoleWithinActor applies PermissionsWithinActor to every permission of roleID.
-func RoleWithinActor(ctx context.Context, q sqlc.Querier, actor *audit.Actor, roleID string) error {
+func RoleWithinActor(ctx context.Context, q sqlc.Querier, actor *model.Actor, roleID string) error {
 	if actor != nil && actor.RoleID == roleID {
 		return nil
 	}

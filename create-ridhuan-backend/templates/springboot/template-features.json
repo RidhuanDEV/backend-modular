@@ -1,0 +1,192 @@
+{
+  "schemaVersion": 1,
+  "features": {
+    "auth": {
+      "requires": [],
+      "files": [
+        "src/main/java/com/example/backend/auth/**",
+        "src/main/java/com/example/backend/users/**",
+        "src/main/java/com/example/backend/platform/security/Access.java",
+        "src/main/java/com/example/backend/platform/cache/**",
+        "src/main/java/com/example/backend/operations/SeedService.java",
+        "src/test/java/com/example/backend/SystemsTest.java"
+      ],
+      "migrations": {
+        "postgresql": [
+          "src/main/resources/db/migration/postgresql/V2__sessions_notifications_outbox.sql"
+        ],
+        "mysql": [
+          "src/main/resources/db/migration/mysql/V2__sessions_notifications_outbox.sql"
+        ]
+      },
+      "dependencies": [],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [
+        "JWT_*",
+        "REFRESH_*",
+        "ADMIN_*",
+        "RATE_AUTH_*"
+      ],
+      "composeServices": [
+        "seeder"
+      ]
+    },
+    "rbac": {
+      "requires": [
+        "auth"
+      ],
+      "files": [
+        "src/main/java/com/example/backend/roles/**",
+        "src/main/java/com/example/backend/permissions/**",
+        "src/test/java/com/example/backend/SystemsTest.java"
+      ],
+      "migrations": {
+        "postgresql": [],
+        "mysql": []
+      },
+      "dependencies": [],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [],
+      "composeServices": []
+    },
+    "audit": {
+      "requires": [],
+      "files": [
+        "src/main/java/com/example/backend/platform/audit/**",
+        "src/test/java/com/example/backend/SystemsTest.java"
+      ],
+      "migrations": {
+        "postgresql": [],
+        "mysql": []
+      },
+      "dependencies": [],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [
+        "CLEANUP_AUDIT_*"
+      ],
+      "composeServices": []
+    },
+    "redis": {
+      "requires": [],
+      "files": [
+        "src/main/java/com/example/backend/platform/cache/**"
+      ],
+      "migrations": {
+        "postgresql": [],
+        "mysql": []
+      },
+      "dependencies": [],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [
+        "REDIS_*",
+        "CACHE_ENABLED",
+        "RATE_LIMIT_STORE"
+      ],
+      "composeServices": [
+        "redis"
+      ]
+    },
+    "uploads": {
+      "requires": [
+        "auth"
+      ],
+      "files": [
+        "src/main/java/com/example/backend/uploads/**",
+        "src/main/java/com/example/backend/platform/storage/**",
+        "scripts/minio.Dockerfile",
+        "src/test/java/com/example/backend/platform/storage/StorageScopeTest.java",
+        "src/test/java/com/example/backend/SystemsTest.java"
+      ],
+      "migrations": {
+        "postgresql": [],
+        "mysql": []
+      },
+      "dependencies": [],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [
+        "UPLOAD_*",
+        "S3_*"
+      ],
+      "composeServices": [
+        "minio",
+        "minio-init"
+      ]
+    },
+    "notifications": {
+      "requires": [
+        "auth"
+      ],
+      "files": [
+        "src/main/java/com/example/backend/notifications/**",
+        "src/main/java/com/example/backend/platform/http/StreamConnection.java",
+        "src/main/java/com/example/backend/platform/http/StreamProtocol.java",
+        "src/main/java/com/example/backend/platform/http/StreamTransport.java",
+        "src/test/java/com/example/backend/platform/http/StreamConnectionTest.java",
+        "src/test/java/com/example/backend/SystemsTest.java"
+      ],
+      "migrations": {
+        "postgresql": [],
+        "mysql": []
+      },
+      "dependencies": [],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [],
+      "composeServices": []
+    },
+    "email-worker": {
+      "requires": [
+        "notifications"
+      ],
+      "files": [
+        "src/main/java/com/example/backend/platform/mail/**",
+        "src/test/java/com/example/backend/SystemsTest.java"
+      ],
+      "migrations": {
+        "postgresql": [
+          "src/main/resources/db/migration/postgresql/V3__outbox_correlation.sql"
+        ],
+        "mysql": [
+          "src/main/resources/db/migration/mysql/V3__outbox_correlation.sql"
+        ]
+      },
+      "dependencies": [],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [
+        "SMTP_*",
+        "EMAIL_*",
+        "MAIL_*"
+      ],
+      "composeServices": [
+        "worker"
+      ]
+    },
+    "otel": {
+      "requires": [],
+      "files": [
+        "src/main/java/com/example/backend/platform/observability/**",
+        "src/main/java/com/example/backend/platform/storage/ObservedStorage.java",
+        "scripts/otel-collector.yaml"
+      ],
+      "migrations": {
+        "postgresql": [],
+        "mysql": []
+      },
+      "dependencies": [],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [
+        "OTEL_*"
+      ],
+      "composeServices": [
+        "otel-collector"
+      ]
+    }
+  }
+}

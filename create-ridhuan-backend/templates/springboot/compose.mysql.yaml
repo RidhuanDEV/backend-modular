@@ -12,12 +12,20 @@ x-runtime: &runtime
     DB_PROVIDER: mysql
     DB_HOST: mysql
     DB_PORT: "3306"
+# @feature:redis:start
     REDIS_URL: redis://redis:6379
+# @feature:redis:end
+# @feature:uploads:start
     S3_ENDPOINT: ${S3_ENDPOINT_DOCKER:-http://minio:9000}
+# @feature:uploads:end
+# @feature:otel:start
     OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318/v1/traces
     OTEL_METRICS_ENDPOINT: http://otel-collector:4318/v1/metrics
+# @feature:otel:end
+# @feature:uploads:start
   volumes:
     - uploads:/app/uploads
+# @feature:uploads:end
   mem_limit: 768m
   stop_grace_period: 35s
   logging: *default-logging
@@ -124,5 +132,7 @@ services:
     mem_limit: 256m
 volumes:
   db-data:
+# @feature:uploads:start
   uploads:
   s3-data:
+# @feature:uploads:end

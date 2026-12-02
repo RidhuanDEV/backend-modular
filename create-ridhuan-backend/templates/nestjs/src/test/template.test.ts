@@ -4,12 +4,16 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import request from "supertest";
 import type { INestApplication } from "@nestjs/common";
+// @feature:auth || audit || redis || uploads || notifications || email-worker:start
 import { ConfigService } from "@nestjs/config";
 import type { AppConfig } from "../config/env.validation";
+// @feature:auth || audit || redis || uploads || notifications || email-worker:end
 import { validateEnvironment } from "../config/env.validation";
 import {
   endpointRegistry,
+  // @feature:auth || audit || uploads:start
   EndpointPolicyService,
+  // @feature:auth || audit || uploads:end
 } from "../common/endpoint/endpoint.registry";
 import { TimeService } from "../platform/time/time.service";
 
@@ -67,6 +71,7 @@ test("provider username and database limits are independent", () => {
   }
 });
 
+// @feature:auth && audit:start
 test("registry rejects missing audit producers and accepts auth transactions", () => {
   const policy = (raw: string) =>
     new EndpointPolicyService(
@@ -87,7 +92,9 @@ test("registry rejects missing audit producers and accepts auth transactions", (
     ),
   );
 });
+// @feature:auth && audit:end
 
+// @feature:redis:start
 test("Redis namespace is explicit and safe for shared servers", () => {
   assert.throws(
     () =>
@@ -100,7 +107,9 @@ test("Redis namespace is explicit and safe for shared servers", () => {
     /REDIS_NAMESPACE/,
   );
 });
+// @feature:redis:end
 
+// @feature:email-worker:start
 test("SMTP supports explicit TLS and validates enabled credentials", () => {
   const base = {
     DATABASE_URL:
@@ -132,6 +141,7 @@ test("SMTP supports explicit TLS and validates enabled credentials", () => {
     /SMTP/,
   );
 });
+// @feature:email-worker:end
 
 test("UTC and IANA time zones represent the same instant", () => {
   const time = new TimeService();
@@ -200,6 +210,7 @@ test("CORS only returns header for allowed origins", async () => {
   assert.equal(noOrigin.status, 200);
 });
 
+// @feature:auth:start
 test("auth boundary rejects unknown request fields and missing bearer token", async () => {
   const bad = await request(app.getHttpServer())
     .post("/api/auth/login")
@@ -215,6 +226,7 @@ test("passwords beyond bcrypt's 72-byte limit are rejected before hashing", asyn
     .send({ email: "long@example.com", password: "é".repeat(37) });
   assert.equal(response.status, 400);
 });
+// @feature:auth:end
 
 test("expected Prisma and body-parser failures are not reported as 500", async () => {
   const { HttpExceptionFilter } =
@@ -291,6 +303,7 @@ test("unexpected failures log the stack server-side without exposing it", async 
   }
 });
 
+// @feature:auth:start
 test("refresh lifetimes default to 30 idle / 90 absolute and are validated", () => {
   const base = {
     DATABASE_URL:
@@ -320,6 +333,7 @@ test("refresh lifetimes default to 30 idle / 90 absolute and are validated", () 
       }),
     );
 });
+// @feature:auth:end
 
 type JsonRecord = Record<string, unknown>;
 function isRecord(value: unknown): value is JsonRecord {
@@ -368,18 +382,27 @@ test("OpenAPI documents error responses and optional defaulted query parameters"
     }
   }
   // Query parameters come from the Swagger CLI plugin, which only runs in nest build.
+  // @feature:auth:start
   const users = child(paths, "/api/users", "get", "responses");
+  // @feature:rbac:start
   for (const code of ["401", "403"]) assert.ok(child(users, code), code);
+  // @feature:rbac:else
+  assert.ok(child(users, "401"), "401");
+  // @feature:rbac:end
   for (const code of ["400", "404"])
     assert.ok(child(paths, "/api/users/{id}", "get", "responses", code), code);
+  // @feature:auth:end
   assert.ok(child(paths, "/ready", "get", "responses", "503"));
   assert.equal(child(paths, "/live", "get", "responses", "401"), undefined);
+  // @feature:auth:start
   assert.equal(
     child(paths, "/api/auth/login", "post", "responses", "403"),
     undefined,
   );
+  // @feature:auth:end
 });
 
+// @feature:auth:start
 test("OpenAPI documents the refresh token cookie transport", async () => {
   const response = await request(app.getHttpServer()).get("/docs/openapi.json");
   const paths = child(response.body, "paths");
@@ -414,7 +437,9 @@ test("OpenAPI documents the refresh token cookie transport", async () => {
     }
   }
 });
+// @feature:auth:end
 
+// @feature:uploads && rbac && audit && redis:start
 test("UploadsService denies cached upload reads after admin demotion and sanitizes originalName", async () => {
   const { UploadsService, sanitizeOriginalName } =
     await import("../modules/uploads/uploads.service");
@@ -497,7 +522,9 @@ test("UploadsService denies cached upload reads after admin demotion and sanitiz
     NotFoundException,
   );
 });
+// @feature:uploads && rbac && audit && redis:end
 
+// @feature:notifications && email-worker:start
 test("Notification DTO and MailService reject CR/LF/NUL headers and block external non-prod SMTP", async () => {
   const { plainToInstance } = await import("class-transformer");
   const { validateSync } = await import("class-validator");
@@ -555,9 +582,12 @@ test("Notification DTO and MailService reject CR/LF/NUL headers and block extern
     /Blocked non-production email/,
   );
 });
+// @feature:notifications && email-worker:end
 
 test("env validation guards malformed DATABASE_URL, UPLOAD_MAX_BYTES ceiling, prod cookie security, and dynamic maxAge", async () => {
+  // @feature:auth:start
   const { RefreshCookie } = await import("../common/http/refresh-cookie");
+  // @feature:auth:end
   const { redactLogValue } =
     await import("../common/observability/json-logger.service");
 
@@ -569,6 +599,7 @@ test("env validation guards malformed DATABASE_URL, UPLOAD_MAX_BYTES ceiling, pr
       }),
     /DATABASE_URL/,
   );
+  // @feature:uploads:start
   assert.throws(
     () =>
       validateEnvironment({
@@ -579,6 +610,8 @@ test("env validation guards malformed DATABASE_URL, UPLOAD_MAX_BYTES ceiling, pr
       }),
     /UPLOAD_MAX_BYTES/,
   );
+  // @feature:uploads:end
+  // @feature:auth:start
   assert.throws(
     () =>
       validateEnvironment({
@@ -612,6 +645,7 @@ test("env validation guards malformed DATABASE_URL, UPLOAD_MAX_BYTES ceiling, pr
   };
   cookie.issue(fakeRes, { token: "t", refreshToken: "r" });
   assert.equal(capturedOptions?.maxAge, 7 * 86_400_000);
+  // @feature:auth:end
 
   const redacted = redactLogValue({
     authorization: "Bearer secret-jwt",

@@ -29,18 +29,34 @@ type Connection interface {
 
 type postgresConnection struct{ pool *pgxpool.Pool }
 
-func WrapPostgreSQL(pool *pgxpool.Pool) Connection           { return &postgresConnection{pool} }
-func (c *postgresConnection) Queries() sqlc.Querier          { return &tracedQueries{sqlc.New(c.pool)} }
+func WrapPostgreSQL(pool *pgxpool.Pool) Connection { return &postgresConnection{pool} }
+func (c *postgresConnection) Queries() sqlc.Querier {
+	var q sqlc.Querier = sqlc.New(c.pool)
+	// @feature:otel:start
+	q = &tracedQueries{q}
+	// @feature:otel:end
+	return q
+}
 func (c *postgresConnection) Ping(ctx context.Context) error { return c.pool.Ping(ctx) }
 func (c *postgresConnection) Close()                         { c.pool.Close() }
 func (c *postgresConnection) Transaction(ctx context.Context, fn func(sqlc.Querier) error) error {
-	return InTx(ctx, c.pool, func(tx pgx.Tx) error { return fn(&tracedQueries{sqlc.New(c.pool).WithTx(tx)}) })
+	return InTx(ctx, c.pool, func(tx pgx.Tx) error {
+		var q sqlc.Querier = sqlc.New(c.pool).WithTx(tx)
+		// @feature:otel:start
+		q = &tracedQueries{q}
+		// @feature:otel:end
+		return fn(q)
+	})
 }
 
 type mysqlConnection struct{ pool *sql.DB }
 
 func (c *mysqlConnection) Queries() sqlc.Querier {
-	return &tracedQueries{&mysqlQueries{mysqlsqlc.New(c.pool)}}
+	var q sqlc.Querier = &mysqlQueries{mysqlsqlc.New(c.pool)}
+	// @feature:otel:start
+	q = &tracedQueries{q}
+	// @feature:otel:end
+	return q
 }
 func (c *mysqlConnection) Ping(ctx context.Context) error { return c.pool.PingContext(ctx) }
 func (c *mysqlConnection) Close()                         { _ = c.pool.Close() }
@@ -50,7 +66,11 @@ func (c *mysqlConnection) Transaction(ctx context.Context, fn func(sqlc.Querier)
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if err = fn(&tracedQueries{&mysqlQueries{mysqlsqlc.New(tx)}}); err != nil {
+	var q sqlc.Querier = &mysqlQueries{mysqlsqlc.New(tx)}
+	// @feature:otel:start
+	q = &tracedQueries{q}
+	// @feature:otel:end
+	if err = fn(q); err != nil {
 		return err
 	}
 	return tx.Commit()

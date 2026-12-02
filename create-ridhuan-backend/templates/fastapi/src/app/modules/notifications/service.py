@@ -12,7 +12,7 @@ from app.core.clock import now
 from app.core.context import Context
 from app.core.errors import ApiError
 from app.core.runtime import Runtime
-from app.modules.notifications.models import Notification
+from app.modules.notifications.models import EmailStatus, Notification
 from app.modules.notifications.schemas import (
     CreateNotification,
     NotificationResponse,
@@ -20,7 +20,13 @@ from app.modules.notifications.schemas import (
     public_notification,
 )
 from app.modules.users.repository import user_by_id
-from app.platform.jobs.models import EmailJob, NotificationCounter
+from app.platform.jobs.models import NotificationCounter
+
+# isort: off
+# @feature:email-worker:start
+from app.platform.jobs.models import EmailJob
+# @feature:email-worker:end
+# isort: on
 
 logger = logging.getLogger(__name__)
 
@@ -41,18 +47,22 @@ async def create(
         counter = NotificationCounter(recipient_id=recipient.id, sequence=0)
         ctx.session.add(counter)
     counter.sequence += 1
+    email_status: EmailStatus = "FAILED" if dto.sendEmail else "NOT_REQUESTED"
+    # @feature:email-worker:start
+    if dto.sendEmail and run.settings.smtp_enabled:
+        email_status = "PENDING"
+    # @feature:email-worker:end
     row = Notification(
         recipient_id=recipient.id,
         actor_id=ctx.require_actor().id,
         title=dto.title,
         sequence=counter.sequence,
         body=dto.body,
-        email_status=("PENDING" if run.settings.smtp_enabled else "FAILED")
-        if dto.sendEmail
-        else "NOT_REQUESTED",
+        email_status=email_status,
     )
     ctx.session.add(row)
     await ctx.session.flush()
+    # @feature:email-worker:start
     if dto.sendEmail and run.settings.smtp_enabled:
         ctx.session.add(
             EmailJob(
@@ -62,6 +72,7 @@ async def create(
                 body=dto.body,
             )
         )
+    # @feature:email-worker:end
     response = public_notification(row)
     await ctx.commit(row.id, after=audit_notification(row), invalidate_cache=False)
     return response

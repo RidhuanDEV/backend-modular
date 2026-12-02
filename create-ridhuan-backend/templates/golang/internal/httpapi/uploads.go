@@ -33,7 +33,14 @@ func (s *Server) mountUploads() {
 		if _, err := source.Seek(0, io.SeekStart); err != nil {
 			return zero, internal()
 		}
-		file, err := s.Uploads.Create(ctx, s.policy(ctx, "upload.create"), actor, upload.Input{Source: source, Name: header.Filename, MIME: mime, Size: header.Size})
+		file, err := s.Uploads.Create(
+			ctx,
+			// @feature:audit:start
+			s.policy(ctx, "upload.create"),
+			// @feature:audit:end
+			actor,
+			upload.Input{Source: source, Name: header.Filename, MIME: mime, Size: header.Size},
+		)
 		if err != nil {
 			return zero, err
 		}

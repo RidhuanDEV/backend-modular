@@ -13,8 +13,17 @@ import {
   helpText,
 } from "./arguments.js";
 import { selectPrompt } from "./prompts/select.js";
+import { multiSelectPrompt } from "./prompts/multiselect.js";
 import { textPrompt } from "./prompts/text.js";
 import { verifyDatabaseConnection } from "./prompts/db-check.js";
+import {
+  ALL_FEATURES,
+  FEATURE_CATALOG,
+  FEATURE_PRESETS,
+  readFeatureManifest,
+  resolveFeatures,
+} from "./features.js";
+import { applyFeaturePruning } from "./scaffold/prune.js";
 import { scaffoldExpress } from "./scaffold/express.js";
 import { scaffoldNestjs } from "./scaffold/nestjs.js";
 import { scaffoldGolang } from "./scaffold/golang.js";
@@ -28,6 +37,8 @@ import { gettingStarted, nextSteps } from "./instructions.js";
 import { serializeEnvValue } from "./scaffold/env.js";
 import type {
   DatabaseProvider,
+  FeatureId,
+  FeaturePreset,
   ProjectAnswers,
   SetupMode,
   UploadStorageType,
@@ -153,6 +164,7 @@ export async function runCli(): Promise<void> {
   const descriptor = templateRegistry[template];
   const source = join(root, "templates", template);
   const manifest = await readManifest(source, template);
+  const featureManifest = await readFeatureManifest(source);
   const databaseProvider: DatabaseProvider =
     args.database ??
     (automatic
@@ -166,6 +178,83 @@ export async function runCli(): Promise<void> {
     throw new Error(
       `${descriptor.label} snapshot does not support ${databaseProvider}.`,
     );
+  let selectedFeatures: readonly FeatureId[] = ALL_FEATURES;
+  let explicitCustomFeatures = false;
+  if (featureManifest === undefined) {
+    if (
+      args.features !== undefined ||
+      (args.preset !== undefined && args.preset !== "full")
+    ) {
+      throw new Error(
+        `${descriptor.label} snapshot is missing template-features.json and cannot prune dynamic features.`,
+      );
+    }
+  } else {
+    let requested: FeatureId[];
+    if (args.features !== undefined) {
+      requested = [...args.features];
+      explicitCustomFeatures = true;
+    } else if (args.preset !== undefined) {
+      requested = [...FEATURE_PRESETS[args.preset]];
+    } else if (automatic) {
+      requested = [...ALL_FEATURES];
+    } else {
+      const profile = await selectPrompt<FeaturePreset | "custom">(
+        "Feature profile",
+        [
+          {
+            label: "Auth + RBAC",
+            value: "auth-rbac",
+            hint: "Recommended — JWT/refresh auth, users, roles & permissions",
+          },
+          {
+            label: "Minimal API",
+            value: "minimal",
+            hint: "Health, OpenAPI docs, DB migrations & structured logging only",
+          },
+          {
+            label: "Full Enterprise Suite",
+            value: "full",
+            hint: "Auth, RBAC, audit, Redis, uploads, notifications, email worker & OTel",
+          },
+          {
+            label: "Custom (Pick features...)",
+            value: "custom",
+            hint: "Choose any combination with automatic dependency resolution",
+          },
+        ],
+      );
+      if (profile === "custom") {
+        explicitCustomFeatures = true;
+        requested = await multiSelectPrompt<FeatureId>(
+          "Select backend features",
+          FEATURE_CATALOG.map((item) => ({
+            label: item.label,
+            value: item.id,
+            hint: item.hint,
+          })),
+          ["auth", "rbac"],
+        );
+      } else {
+        requested = [...FEATURE_PRESETS[profile]];
+      }
+    }
+    if (args.redis === true && !requested.includes("redis")) {
+      requested.push("redis");
+    }
+    if (args.storage === "s3" && !requested.includes("uploads")) {
+      requested.push("uploads");
+    }
+    const resolved = resolveFeatures(requested, featureManifest);
+    selectedFeatures = resolved.features;
+    if (resolved.autoAdded.length > 0) {
+      process.stdout.write(
+        `Auto-enabled required features: ${resolved.autoAdded.join(", ")}\n`,
+      );
+    }
+  }
+  const hasRedisFeature = selectedFeatures.includes("redis");
+  const hasUploadsFeature = selectedFeatures.includes("uploads");
   const mode: SetupMode =
     args.mode ??
     (automatic
@@ -240,22 +329,26 @@ export async function runCli(): Promise<void> {
     process.env.RIDHUAN_DB_PASSWORD,
     automatic,
   );
-  const enableRedis =
-    args.redis ??
-    (automatic
-      ? false
-      : await selectPrompt<boolean>("Redis cache and shared rate limiter", [
-          { label: "Disabled", value: false },
-          { label: "Enabled", value: true },
-        ]));
-  const uploadStorage: UploadStorageType =
-    args.storage ??
-    (automatic
-      ? "local"
-      : await selectPrompt<UploadStorageType>("Upload storage", [
-          { label: "Local files", value: "local" },
-          { label: "S3 compatible", value: "s3" },
-        ]));
+  const enableRedis = !hasRedisFeature
+    ? false
+    : (args.redis ??
+      (explicitCustomFeatures
+        ? true
+        : automatic
+          ? false
+          : await selectPrompt<boolean>("Redis cache and shared rate limiter", [
+              { label: "Disabled", value: false },
+              { label: "Enabled", value: true },
+            ])));
+  const uploadStorage: UploadStorageType = !hasUploadsFeature
+    ? "local"
+    : (args.storage ??
+      (automatic
+        ? "local"
+        : await selectPrompt<UploadStorageType>("Upload storage", [
+            { label: "Local files", value: "local" },
+            { label: "S3 compatible", value: "s3" },
+          ])));
   const s3Endpoint =
     args.s3Endpoint ??
     (uploadStorage === "s3"
@@ -296,6 +389,7 @@ export async function runCli(): Promise<void> {
     namespace: /^\d/.test(namespace) ? `App${namespace}` : namespace,
     deploymentName: `${slug.slice(0, 48)}-${randomBytes(4).toString("hex")}`,
     templateId: template,
+    features: selectedFeatures,
     mode,
     appPort,
     dbHost,
@@ -386,9 +480,23 @@ export async function runCli(): Promise<void> {
   }[template];
   emptyTarget(targetDirectory);
   await scaffold(source, answers);
+  let lockfilePruned = false;
+  if (featureManifest !== undefined) {
+    const pruneResult = await applyFeaturePruning(
+      targetDirectory,
+      featureManifest,
+      answers.features,
+      answers.databaseProvider,
+      {
+        ...(template === "dotnet" ? { dotnetNamespace: answers.namespace } : {}),
+        ...(template === "springboot" ? { javaPackage: answers.javaPackage } : {}),
+      },
+    );
+    lockfilePruned = pruneResult.lockfilePruned;
+  }
   await writeFile(
     join(targetDirectory, "GETTING-STARTED.md"),
-    gettingStarted(answers, manifest),
+    gettingStarted(answers, manifest, lockfilePruned),
   );
   const readmePath = join(targetDirectory, "README.md");
   await writeFile(
@@ -399,8 +507,8 @@ export async function runCli(): Promise<void> {
   const repository = command("git", ["init"], targetDirectory);
   if (repository.error || repository.status !== 0)
     process.stdout.write("Warning: git init failed; run git init in the project yourself.\n");
-  if (!args.noInstall) installDependencies(answers);
+  if (!args.noInstall) installDependencies(answers, lockfilePruned);
   process.stdout.write(
-    `\nCreated ${projectName}. Next steps:\n${nextSteps(answers, args.noInstall).join("\n")}\n`,
+    `\nCreated ${projectName}. Next steps:\n${nextSteps(answers, args.noInstall, lockfilePruned).join("\n")}\n`,
   );
 }

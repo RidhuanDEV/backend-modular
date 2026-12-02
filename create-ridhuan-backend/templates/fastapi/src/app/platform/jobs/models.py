@@ -1,14 +1,23 @@
-from datetime import datetime
-from uuid import UUID, uuid4
+from uuid import UUID
 
-from sqlalchemy import BigInteger, ForeignKey, Index, Integer, String
+from sqlalchemy import BigInteger, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.core.clock import now
-from app.database.base import Base, UTCInstant
+from app.database.base import Base
 from app.database.types import Guid
 
+# isort: off
+# @feature:email-worker:start
+from datetime import datetime
+from uuid import uuid4
+from sqlalchemy import Index, Integer, String
+from app.core.clock import now
+from app.database.base import UTCInstant
+# @feature:email-worker:end
+# isort: on
 
+
+# @feature:email-worker:start
 class EmailJob(Base):
     __tablename__ = "email_jobs"
     id: Mapped[UUID] = mapped_column(Guid(), primary_key=True, default=uuid4)
@@ -26,6 +35,9 @@ class EmailJob(Base):
     completed_at: Mapped[datetime | None] = mapped_column(UTCInstant())
     created_at: Mapped[datetime] = mapped_column(UTCInstant(), default=now)
     __table_args__ = (Index("ix_email_claim", "status", "available_at", "lease_until"),)
+
+
+# @feature:email-worker:end
 
 
 class NotificationCounter(Base):

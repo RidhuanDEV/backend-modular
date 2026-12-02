@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace App\Modules\Users\Models;
 
+// @feature:rbac:start
 use App\Modules\Roles\Models\Role;
+// @feature:rbac:end
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+// @feature:rbac:start
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+// @feature:rbac:end
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 
@@ -15,8 +19,10 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
  * @property string $id
  * @property string $email
  * @property string $password
+// @feature:rbac:start
  * @property string $role_id
- * @property Role|null $role
+ * @property-read ?Role $role
+// @feature:rbac:end
  * @property ?CarbonImmutable $deleted_at
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
@@ -44,9 +50,11 @@ final class User extends Authenticatable
         ];
     }
 
+    // @feature:rbac:start
     /** @return BelongsTo<Role, $this> */
     public function role(): BelongsTo
     {
         return $this->belongsTo(Role::class);
     }
+    // @feature:rbac:end
 }

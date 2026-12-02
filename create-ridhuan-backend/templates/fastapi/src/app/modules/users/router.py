@@ -3,7 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query, Response
 
-from app.api.dependencies import AppRuntime, RequestContext
+from app.api.dependencies import RequestContext
 from app.api.registry import EndpointId
 from app.api.schemas import Success
 from app.modules.users import service
@@ -14,6 +14,12 @@ from app.modules.users.schemas import (
     UserQuery,
     UserResponse,
 )
+
+# isort: off
+# @feature:redis:start
+from app.api.dependencies import AppRuntime
+# @feature:redis:end
+# isort: on
 
 router = APIRouter(prefix="/api/users", tags=["user"])
 
@@ -27,9 +33,21 @@ async def list_users(
 
 @router.get("/{id}", operation_id=EndpointId.USER_GET)
 async def get_user(
-    id: UUID, ctx: RequestContext, run: AppRuntime
+    id: UUID,
+    ctx: RequestContext,
+    # @feature:redis:start
+    run: AppRuntime,
+    # @feature:redis:end
 ) -> Success[UserResponse]:
-    return Success(data=await service.get_user(ctx, id, run))
+    return Success(
+        data=await service.get_user(
+            ctx,
+            id,
+            # @feature:redis:start
+            run,
+            # @feature:redis:end
+        )
+    )
 
 
 @router.post("", operation_id=EndpointId.USER_CREATE, status_code=201)

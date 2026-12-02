@@ -3,6 +3,7 @@ import type { PaginationMeta } from "../types/index.js";
 import { currentEndpoint } from "../core/http/endpoint-context.js";
 import { endpointPolicy } from "../core/http/endpoint-registry.js";
 
+// @feature:audit:start
 function ensureRequiredAudit(): void {
   const context = currentEndpoint();
   if (
@@ -16,6 +17,7 @@ function ensureRequiredAudit(): void {
     );
   }
 }
+// @feature:audit:end
 
 interface SuccessOptions {
   data?: unknown;
@@ -24,7 +26,9 @@ interface SuccessOptions {
 }
 
 export function sendSuccess(res: Response, options: SuccessOptions = {}): void {
+  // @feature:audit:start
   ensureRequiredAudit();
+  // @feature:audit:end
   const { data = null, meta, statusCode = 200 } = options;
   const body: Record<string, unknown> = { success: true, data };
   if (meta) {
@@ -50,6 +54,8 @@ export function sendCreated(res: Response, data: unknown): void {
 }
 
 export function sendNoContent(res: Response): void {
+  // @feature:audit:start
   ensureRequiredAudit();
+  // @feature:audit:end
   res.status(204).end();
 }

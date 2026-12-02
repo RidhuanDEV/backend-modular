@@ -8,7 +8,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.settings import Settings
 from app.platform.cache.models import CacheGeneration
+
+# isort: off
+# @feature:otel:start
 from app.platform.telemetry import instrument
+# @feature:otel:end
+# isort: on
 
 logger = logging.getLogger(__name__)
 
@@ -24,7 +29,9 @@ class Cache:
         )
         return f"{self.settings.redis_namespace}:cache:{version or 0}:{suffix}"
 
+    # @feature:otel:start
     @instrument("redis")
+    # @feature:otel:end
     async def get[T: BaseModel](self, key: str, model: type[T]) -> T | None:
         if not self.settings.cache_enabled:
             return None
@@ -35,7 +42,9 @@ class Cache:
             logger.warning("Optional cache read unavailable")
             return None
 
+    # @feature:otel:start
     @instrument("redis")
+    # @feature:otel:end
     async def set(self, key: str, model: BaseModel) -> None:
         if not self.settings.cache_enabled:
             return

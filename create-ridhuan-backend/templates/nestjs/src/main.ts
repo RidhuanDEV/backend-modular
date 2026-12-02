@@ -34,11 +34,18 @@ export async function createApp() {
   app.use(accessLog);
   app.enableCors({
     origin: config.get("CORS_ORIGINS", { infer: true }),
+    // @feature:auth:start
     // Cookie mode sends the refresh cookie cross-origin, which needs credentialed CORS
     // with the exact origin allowlist above (never a wildcard).
     credentials:
       config.get("REFRESH_TOKEN_TRANSPORT", { infer: true }) === "cookie",
-    exposedHeaders: ["X-Request-ID", "X-Next-Cursor"],
+    // @feature:auth:end
+    exposedHeaders: [
+      "X-Request-ID",
+      // @feature:notifications:start
+      "X-Next-Cursor",
+      // @feature:notifications:end
+    ],
   });
   const rate = app.get(RateLimitService);
   const docsEnabled = config.get("DOCS_ENABLED", { infer: true });

@@ -7,12 +7,24 @@ import (
 func (s *Server) mountAuth() {
 	register[RegisterInput, AuthUser](s, "auth.register", func(ctx context.Context, input *RegisterInput, _ *Actor) (Success[AuthUser], error) {
 		b := input.Body
-		user, err := s.Auth.Register(ctx, s.policy(ctx, "auth.register"), Credentials{Email: b.Email, Password: b.Password})
+		user, err := s.Auth.Register(
+			ctx,
+			// @feature:audit:start
+			s.policy(ctx, "auth.register"),
+			// @feature:audit:end
+			Credentials{Email: b.Email, Password: b.Password},
+		)
 		return ok(publicAuthUser(user)), err
 	})
 	register[CredentialsInput, Token](s, "auth.login", func(ctx context.Context, input *CredentialsInput, _ *Actor) (Success[Token], error) {
 		b := input.Body
-		pair, err := s.Auth.Login(ctx, s.policy(ctx, "auth.login"), b)
+		pair, err := s.Auth.Login(
+			ctx,
+			// @feature:audit:start
+			s.policy(ctx, "auth.login"),
+			// @feature:audit:end
+			b,
+		)
 		if err != nil {
 			return Success[Token]{}, err
 		}
@@ -23,7 +35,13 @@ func (s *Server) mountAuth() {
 		if err != nil {
 			return Success[Token]{}, err
 		}
-		pair, err := s.Auth.Refresh(ctx, s.policy(ctx, "auth.refresh"), raw)
+		pair, err := s.Auth.Refresh(
+			ctx,
+			// @feature:audit:start
+			s.policy(ctx, "auth.refresh"),
+			// @feature:audit:end
+			raw,
+		)
 		if err != nil {
 			return Success[Token]{}, err
 		}
@@ -34,7 +52,13 @@ func (s *Server) mountAuth() {
 		if err != nil {
 			return Success[struct{}]{}, err
 		}
-		if err = s.Auth.Logout(ctx, s.policy(ctx, "auth.logout"), raw); err != nil {
+		if err = s.Auth.Logout(
+			ctx,
+			// @feature:audit:start
+			s.policy(ctx, "auth.logout"),
+			// @feature:audit:end
+			raw,
+		); err != nil {
 			return Success[struct{}]{}, err
 		}
 		s.clearRefreshCookie(ctx)

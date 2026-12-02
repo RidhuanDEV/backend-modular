@@ -10,7 +10,9 @@ import io.swagger.v3.oas.models.Paths;
 import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.responses.ApiResponses;
 import java.util.List;
+// @feature:auth:start
 import java.util.Map;
+// @feature:auth:end
 import java.util.Objects;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.env.MockEnvironment;
@@ -22,6 +24,7 @@ class OpenApiConfigurationTest {
         .responses(new ApiResponses().addApiResponse(status, new ApiResponse().description("ok")));
   }
 
+  // @feature:auth:start
   @Test
   void refreshCookieTransportAndAuthFailuresAreDocumented() throws Exception {
     var settings =
@@ -70,6 +73,8 @@ class OpenApiConfigurationTest {
             .get("401"));
   }
 
+  // @feature:auth:end
+
   @Test
   void operationsDocumentOnlyErrorsTheirPipelineReturns() throws Exception {
     var settings =
@@ -79,8 +84,12 @@ class OpenApiConfigurationTest {
                 .withProperty("JWT_SECRET", "test-only-secret-32-bytes-minimum-value"));
     var registry = new EndpointRegistry(settings, JsonMapper.builder().build());
     var paths = new Paths();
-    for (String path : List.of("/ready", "/live", "/api/users", "/api/users/{id}"))
-      paths.addPathItem(path, new PathItem().get(post("200")));
+    var targetPaths = new java.util.ArrayList<>(List.of("/ready", "/live"));
+    // @feature:auth:start
+    targetPaths.add("/api/users");
+    targetPaths.add("/api/users/{id}");
+    // @feature:auth:end
+    for (String path : targetPaths) paths.addPathItem(path, new PathItem().get(post("200")));
     var document = new OpenAPI().paths(paths);
     new OpenApiConfiguration().registryMetadata(registry).customise(document);
     java.util.function.Function<String, List<String>> errors =
@@ -95,7 +104,13 @@ class OpenApiConfigurationTest {
                 .toList();
     assertEquals(List.of("429", "500", "503"), errors.apply("/ready"));
     assertEquals(List.of("429", "500"), errors.apply("/live"));
-    assertEquals(List.of("401", "403", "429", "500", "503"), errors.apply("/api/users"));
+    // @feature:auth:start
+    var expectedUserErrors = new java.util.ArrayList<>(List.of("401", "429", "500", "503"));
+    // @feature:rbac:start
+    expectedUserErrors = new java.util.ArrayList<>(List.of("401", "403", "429", "500", "503"));
+    // @feature:rbac:end
+    assertEquals(expectedUserErrors, errors.apply("/api/users"));
     assertTrue(errors.apply("/api/users/{id}").contains("404"));
+    // @feature:auth:end
   }
 }

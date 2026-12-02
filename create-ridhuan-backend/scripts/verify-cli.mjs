@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import {
   mkdtemp,
   readFile,
@@ -66,6 +67,7 @@ try {
         "gitignore.template",
         "LICENSE",
         "template-manifest.json",
+        "template-features.json",
       ])
         assert(paths.includes(`templates/${id}/${file}`));
     assert(
@@ -744,6 +746,216 @@ try {
   console.log(
     "Invalid input, overwrite, missing tool, install recovery, custom provider, npm exec and npm create passed",
   );
+
+  // Dynamic composable feature pruning E2E checks (Express + FastAPI pilots)
+  run(process.execPath, [
+    executable,
+    "mod-express-rbac",
+    "--template",
+    "express-typescript",
+    "--preset",
+    "auth-rbac",
+    "--yes",
+    "--no-install",
+  ]);
+  const exRbacDir = join(scratch, "mod-express-rbac");
+  const exRbacMeta = JSON.parse(await readFile(join(exRbacDir, "backend-template.json"), "utf8"));
+  assert.deepEqual(exRbacMeta.features, ["auth", "rbac"]);
+  assert(existsSync(join(exRbacDir, "src/modules/auth/auth.routes.ts")));
+  assert(existsSync(join(exRbacDir, "src/modules/roles/role.routes.ts")));
+  assert(!existsSync(join(exRbacDir, "src/modules/upload")));
+  assert(!existsSync(join(exRbacDir, "src/modules/notifications")));
+  assert(!existsSync(join(exRbacDir, "src/core/audit")));
+  assert(!existsSync(join(exRbacDir, "src/scripts/email-worker.ts")));
+  assert(!existsSync(join(exRbacDir, "template-features.json")));
+  const exRbacPkg = JSON.parse(await readFile(join(exRbacDir, "package.json"), "utf8"));
+  assert(!("multer" in exRbacPkg.dependencies));
+  assert(!("nodemailer" in exRbacPkg.dependencies));
+  assert(!("ioredis" in exRbacPkg.dependencies));
+  const exRbacApp = await readFile(join(exRbacDir, "src/app.ts"), "utf8");
+  assert(!exRbacApp.includes("@feature:"));
+
+  run(process.execPath, [
+    executable,
+    "mod-express-uploads",
+    "--template",
+    "express-typescript",
+    "--features",
+    "uploads",
+    "--yes",
+    "--no-install",
+  ]);
+  const exUpMeta = JSON.parse(
+    await readFile(join(scratch, "mod-express-uploads/backend-template.json"), "utf8"),
+  );
+  assert.deepEqual(exUpMeta.features, ["auth", "uploads"]);
+  assert(existsSync(join(scratch, "mod-express-uploads/src/modules/upload/upload.service.ts")));
+  assert(!existsSync(join(scratch, "mod-express-uploads/src/modules/roles")));
+  assert(!existsSync(join(scratch, "mod-express-uploads/src/modules/notifications")));
+
+  run(process.execPath, [
+    executable,
+    "mod-express-redis",
+    "--template",
+    "express-typescript",
+    "--features",
+    "redis",
+    "--yes",
+    "--no-install",
+  ]);
+  const exRedisMeta = JSON.parse(
+    await readFile(join(scratch, "mod-express-redis/backend-template.json"), "utf8"),
+  );
+  assert.deepEqual(exRedisMeta.features, ["redis"]);
+  assert(existsSync(join(scratch, "mod-express-redis/src/config/redis.ts")));
+  assert(!existsSync(join(scratch, "mod-express-redis/src/modules/auth")));
+  const exRedisGuide = await readFile(join(scratch, "mod-express-redis/GETTING-STARTED.md"), "utf8");
+  assert(!exRedisGuide.includes("npm run seed"));
+  assert(!exRedisGuide.includes("npm run worker"));
+
+  run(process.execPath, [
+    executable,
+    "mod-fastapi-min",
+    "--template",
+    "fastapi",
+    "--preset",
+    "minimal",
+    "--yes",
+    "--no-install",
+  ]);
+  const faMinMeta = JSON.parse(
+    await readFile(join(scratch, "mod-fastapi-min/backend-template.json"), "utf8"),
+  );
+  assert.deepEqual(faMinMeta.features, []);
+  assert(existsSync(join(scratch, "mod-fastapi-min/src/app/modules/probes/router.py")));
+  assert(!existsSync(join(scratch, "mod-fastapi-min/src/app/modules/auth")));
+  assert(!existsSync(join(scratch, "mod-fastapi-min/src/app/modules/uploads")));
+  assert(!existsSync(join(scratch, "mod-fastapi-min/src/app/platform/audit")));
+  assert(!existsSync(join(scratch, "mod-fastapi-min/template-features.json")));
+  const faMinMain = await readFile(join(scratch, "mod-fastapi-min/src/app/main.py"), "utf8");
+  assert(!faMinMain.includes("@feature:"));
+
+  run(process.execPath, [
+    executable,
+    "mod-fastapi-email",
+    "--template",
+    "fastapi",
+    "--features",
+    "email-worker",
+    "--yes",
+    "--no-install",
+  ]);
+  const faEmailMeta = JSON.parse(
+    await readFile(join(scratch, "mod-fastapi-email/backend-template.json"), "utf8"),
+  );
+  assert.deepEqual(faEmailMeta.features, ["auth", "notifications", "email-worker"]);
+  assert(existsSync(join(scratch, "mod-fastapi-email/src/app/platform/mail/service.py")));
+  assert(!existsSync(join(scratch, "mod-fastapi-email/src/app/modules/roles")));
+  assert(!existsSync(join(scratch, "mod-fastapi-email/src/app/modules/uploads")));
+
+  // Dynamic composable feature pruning E2E checks across all 7 stacks
+  run(process.execPath, [
+    executable,
+    "mod-nestjs-rbac",
+    "--template",
+    "nestjs",
+    "--preset",
+    "auth-rbac",
+    "--yes",
+    "--no-install",
+  ]);
+  const nestRbacDir = join(scratch, "mod-nestjs-rbac");
+  const nestRbacMeta = JSON.parse(await readFile(join(nestRbacDir, "backend-template.json"), "utf8"));
+  assert.deepEqual(nestRbacMeta.features, ["auth", "rbac"]);
+  assert(existsSync(join(nestRbacDir, "src/modules/auth/auth.module.ts")));
+  assert(existsSync(join(nestRbacDir, "src/modules/roles/roles.module.ts")));
+  assert(!existsSync(join(nestRbacDir, "src/modules/uploads")));
+  assert(!existsSync(join(nestRbacDir, "src/modules/notifications")));
+  assert(!existsSync(join(nestRbacDir, "template-features.json")));
+  assert(!(await readFile(join(nestRbacDir, "src/app.module.ts"), "utf8")).includes("@feature:"));
+
+  run(process.execPath, [
+    executable,
+    "mod-go-min",
+    "--template",
+    "golang",
+    "--preset",
+    "minimal",
+    "--yes",
+    "--no-install",
+  ]);
+  const goMinDir = join(scratch, "mod-go-min");
+  const goMinMeta = JSON.parse(await readFile(join(goMinDir, "backend-template.json"), "utf8"));
+  assert.deepEqual(goMinMeta.features, []);
+  assert(!existsSync(join(goMinDir, "internal/auth")));
+  assert(!existsSync(join(goMinDir, "internal/uploads")));
+  assert(!existsSync(join(goMinDir, "template-features.json")));
+  assert(!(await readFile(join(goMinDir, "internal/app/services.go"), "utf8")).includes("@feature:"));
+
+  run(process.execPath, [
+    executable,
+    "mod-dotnet-uploads",
+    "--template",
+    "dotnet",
+    "--features",
+    "uploads,redis",
+    "--yes",
+    "--no-install",
+  ]);
+  const netUpDir = join(scratch, "mod-dotnet-uploads");
+  const netUpMeta = JSON.parse(await readFile(join(netUpDir, "backend-template.json"), "utf8"));
+  assert.deepEqual(netUpMeta.features, ["auth", "redis", "uploads"]);
+  assert(!existsSync(join(netUpDir, "src/ModDotnetUploads.Api/Controllers/RolesController.cs")));
+  assert(!existsSync(join(netUpDir, "src/ModDotnetUploads.Api/Controllers/NotificationsController.cs")));
+  assert(!existsSync(join(netUpDir, "template-features.json")));
+  assert(!(await readFile(join(netUpDir, "src/ModDotnetUploads.Api/Program.cs"), "utf8")).includes("@feature:"));
+
+  run(process.execPath, [
+    executable,
+    "mod-laravel-audit",
+    "--template",
+    "laravel",
+    "--features",
+    "auth,audit",
+    "--yes",
+    "--no-install",
+  ]);
+  const phpAuditDir = join(scratch, "mod-laravel-audit");
+  const phpAuditMeta = JSON.parse(await readFile(join(phpAuditDir, "backend-template.json"), "utf8"));
+  assert.deepEqual(phpAuditMeta.features, ["auth", "audit"]);
+  assert(existsSync(join(phpAuditDir, "app/Modules/Auth/Services/AuthService.php")));
+  assert(existsSync(join(phpAuditDir, "app/Support/Audit/Audit.php")));
+  assert(!existsSync(join(phpAuditDir, "app/Modules/Roles")));
+  assert(!existsSync(join(phpAuditDir, "app/Modules/Uploads")));
+  assert(!existsSync(join(phpAuditDir, "template-features.json")));
+  assert(!(await readFile(join(phpAuditDir, "routes/web.php"), "utf8")).includes("@feature:"));
+
+  run(process.execPath, [
+    executable,
+    "mod-spring-notif",
+    "--template",
+    "springboot",
+    "--features",
+    "notifications",
+    "--java-package",
+    "org.acme.notif",
+    "--yes",
+    "--no-install",
+  ]);
+  const sbNotifDir = join(scratch, "mod-spring-notif");
+  const sbNotifMeta = JSON.parse(await readFile(join(sbNotifDir, "backend-template.json"), "utf8"));
+  assert.deepEqual(sbNotifMeta.features, ["auth", "notifications"]);
+  assert(existsSync(join(sbNotifDir, "src/main/java/org/acme/notif/notifications/NotificationService.java")));
+  assert(!existsSync(join(sbNotifDir, "src/main/java/org/acme/notif/roles")));
+  assert(!existsSync(join(sbNotifDir, "src/main/java/org/acme/notif/uploads")));
+  assert(!existsSync(join(sbNotifDir, "src/main/java/org/acme/notif/platform/mail")));
+  assert(!existsSync(join(sbNotifDir, "template-features.json")));
+  assert(
+    !(await readFile(join(sbNotifDir, "src/main/java/org/acme/notif/platform/endpoint/EndpointRegistry.java"), "utf8")).includes(
+      "@feature:",
+    ),
+  );
+  console.log("Dynamic composable feature pruning E2E checks passed across all 7 templates");
   if (keep) console.log(`Consumer fixture: ${scratch}`);
 } finally {
   if (!keep) {

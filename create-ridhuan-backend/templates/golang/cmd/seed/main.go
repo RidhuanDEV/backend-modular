@@ -29,12 +29,23 @@ func main() {
 	}
 	defer pool.Close()
 	q := pool.Queries()
+	// @feature:rbac:start
 	for _, name := range []string{"admin", "user"} {
 		if err = q.SeedRole(ctx, name); err != nil {
 			log.Fatal(err)
 		}
 	}
-	for _, name := range []string{"manage_users", "manage_roles", "manage_permissions", "manage_uploads", "manage_notifications"} {
+	for _, name := range []string{
+		"manage_users",
+		"manage_roles",
+		"manage_permissions",
+		// @feature:uploads:start
+		"manage_uploads",
+		// @feature:uploads:end
+		// @feature:notifications:start
+		"manage_notifications",
+		// @feature:notifications:end
+	} {
 		if err = q.SeedPermission(ctx, name); err != nil {
 			log.Fatal(err)
 		}
@@ -43,6 +54,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	// @feature:rbac:end
 	for _, entry := range []struct{ email, password, role string }{{os.Getenv("ADMIN_EMAIL"), os.Getenv("ADMIN_PASSWORD"), "admin"}, {os.Getenv("USER_EMAIL"), os.Getenv("USER_PASSWORD"), "user"}} {
 		if entry.email == "" || entry.password == "" {
 			continue
@@ -58,7 +70,11 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
-		err = q.SeedUser(ctx, sqlc.SeedUserParams{Lower: strings.TrimSpace(entry.email), Password: string(hash), Name: entry.role})
+		params := sqlc.SeedUserParams{Lower: strings.TrimSpace(entry.email), Password: string(hash)}
+		// @feature:rbac:start
+		params.Name = entry.role
+		// @feature:rbac:end
+		err = q.SeedUser(ctx, params)
 		if err != nil {
 			log.Fatal(err)
 		}

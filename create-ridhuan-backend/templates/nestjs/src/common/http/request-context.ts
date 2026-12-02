@@ -4,7 +4,9 @@ import type { NextFunction, Request, Response } from "express";
 export interface Actor {
   id: string;
   email: string;
+  // @feature:rbac:start
   roleId: string;
+  // @feature:rbac:end
 }
 export interface ApiRequest extends Request {
   requestId?: string;

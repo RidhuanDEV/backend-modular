@@ -8,6 +8,7 @@ datasource db {
   provider = "postgresql"
 }
 
+// @feature:rbac:start
 model Role {
   id          String           @id @default(uuid()) @db.Uuid
   name        String           @unique @db.VarChar(64)
@@ -39,28 +40,46 @@ model RolePermission {
   @@index([permissionId])
   @@map("role_permissions")
 }
+// @feature:rbac:end
 
+// @feature:auth:start
 model User {
   id            String         @id @default(uuid()) @db.Uuid
   email         String         @unique @db.VarChar(255)
   password      String         @db.VarChar(255)
+  // @feature:rbac:start
   roleId        String         @db.Uuid
+  // @feature:rbac:end
   deletedAt     DateTime?      @db.Timestamptz(3)
   createdAt     DateTime       @default(now()) @db.Timestamptz(3)
   updatedAt     DateTime       @updatedAt @db.Timestamptz(3)
+  // @feature:rbac:start
   role          Role           @relation(fields: [roleId], references: [id])
+  // @feature:rbac:end
+  // @feature:audit:start
   activityLogs  ActivityLog[]
+  // @feature:audit:end
+  // @feature:uploads:start
   uploadedFiles StoredFile[]
+  // @feature:uploads:end
   refreshFamilies RefreshFamily[]
+  // @feature:notifications:start
   notificationCounter NotificationCounter?
+  // @feature:notifications:end
   refreshTokens RefreshToken[]
+  // @feature:notifications:start
   notifications Notification[] @relation("NotificationRecipient")
   sentNotifications Notification[] @relation("NotificationActor")
+  // @feature:notifications:end
 
+  // @feature:rbac:start
   @@index([roleId])
+  // @feature:rbac:end
   @@map("users")
 }
+// @feature:auth:end
 
+// @feature:audit:start
 model ActivityLog {
   id              String   @id @default(uuid()) @db.Uuid
   behavior        String   @db.VarChar(64)
@@ -73,7 +92,9 @@ model ActivityLog {
   requestId       String?  @db.VarChar(128)
   endpointId      String?  @db.VarChar(128)
   createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  // @feature:auth:start
   user            User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  // @feature:auth:end
 
   @@index([module, entityId, createdAt])
   @@index([userId, createdAt])
@@ -81,7 +102,9 @@ model ActivityLog {
   @@index([createdAt])
   @@map("activity_logs")
 }
+// @feature:audit:end
 
+// @feature:uploads:start
 model StoredFile {
   id           String   @id @default(uuid()) @db.Uuid
   storage      String   @db.VarChar(16)
@@ -97,7 +120,9 @@ model StoredFile {
   @@index([uploaderId, createdAt])
   @@map("stored_files")
 }
+// @feature:uploads:end
 
+// @feature:auth:start
 model RefreshToken {
   id        String    @id @default(uuid()) @db.Uuid
   tokenHash String    @unique @db.VarChar(64)
@@ -114,7 +139,9 @@ model RefreshToken {
   @@index([revokedAt, expiresAt])
   @@map("refresh_tokens")
 }
+// @feature:auth:end
 
+// @feature:notifications:start
 enum NotificationEmailStatus {
   NOT_REQUESTED
   PENDING
@@ -124,7 +151,9 @@ enum NotificationEmailStatus {
 
 model Notification {
   sequence BigInt
+  // @feature:email-worker:start
   emailJob EmailJob?
+  // @feature:email-worker:end
   @@unique([recipientId, sequence])
   id          String                  @id @default(uuid()) @db.Uuid
   recipientId String                  @db.Uuid
@@ -141,7 +170,9 @@ model Notification {
   @@index([recipientId, readAt, createdAt(sort: Desc)])
   @@map("notifications")
 }
+// @feature:notifications:end
 
+// @feature:auth:start
 model RefreshFamily {
   id String @id @db.Uuid
   userId String @db.Uuid
@@ -153,14 +184,18 @@ model RefreshFamily {
   @@index([expiresAt, revokedAt])
   @@map("refresh_families")
 }
+// @feature:auth:end
 
+// @feature:notifications:start
 model NotificationCounter {
   recipientId String @id @db.Uuid
   sequence BigInt @default(0)
   recipient User @relation(fields: [recipientId], references: [id], onDelete: Cascade)
   @@map("notification_counters")
 }
+// @feature:notifications:end
 
+// @feature:email-worker:start
 model EmailJob {
   id String @id @default(uuid()) @db.Uuid
   notificationId String @unique @db.Uuid
@@ -178,3 +213,4 @@ model EmailJob {
   @@index([status, availableAt, leaseUntil])
   @@map("email_jobs")
 }
+// @feature:email-worker:end

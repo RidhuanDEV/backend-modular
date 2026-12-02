@@ -2,24 +2,31 @@ package com.example.backend.platform.security;
 
 import com.example.backend.config.Settings;
 import com.example.backend.platform.http.Api;
+// @feature:auth:start
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import java.nio.charset.StandardCharsets;
+// @feature:auth:end
 import java.util.*;
+// @feature:auth:start
 import javax.crypto.spec.SecretKeySpec;
+// @feature:auth:end
 import org.springframework.context.annotation.*;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+// @feature:auth:start
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.core.*;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.*;
+// @feature:auth:end
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.*;
 import tools.jackson.databind.ObjectMapper;
 
 @Configuration
 public class SecurityConfiguration {
+  // @feature:auth:start
   @Bean
   PasswordEncoder passwordEncoder() {
     return new BCryptPasswordEncoder(12);
@@ -55,6 +62,8 @@ public class SecurityConfiguration {
             custom));
     return decoder;
   }
+
+  // @feature:auth:end
 
   @Bean
   CorsConfigurationSource cors(Settings settings) {
@@ -129,6 +138,7 @@ public class SecurityConfiguration {
                     .permitAll()
                     .anyRequest()
                     .authenticated())
+        // @feature:auth:start
         .oauth2ResourceServer(
             c ->
                 c.jwt(j -> {})
@@ -138,6 +148,7 @@ public class SecurityConfiguration {
                           s.setContentType("application/json");
                           mapper.writeValue(s.getOutputStream(), Api.Failure.of("Unauthorized"));
                         }))
+        // @feature:auth:end
         .exceptionHandling(
             c ->
                 c.accessDeniedHandler(

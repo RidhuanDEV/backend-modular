@@ -16,7 +16,12 @@ if TYPE_CHECKING:
 
 from app.core.blocking import BlockingPool
 from app.core.settings import Settings
+
+# isort: off
+# @feature:otel:start
 from app.platform.telemetry import instrument
+# @feature:otel:end
+# isort: on
 
 
 @dataclass(frozen=True)
@@ -83,7 +88,9 @@ class Storage:
             with self.path(key).open("xb") as target:
                 shutil.copyfileobj(stream, target, length=65536)
 
+    # @feature:otel:start
     @instrument("storage")
+    # @feature:otel:end
     async def put(self, key: str, stream: BinaryIO, mime: str) -> None:
         await self.work.run(self._put, key, stream, mime)
 
@@ -93,7 +100,9 @@ class Storage:
         else:
             self.path(key).unlink(missing_ok=True)
 
+    # @feature:otel:start
     @instrument("storage")
+    # @feature:otel:end
     async def delete(self, key: str) -> None:
         await self.work.run(self._delete, key)
 

@@ -7,14 +7,18 @@ export const createUserSchema = z
   .object({
     email: emailField(),
     password: newPasswordField(),
+    // @feature:rbac:start
     roleId: z.string().uuid("roleId must be a valid UUID"),
+    // @feature:rbac:end
   })
   .strict();
 
 export const updateUserSchema = z
   .object({
     email: emailField().optional(),
+    // @feature:rbac:start
     roleId: z.string().uuid("roleId must be a valid UUID").optional(),
+    // @feature:rbac:end
   })
   .strict();
 

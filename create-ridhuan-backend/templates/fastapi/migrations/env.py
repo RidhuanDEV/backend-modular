@@ -1,4 +1,3 @@
-import os
 from logging.config import fileConfig
 from pathlib import Path
 
@@ -13,8 +12,17 @@ from app.database.base import Base, UTCInstant
 from app.database.engine import create_database
 from app.database.types import Guid
 
+# isort: off
+# @feature:auth:start
+import os
+# @feature:auth:end
+# isort: on
+
 config = context.config
-settings = Settings(jwt_secret=os.getenv("JWT_SECRET", "migration-design-only-secret-00000000"))
+# @feature:auth:start
+os.environ.setdefault("JWT_SECRET", "migration-design-only-secret-00000000")
+# @feature:auth:end
+settings = Settings()
 config.set_main_option(
     "version_locations",
     str(Path(config.get_main_option("script_location")) / settings.db_provider / "versions"),

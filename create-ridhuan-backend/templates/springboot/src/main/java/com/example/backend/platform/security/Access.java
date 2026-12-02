@@ -6,13 +6,16 @@ import com.example.backend.users.UserEntity;
 import com.example.backend.users.UserRepository;
 import java.time.Clock;
 import java.util.*;
+// @feature:rbac:start
 import org.jspecify.annotations.Nullable;
+// @feature:rbac:end
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Service;
 
 @Service
 public class Access {
+  // @feature:rbac:start
   /** The seeded administrator role; access is decided by RBAC, only uploads trust it by name. */
   public static final String ROOT_ROLE = "ADMIN";
 
@@ -24,13 +27,20 @@ public class Access {
    */
   public static final Set<String> SYSTEM_ROLES = Set.of(ROOT_ROLE, DEFAULT_ROLE);
 
-  public static final Set<String> SYSTEM_PERMISSIONS =
-      Set.of(
-          "manage_users",
-          "manage_roles",
-          "manage_permissions",
-          "manage_uploads",
-          "manage_notifications");
+  public static final Set<String> SYSTEM_PERMISSIONS = systemPermissions();
+
+  private static Set<String> systemPermissions() {
+    Set<String> items = new HashSet<>(Set.of("manage_users", "manage_roles", "manage_permissions"));
+    // @feature:uploads:start
+    items.add("manage_uploads");
+    // @feature:uploads:end
+    // @feature:notifications:start
+    items.add("manage_notifications");
+    // @feature:notifications:end
+    return Set.copyOf(items);
+  }
+
+  // @feature:rbac:end
 
   private final UserRepository users;
   private final Db jdbc;
@@ -42,6 +52,7 @@ public class Access {
     this.clock = clock;
   }
 
+  // @feature:rbac:start
   /** Reserved names are compared case-insensitively so look-alike system names cannot be minted. */
   public static void notSystemName(Set<String> names, String kind, @Nullable String name) {
     if (name == null) return;
@@ -50,6 +61,8 @@ public class Access {
         throw new ApiException(
             403, "System " + kind + " '" + name + "' cannot be created, renamed or deleted");
   }
+
+  // @feature:rbac:end
 
   public UUID actor() {
     if (!(SecurityContextHolder.getContext().getAuthentication()
@@ -63,6 +76,7 @@ public class Access {
     return user;
   }
 
+  // @feature:rbac:start
   public Set<String> permissions(UUID actor) {
     return rolePermissions(active(actor).roleId);
   }
@@ -75,12 +89,17 @@ public class Access {
             role));
   }
 
+  // @feature:rbac:end
+
   public void require(String permission) {
+    // @feature:rbac:start
     if (!permission.isEmpty() && !permissions(actor()).contains(permission))
       throw ApiException.denied();
+    // @feature:rbac:end
     active(actor());
   }
 
+  // @feature:rbac:start
   public boolean isRoot(UUID actor) {
     return jdbc.query(
             "SELECT name FROM roles WHERE id=?", (r, i) -> r.getString(1), active(actor).roleId)
@@ -145,6 +164,8 @@ public class Access {
       jdbc.update(
           "INSERT INTO role_permissions(role_id,permission_id) VALUES(?,?)", role, permission);
   }
+
+  // @feature:rbac:end
 
   /** Access changed: every refresh session must re-authenticate under the new rules. */
   public void revokeSessions(UUID user) {

@@ -1,4 +1,6 @@
+// @feature:otel:start
 import { observed } from "../../common/observability/telemetry";
+// @feature:otel:end
 import {
   Injectable,
   Logger,
@@ -44,14 +46,19 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   }
 
   async ping(): Promise<boolean> {
-    return observed("redis", async () => {
+    const check = async (): Promise<boolean> => {
       if (!this.client || this.client.status !== "ready") return false;
       try {
         return (await this.client.ping()) === "PONG";
       } catch {
         return false;
       }
-    });
+    };
+    // @feature:otel:start
+    return observed("redis", check);
+    // @feature:otel:else
+    return check();
+    // @feature:otel:end
   }
 
   async onModuleDestroy(): Promise<void> {

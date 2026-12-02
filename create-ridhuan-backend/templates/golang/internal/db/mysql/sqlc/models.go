@@ -4,11 +4,17 @@
 
 package mysqlsqlc
 
+// @feature:auth || audit || uploads:start
 import (
 	"database/sql"
+	// @feature:audit:start
 	"encoding/json"
+	// @feature:audit:end
 )
 
+// @feature:auth || audit || uploads:end
+
+// @feature:audit:start
 type ActivityLog struct {
 	ID              string          `json:"id"`
 	Behavior        string          `json:"behavior"`
@@ -23,6 +29,9 @@ type ActivityLog struct {
 	CreatedAt       sql.NullTime    `json:"created_at"`
 }
 
+// @feature:audit:end
+
+// @feature:auth:start
 type AuthRefreshToken struct {
 	ID        string       `json:"id"`
 	FamilyID  string       `json:"family_id"`
@@ -33,6 +42,9 @@ type AuthRefreshToken struct {
 	RevokedAt sql.NullTime `json:"revoked_at"`
 }
 
+// @feature:auth:end
+
+// @feature:email-worker:start
 type EmailJob struct {
 	ID             string       `json:"id"`
 	NotificationID string       `json:"notification_id"`
@@ -48,6 +60,9 @@ type EmailJob struct {
 	CreatedAt      sql.NullTime `json:"created_at"`
 }
 
+// @feature:email-worker:end
+
+// @feature:notifications:start
 type Notification struct {
 	ID          string       `json:"id"`
 	RecipientID string       `json:"recipient_id"`
@@ -65,6 +80,9 @@ type NotificationCounter struct {
 	Sequence    int64  `json:"sequence"`
 }
 
+// @feature:notifications:end
+
+// @feature:rbac:start
 type Permission struct {
 	ID        string       `json:"id"`
 	Name      string       `json:"name"`
@@ -72,6 +90,9 @@ type Permission struct {
 	UpdatedAt sql.NullTime `json:"updated_at"`
 }
 
+// @feature:rbac:end
+
+// @feature:auth:start
 type RefreshFamily struct {
 	ID        string       `json:"id"`
 	UserID    string       `json:"user_id"`
@@ -80,6 +101,9 @@ type RefreshFamily struct {
 	RevokedAt sql.NullTime `json:"revoked_at"`
 }
 
+// @feature:auth:end
+
+// @feature:rbac:start
 type Role struct {
 	ID        string       `json:"id"`
 	Name      string       `json:"name"`
@@ -92,6 +116,9 @@ type RolePermission struct {
 	PermissionID string `json:"permission_id"`
 }
 
+// @feature:rbac:end
+
+// @feature:uploads:start
 type StoredFile struct {
 	ID           string       `json:"id"`
 	Storage      string       `json:"storage"`
@@ -104,12 +131,19 @@ type StoredFile struct {
 	CreatedAt    sql.NullTime `json:"created_at"`
 }
 
+// @feature:uploads:end
+
+// @feature:auth:start
 type User struct {
-	ID        string       `json:"id"`
-	Email     string       `json:"email"`
-	Password  string       `json:"password"`
-	RoleID    string       `json:"role_id"`
+	ID       string `json:"id"`
+	Email    string `json:"email"`
+	Password string `json:"password"`
+	// @feature:rbac:start
+	RoleID string `json:"role_id"`
+	// @feature:rbac:end
 	DeletedAt sql.NullTime `json:"deleted_at"`
 	CreatedAt sql.NullTime `json:"created_at"`
 	UpdatedAt sql.NullTime `json:"updated_at"`
 }
+
+// @feature:auth:end

@@ -3,20 +3,29 @@ module github.com/RidhuanDEV/golang-backend
 go 1.27.2
 
 require (
+// @feature:uploads:start
 	github.com/aws/aws-sdk-go-v2 v1.47.0
 	github.com/aws/aws-sdk-go-v2/config v1.33.5
 	github.com/aws/aws-sdk-go-v2/credentials v1.20.5
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.113.2
+// @feature:uploads:end
 	github.com/danielgtaylor/huma/v2 v2.39.1
 	github.com/go-chi/chi/v5 v5.4.0
 	github.com/go-sql-driver/mysql v1.10.1
+// @feature:auth:start
 	github.com/golang-jwt/jwt/v5 v5.3.1
+// @feature:auth:end
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.11.0
 	github.com/joho/godotenv v1.5.1
 	github.com/pressly/goose/v3 v3.28.0
+// @feature:redis:start
 	github.com/redis/go-redis/v9 v9.22.0
+// @feature:redis:end
+// @feature:email-worker:start
 	github.com/wneessen/go-mail v0.8.1
+// @feature:email-worker:end
+// @feature:otel:start
 	go.opentelemetry.io/otel v1.46.0
 	go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp v1.46.0
 	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp v1.46.0
@@ -24,7 +33,10 @@ require (
 	go.opentelemetry.io/otel/sdk v1.46.0
 	go.opentelemetry.io/otel/sdk/metric v1.46.0
 	go.opentelemetry.io/otel/trace v1.46.0
+// @feature:otel:end
+// @feature:auth:start
 	golang.org/x/crypto v0.58.0
+// @feature:auth:end
 )
 
 require (

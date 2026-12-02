@@ -10,12 +10,20 @@ import {
   mountEndpoint,
   assertEndpointCoverage,
 } from "./core/http/mount-endpoint.js";
+// @feature:auth:start
 import { registerAuthRoutes } from "./modules/auth/auth.routes.js";
 import { registerUserRoutes } from "./modules/user/user.routes.js";
+// @feature:auth:end
+// @feature:rbac:start
 import { registerRoleRoutes } from "./modules/roles/role.routes.js";
 import { registerPermissionRoutes } from "./modules/permissions/permission.routes.js";
+// @feature:rbac:end
+// @feature:uploads:start
 import { registerUploadRoutes } from "./modules/upload/upload.routes.js";
+// @feature:uploads:end
+// @feature:notifications:start
 import { registerNotificationRoutes } from "./modules/notifications/notification.routes.js";
+// @feature:notifications:end
 import { env } from "./config/env.js";
 import { sendSuccess } from "./utils/response.js";
 import { readinessHandler } from "./core/http/health.js";
@@ -32,14 +40,20 @@ const allowedOrigins = new Set(
     ? env.CORS_ORIGINS
     : ["http://localhost:5173", "http://localhost:3000"],
 );
+const exposedHeaders = ["X-Request-ID"];
+// @feature:notifications:start
+exposedHeaders.push("X-Next-Cursor");
+// @feature:notifications:end
 app.use(
   cors({
     origin: (origin, callback) =>
       callback(null, origin === undefined || allowedOrigins.has(origin)),
+    // @feature:auth:start
     // Cookie mode sends the refresh cookie cross-origin, which needs credentialed CORS
     // with the exact origin allowlist above (never a wildcard).
     credentials: env.REFRESH_TOKEN_TRANSPORT === "cookie",
-    exposedHeaders: ["X-Request-ID", "X-Next-Cursor"],
+    // @feature:auth:end
+    exposedHeaders,
   }),
 );
 app.use(express.json());
@@ -57,12 +71,20 @@ mountEndpoint(app, "live.get", (_req, res) => {
 });
 mountEndpoint(app, "ready.get", readinessHandler);
 
+// @feature:auth:start
 registerAuthRoutes(app);
 registerUserRoutes(app);
+// @feature:auth:end
+// @feature:rbac:start
 registerRoleRoutes(app);
 registerPermissionRoutes(app);
+// @feature:rbac:end
+// @feature:uploads:start
 registerUploadRoutes(app);
+// @feature:uploads:end
+// @feature:notifications:start
 registerNotificationRoutes(app);
+// @feature:notifications:end
 assertEndpointCoverage();
 
 app.use(errorMiddleware);

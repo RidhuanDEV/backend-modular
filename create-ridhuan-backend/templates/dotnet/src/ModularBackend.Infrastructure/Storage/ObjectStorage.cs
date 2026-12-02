@@ -5,7 +5,10 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ModularBackend.Application;
 using ModularBackend.Infrastructure.Configuration;
+// @feature:otel:start
 using ModularBackend.Infrastructure.Observability;
+
+// @feature:otel:end
 
 namespace ModularBackend.Infrastructure.Storage;
 
@@ -55,8 +58,10 @@ public sealed class ObjectStorage(
 
     public async Task<StoredObject> PutAsync(Stream stream, string mime, CancellationToken ct)
     {
+        // @feature:otel:start
         using var activity = BackendTelemetry.Storage.StartActivity("storage.put");
         activity?.SetTag("storage.system", options.Value.Storage);
+        // @feature:otel:end
         var key = Guid.NewGuid().ToString("D");
         if (options.Value.Storage == "s3")
         {
@@ -119,7 +124,9 @@ public sealed class ObjectStorage(
 
     public async Task RemoveAsync(StoredObject storedObject, CancellationToken ct)
     {
+        // @feature:otel:start
         using var activity = BackendTelemetry.Storage.StartActivity("storage.delete");
+        // @feature:otel:end
         if (storedObject.Storage == "s3")
             await S3.DeleteObjectAsync(options.Value.Bucket, storedObject.Key, ct);
         else

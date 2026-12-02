@@ -1,41 +1,55 @@
+// @feature:otel:start
 import { observed } from "../observability/telemetry";
+// @feature:otel:end
 import {
   HttpException,
   HttpStatus,
   Injectable,
+  // @feature:redis:start
   Logger,
   ServiceUnavailableException,
+  // @feature:redis:end
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { AppConfig } from "../../config/env.validation";
 import type { RateGroup } from "../endpoint/endpoint.registry";
+// @feature:redis:start
 import { RedisService } from "../../platform/redis/redis.service";
+// @feature:redis:end
 
 interface Counter {
   count: number;
   expiresAt: number;
 }
+// @feature:redis:start
 const LUA =
   "local hits = redis.call('INCR', KEYS[1]); if hits == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[1]); end; return hits";
+// @feature:redis:end
 
 const MAX_MEMORY_COUNTERS = 10_000;
 
 @Injectable()
 export class RateLimitService {
+  // @feature:redis:start
   private readonly logger = new Logger(RateLimitService.name);
+  // @feature:redis:end
   private readonly counters = new Map<string, Counter>();
 
   constructor(
     private readonly config: ConfigService<AppConfig, true>,
+    // @feature:redis:start
     private readonly redis: RedisService,
+    // @feature:redis:end
   ) {}
 
   private settings(group: RateGroup): { windowMs: number; max: number } {
+    // @feature:auth:start
     if (group === "auth")
       return {
         windowMs: this.config.get("RATE_LIMIT_AUTH_WINDOW_MS", { infer: true }),
         max: this.config.get("RATE_LIMIT_AUTH_MAX", { infer: true }),
       };
+    // @feature:auth:end
     if (group === "public")
       return {
         windowMs: this.config.get("RATE_LIMIT_PUBLIC_WINDOW_MS", {
@@ -70,12 +84,20 @@ export class RateLimitService {
   }
 
   async consume(group: RateGroup, subject: string): Promise<void> {
-    return observed("redis", async () => {
+    let run = (work: () => Promise<void>): Promise<void> => work();
+    // @feature:otel:start
+    run = (work: () => Promise<void>): Promise<void> => observed("redis", work);
+    // @feature:otel:end
+    return run(async () => {
       const { windowMs, max } = this.settings(group);
       const bucket = Math.floor(Date.now() / windowMs);
-      const namespace = this.config.get("REDIS_NAMESPACE", { infer: true });
+      let namespace = "app";
+      // @feature:redis:start
+      namespace = this.config.get("REDIS_NAMESPACE", { infer: true });
+      // @feature:redis:end
       const key = `${namespace}:rate:${group}:${subject}:${bucket}`;
-      let hits: number;
+      let hits: number | undefined;
+      // @feature:redis:start
       if (this.config.get("RATE_LIMIT_STORE", { infer: true }) === "redis") {
         try {
           const client = this.redis.getClient();
@@ -100,7 +122,9 @@ export class RateLimitService {
             );
           return;
         }
-      } else {
+      }
+      // @feature:redis:end
+      if (hits === undefined) {
         const existing = this.counters.get(key);
         const current =
           existing && existing.expiresAt > Date.now()

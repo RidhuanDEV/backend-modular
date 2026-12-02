@@ -142,21 +142,7 @@ export async function grantToPermissionManagers(
   });
 }
 
-/** Access changed: every refresh session must re-authenticate under the new rules. */
-export async function revokeUserSessions(
-  client: Client,
-  userId: string,
-): Promise<void> {
-  const now = new Date();
-  await client.refreshFamily.updateMany({
-    where: { userId, revokedAt: null },
-    data: { revokedAt: now },
-  });
-  await client.refreshToken.updateMany({
-    where: { userId, revokedAt: null },
-    data: { revokedAt: now },
-  });
-}
+export { revokeUserSessions } from "./refresh-family.js";
 
 /** Root users may read any record; everyone else only their own. */
 export async function isRootUser(

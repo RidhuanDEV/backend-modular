@@ -6,12 +6,16 @@ import (
 	"github.com/RidhuanDEV/golang-backend/internal/db"
 	"github.com/RidhuanDEV/golang-backend/internal/jobs"
 	"github.com/RidhuanDEV/golang-backend/internal/notification"
+	// @feature:otel:start
 	"github.com/RidhuanDEV/golang-backend/internal/telemetry"
+	// @feature:otel:end
 	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
+	// @feature:otel:start
 	"time"
+	// @feature:otel:end
 )
 
 func main() {
@@ -37,6 +41,7 @@ func run() error {
 		<-ctx.Done()
 		return nil
 	}
+	// @feature:otel:start
 	stop, err := telemetry.Setup(ctx, c)
 	if err != nil {
 		return err
@@ -46,6 +51,7 @@ func run() error {
 		defer cancel()
 		_ = stop(shutdown)
 	}()
+	// @feature:otel:end
 	pool, err := db.ConnectProvider(ctx, c.DatabaseProvider, c.DatabaseURL)
 	if err != nil {
 		return err

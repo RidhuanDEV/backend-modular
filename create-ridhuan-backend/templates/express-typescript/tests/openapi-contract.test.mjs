@@ -32,12 +32,17 @@ test("every operation documents its error envelope, rate limit and 500", () => {
 });
 
 test("errors follow access and validation rules", () => {
-  const users = spec.paths["/api/users"].get.responses;
-  for (const code of ["400", "401", "403"]) assert.ok(users[code], code);
-  assert.ok(spec.paths["/api/users/{id}"].get.responses["404"]);
   assert.ok(spec.paths["/ready"].get.responses["503"]);
   assert.equal(spec.paths["/live"].get.responses["401"], undefined);
+  // @feature:auth:start
+  const users = spec.paths["/api/users"].get.responses;
+  for (const code of ["400", "401"]) assert.ok(users[code], code);
+  // @feature:rbac:start
+  assert.ok(users["403"], "403");
+  // @feature:rbac:end
+  assert.ok(spec.paths["/api/users/{id}"].get.responses["404"]);
   assert.equal(spec.paths["/api/auth/login"].post.responses["403"], undefined);
+  // @feature:auth:end
 });
 
 test("query parameters with server defaults are optional", () => {
@@ -45,12 +50,18 @@ test("query parameters with server defaults are optional", () => {
     for (const parameter of operation.parameters ?? [])
       if (parameter.in === "query" && parameter.schema.default !== undefined)
         assert.equal(parameter.required, false, `${name} ${parameter.name}`);
+  // @feature:auth:start
   const fields = spec.paths["/api/users"].get.parameters.find(
     (parameter) => parameter.name === "fields",
   );
+  assert.match(fields.description, /id, email/);
+  // @feature:rbac:start
   assert.match(fields.description, /id, email, roleId/);
+  // @feature:rbac:end
+  // @feature:auth:end
 });
 
+// @feature:auth:start
 test("refresh token cookie transport is documented", () => {
   for (const path of [
     "/api/auth/login",
@@ -81,3 +92,4 @@ test("refresh token cookie transport is documented", () => {
     false,
   );
 });
+// @feature:auth:end

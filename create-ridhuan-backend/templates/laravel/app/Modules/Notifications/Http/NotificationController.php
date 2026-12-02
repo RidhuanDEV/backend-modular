@@ -13,7 +13,9 @@ use App\Modules\Notifications\Services\NotificationService;
 use App\Support\Config\Settings;
 use App\Support\Http\Api;
 use App\Support\Http\ApiException;
+// @feature:otel:start
 use App\Support\Observability\Telemetry;
+// @feature:otel:end
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -110,16 +112,22 @@ final class NotificationController
                 $deadline,
                 $requestId,
             ): void {
+                // @feature:otel:start
                 $telemetry = app(Telemetry::class);
                 $scope = $telemetry->start('sse.connection');
+                // @feature:otel:end
                 Log::shareContext([
                     'requestId' => $requestId,
                     'operation' => 'notification.stream',
+                    // @feature:otel:start
                     'traceId' => $scope?->span->getContext()->getTraceId(),
+                    // @feature:otel:end
                 ]);
+                // @feature:otel:start
                 $started = microtime(true);
                 $status = 200;
                 $telemetry->event('sse.opened');
+                // @feature:otel:end
                 ignore_user_abort(true);
                 set_time_limit(0);
                 $last = $after;
@@ -136,7 +144,9 @@ final class NotificationController
                             break;
                         }
                         foreach ($batch as $notification) {
+                            // @feature:otel:start
                             $telemetry->event('sse.notification');
+                            // @feature:otel:end
                             echo 'id: ' .
                                 $notification->id .
                                 "\nevent: notification\ndata: " .
@@ -170,9 +180,12 @@ final class NotificationController
                         sleep(Settings::integer('backend.sse.poll', 1, 15));
                     }
                 } catch (Throwable $error) {
+                    // @feature:otel:start
                     $status = 503;
+                    // @feature:otel:end
                     Log::warning('sse_closed', ['type' => $error::class]);
                 } finally {
+                    // @feature:otel:start
                     $telemetry->event('sse.closed');
                     $telemetry->finish(
                         $scope,
@@ -180,6 +193,7 @@ final class NotificationController
                         $status,
                         microtime(true) - $started,
                     );
+                    // @feature:otel:end
                     Log::flushSharedContext();
                     DB::disconnect();
                     $this->slots->release($handles);

@@ -39,6 +39,7 @@ test("provider username and database limits are independent", () => {
     assert.notEqual(startup(provider, users, databases + 1).status, 0);
   }
 });
+// @feature:auth && audit:start
 test("startup rejects unsupported audit capabilities and required GET", () => {
   for (const policy of [
     '{"user.get":{"audit":"required"}}',
@@ -56,7 +57,9 @@ test("startup rejects unsupported audit capabilities and required GET", () => {
     0,
   );
 });
+// @feature:auth && audit:end
 
+// @feature:auth:start
 function sessionStartup(idle, absolute) {
   return spawnSync(
     process.execPath,
@@ -141,3 +144,4 @@ test("refresh cookie maxAge derives from REFRESH_TOKEN_IDLE_DAYS and production 
   assert.notEqual(prodInsecureCookie.status, 0);
   assert.match(prodInsecureCookie.stderr, /REFRESH_COOKIE_SECURE/);
 });
+// @feature:auth:end

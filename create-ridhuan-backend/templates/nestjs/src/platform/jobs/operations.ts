@@ -1,12 +1,21 @@
+// @feature:otel:start
 import {
   observed,
   emailAttempt,
   outboxState,
   cleanupItems,
 } from "../../common/observability/telemetry";
+// @feature:otel:end
+// @feature:email-worker:start
 import { randomUUID } from "node:crypto";
 import { setTimeout as pause } from "node:timers/promises";
-import type { PrismaClient, EmailJob } from "../../generated/prisma/client";
+// @feature:email-worker:end
+import type {
+  PrismaClient,
+  // @feature:email-worker:start
+  EmailJob,
+  // @feature:email-worker:end
+} from "../../generated/prisma/client";
 
 export interface OperationsConfig {
   concurrency: number;
@@ -66,9 +75,20 @@ export interface EmailPayload {
 }
 type Database = Pick<
   PrismaClient,
-  "$transaction" | "emailJob" | "notification" | "refreshFamily" | "activityLog"
+  | "$transaction"
+  // @feature:email-worker:start
+  | "emailJob"
+  | "notification"
+  // @feature:email-worker:end
+  // @feature:auth:start
+  | "refreshFamily"
+  // @feature:auth:end
+  // @feature:audit:start
+  | "activityLog"
+  // @feature:audit:end
 >;
 type Report = (message: string, jobId?: string) => void;
+// @feature:email-worker:start
 const retries = [5, 30, 120, 600] as const;
 /** Remain idle without DB work while SMTP is off, including Compose --wait. */
 export async function waitForWorkerShutdown(): Promise<void> {
@@ -182,9 +202,19 @@ export async function runEmailWorker(
     })();
     let success = false;
     try {
-      await observed("email", () =>
-        send({ recipient: job.recipient, title: job.title, body: job.body }),
-      );
+      await (async () => {
+        // @feature:otel:start
+        return observed("email", () =>
+          send({ recipient: job.recipient, title: job.title, body: job.body }),
+        );
+        // @feature:otel:else
+        return send({
+          recipient: job.recipient,
+          title: job.title,
+          body: job.body,
+        });
+        // @feature:otel:end
+      })();
       success = true;
     } catch {
       report("Email attempt failed", job.id);
@@ -227,11 +257,16 @@ export async function runEmailWorker(
           : "RETRY"
         : undefined;
     });
+    // @feature:otel:start
     if (outcome) emailAttempt(outcome);
+    // @feature:otel:else
+    void outcome;
+    // @feature:otel:end
   }
   async function consume(): Promise<void> {
     while (!stop.signal.aborted) {
       try {
+        // @feature:otel:start
         const pending = await db.emailJob.count({
           where: { status: { in: ["PENDING", "PROCESSING"] } },
         });
@@ -240,6 +275,7 @@ export async function runEmailWorker(
           _min: { createdAt: true },
         });
         outboxState(pending, oldest._min.createdAt ?? undefined);
+        // @feature:otel:end
         const job = await claim();
         if (job) {
           await deliver(job);
@@ -266,6 +302,7 @@ export async function runEmailWorker(
     process.removeListener("SIGINT", halt);
   }
 }
+// @feature:email-worker:end
 export async function cleanupRows(
   db: Database,
   apply: boolean,
@@ -274,44 +311,64 @@ export async function cleanupRows(
   const config = operationsConfig(),
     now = Date.now(),
     sessionCutoff = new Date(now - config.sessionDays * 86400000);
+  void sessionCutoff;
   // Recheck the eligibility in each DELETE so concurrent refresh/completion wins safely.
   const counts = await db.$transaction(async (tx) => {
-    const families = await tx.refreshFamily.findMany({
-      where: {
-        OR: [
-          { revokedAt: { lt: sessionCutoff } },
-          { revokedAt: null, expiresAt: { lt: sessionCutoff } },
-        ],
-      },
-      orderBy: { id: "asc" },
-      take: config.batchSize,
-      select: { id: true },
-    });
-    const jobs = await tx.emailJob.findMany({
-      where: {
-        status: { in: ["SENT", "FAILED"] },
-        completedAt: { lt: new Date(now - config.outboxDays * 86400000) },
-      },
-      orderBy: { id: "asc" },
-      take: config.batchSize,
-      select: { id: true },
-    });
-    const logs = config.auditEnabled
-      ? await tx.activityLog.findMany({
-          where: {
-            createdAt: { lt: new Date(now - config.auditDays * 86400000) },
-          },
-          orderBy: { id: "asc" },
-          take: config.batchSize,
-          select: { id: true },
-        })
-      : [];
+    const families = await (async (): Promise<{ id: string }[]> => {
+      // @feature:auth:start
+      return tx.refreshFamily.findMany({
+        where: {
+          OR: [
+            { revokedAt: { lt: sessionCutoff } },
+            { revokedAt: null, expiresAt: { lt: sessionCutoff } },
+          ],
+        },
+        orderBy: { id: "asc" },
+        take: config.batchSize,
+        select: { id: true },
+      });
+      // @feature:auth:else
+      return [];
+      // @feature:auth:end
+    })();
+    const jobs = await (async (): Promise<{ id: string }[]> => {
+      // @feature:email-worker:start
+      return tx.emailJob.findMany({
+        where: {
+          status: { in: ["SENT", "FAILED"] },
+          completedAt: { lt: new Date(now - config.outboxDays * 86400000) },
+        },
+        orderBy: { id: "asc" },
+        take: config.batchSize,
+        select: { id: true },
+      });
+      // @feature:email-worker:else
+      return [];
+      // @feature:email-worker:end
+    })();
+    const logs = await (async (): Promise<{ id: string }[]> => {
+      // @feature:audit:start
+      return config.auditEnabled
+        ? tx.activityLog.findMany({
+            where: {
+              createdAt: { lt: new Date(now - config.auditDays * 86400000) },
+            },
+            orderBy: { id: "asc" },
+            take: config.batchSize,
+            select: { id: true },
+          })
+        : [];
+      // @feature:audit:else
+      return [];
+      // @feature:audit:end
+    })();
     const counts = {
       sessions: families.length,
       outbox: jobs.length,
       audit: logs.length,
     };
     if (apply) {
+      // @feature:auth:start
       counts.sessions = (
         await tx.refreshFamily.deleteMany({
           where: {
@@ -323,6 +380,8 @@ export async function cleanupRows(
           },
         })
       ).count;
+      // @feature:auth:end
+      // @feature:email-worker:start
       counts.outbox = (
         await tx.emailJob.deleteMany({
           where: {
@@ -332,6 +391,8 @@ export async function cleanupRows(
           },
         })
       ).count;
+      // @feature:email-worker:end
+      // @feature:audit:start
       if (config.auditEnabled)
         counts.audit = (
           await tx.activityLog.deleteMany({
@@ -341,12 +402,16 @@ export async function cleanupRows(
             },
           })
         ).count;
+      // @feature:audit:end
     }
+    void tx;
     return counts;
   });
+  // @feature:otel:start
   cleanupItems("sessions", counts.sessions, apply);
   cleanupItems("outbox", counts.outbox, apply);
   cleanupItems("audit", counts.audit, apply);
+  // @feature:otel:end
   report(
     `${apply ? "delete" : "candidate"} families=${counts.sessions} outbox=${counts.outbox} audit=${counts.audit}`,
   );

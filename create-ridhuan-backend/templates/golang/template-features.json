@@ -1,0 +1,289 @@
+{
+  "schemaVersion": 1,
+  "features": {
+    "auth": {
+      "requires": [],
+      "files": [
+        "cmd/seed/**",
+        "internal/auth/**",
+        "internal/user/**",
+        "internal/db/projection/**",
+        "internal/httpapi/auth.go",
+        "internal/httpapi/users.go",
+        "internal/httpapi/refresh_cookie.go",
+        "internal/httpapi/projection.go",
+        "internal/httpapi/architecture_test.go",
+        "internal/httpapi/parity_test.go",
+        "internal/httpapi/integration_test.go",
+        "internal/httpapi/failure_integration_test.go",
+        "internal/httpapi/operations_integration_test.go",
+        "internal/db/queries/auth.sql",
+        "internal/db/queries/user.sql",
+        "internal/db/queries/seed.sql",
+        "internal/db/sqlc/auth.sql.go",
+        "internal/db/sqlc/user.sql.go",
+        "internal/db/sqlc/seed.sql.go",
+        "internal/db/mysql/queries/auth.sql",
+        "internal/db/mysql/queries/user.sql",
+        "internal/db/mysql/queries/seed.sql",
+        "internal/db/mysql/sqlc/auth.sql.go",
+        "internal/db/mysql/sqlc/user.sql.go",
+        "internal/db/mysql/sqlc/seed.sql.go"
+      ],
+      "migrations": {
+        "postgresql": [
+          "internal/db/migrations/00003_auth_refresh_tokens.sql",
+          "internal/db/migrations/00005_hardening.sql"
+        ],
+        "mysql": [
+          "internal/db/mysql/migrations/00002_auth_refresh.sql",
+          "internal/db/mysql/migrations/00004_hardening.sql"
+        ]
+      },
+      "dependencies": [
+        "github.com/golang-jwt/jwt/v5",
+        "golang.org/x/crypto"
+      ],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [
+        "JWT_*",
+        "REFRESH_*",
+        "ADMIN_*",
+        "USER_*",
+        "RATE_LIMIT_AUTH_*",
+        "CLEANUP_SESSION_DAYS"
+      ],
+      "composeServices": []
+    },
+    "rbac": {
+      "requires": [
+        "auth"
+      ],
+      "files": [
+        "internal/role/**",
+        "internal/permission/**",
+        "internal/httpapi/roles.go",
+        "internal/httpapi/permissions.go",
+        "internal/httpapi/privilege_integration_test.go",
+        "internal/httpapi/notifications_integration_test.go",
+        "internal/httpapi/architecture_test.go",
+        "internal/httpapi/parity_test.go",
+        "internal/httpapi/integration_test.go",
+        "internal/httpapi/failure_integration_test.go",
+        "internal/httpapi/operations_integration_test.go",
+        "internal/db/queries/role.sql",
+        "internal/db/queries/permission.sql",
+        "internal/db/sqlc/role.sql.go",
+        "internal/db/sqlc/permission.sql.go",
+        "internal/db/mysql/queries/role.sql",
+        "internal/db/mysql/queries/permission.sql",
+        "internal/db/mysql/sqlc/role.sql.go",
+        "internal/db/mysql/sqlc/permission.sql.go",
+        "internal/db/migration_test.go",
+        "internal/db/mysql_integration_test.go"
+      ],
+      "migrations": {
+        "postgresql": [],
+        "mysql": []
+      },
+      "dependencies": [],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [],
+      "composeServices": []
+    },
+    "audit": {
+      "requires": [],
+      "files": [
+        "internal/audit/**",
+        "internal/db/queries/audit.sql",
+        "internal/db/sqlc/audit.sql.go",
+        "internal/db/mysql/queries/audit.sql",
+        "internal/db/mysql/sqlc/audit.sql.go",
+        "internal/httpapi/privilege_integration_test.go",
+        "internal/httpapi/notifications_integration_test.go",
+        "internal/httpapi/architecture_test.go",
+        "internal/httpapi/parity_test.go",
+        "internal/httpapi/integration_test.go",
+        "internal/httpapi/failure_integration_test.go",
+        "internal/httpapi/operations_integration_test.go",
+        "internal/db/mysql_integration_test.go"
+      ],
+      "migrations": {
+        "postgresql": [
+          "internal/db/migrations/00002_audit_request_index.sql"
+        ],
+        "mysql": []
+      },
+      "dependencies": [],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [
+        "CLEANUP_AUDIT_*"
+      ],
+      "composeServices": []
+    },
+    "redis": {
+      "requires": [],
+      "files": [
+        "internal/cache/**",
+        "internal/ratelimit/redis_test.go",
+        "internal/httpapi/privilege_integration_test.go",
+        "internal/httpapi/notifications_integration_test.go",
+        "internal/httpapi/architecture_test.go",
+        "internal/httpapi/integration_test.go",
+        "internal/httpapi/failure_integration_test.go"
+      ],
+      "migrations": {
+        "postgresql": [],
+        "mysql": []
+      },
+      "dependencies": [
+        "github.com/redis/go-redis/v9"
+      ],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [
+        "REDIS_*",
+        "CACHE_ENABLED",
+        "RATE_LIMIT_STORE"
+      ],
+      "composeServices": [
+        "redis"
+      ]
+    },
+    "uploads": {
+      "requires": [
+        "auth"
+      ],
+      "files": [
+        "cmd/cleanup-uploads/**",
+        "internal/upload/**",
+        "internal/storage/**",
+        "internal/httpapi/uploads.go",
+        "internal/httpapi/privilege_integration_test.go",
+        "internal/httpapi/notifications_integration_test.go",
+        "internal/httpapi/architecture_test.go",
+        "internal/httpapi/parity_test.go",
+        "internal/httpapi/integration_test.go",
+        "internal/httpapi/failure_integration_test.go",
+        "internal/httpapi/operations_integration_test.go",
+        "internal/db/queries/upload.sql",
+        "internal/db/sqlc/upload.sql.go",
+        "internal/db/mysql/queries/upload.sql",
+        "internal/db/mysql/sqlc/upload.sql.go",
+        "scripts/init-bucket.sh",
+        "scripts/minio.Dockerfile"
+      ],
+      "migrations": {
+        "postgresql": [],
+        "mysql": []
+      },
+      "dependencies": [
+        "github.com/aws/aws-sdk-go-v2",
+        "github.com/aws/aws-sdk-go-v2/config",
+        "github.com/aws/aws-sdk-go-v2/credentials",
+        "github.com/aws/aws-sdk-go-v2/service/s3"
+      ],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [
+        "UPLOAD_*",
+        "S3_*",
+        "MINIO_*"
+      ],
+      "composeServices": [
+        "minio",
+        "minio-init"
+      ]
+    },
+    "notifications": {
+      "requires": [
+        "auth"
+      ],
+      "files": [
+        "internal/notification/**",
+        "internal/httpapi/notifications.go",
+        "internal/httpapi/notifications_integration_test.go",
+        "internal/httpapi/parity_test.go",
+        "internal/db/queries/notification.sql",
+        "internal/db/sqlc/notification.sql.go",
+        "internal/db/mysql/queries/notification.sql",
+        "internal/db/mysql/sqlc/notification.sql.go",
+        "internal/db/mysql_integration_test.go"
+      ],
+      "migrations": {
+        "postgresql": [
+          "internal/db/migrations/00004_notifications.sql"
+        ],
+        "mysql": [
+          "internal/db/mysql/migrations/00003_notifications.sql"
+        ]
+      },
+      "dependencies": [],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [],
+      "composeServices": []
+    },
+    "email-worker": {
+      "requires": [
+        "notifications"
+      ],
+      "files": [
+        "cmd/worker/**",
+        "internal/jobs/worker.go",
+        "internal/httpapi/operations_integration_test.go",
+        "internal/db/mysql_integration_test.go"
+      ],
+      "migrations": {
+        "postgresql": [],
+        "mysql": []
+      },
+      "dependencies": [
+        "github.com/wneessen/go-mail"
+      ],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [
+        "SMTP_*",
+        "WORKER_*",
+        "CLEANUP_OUTBOX_DAYS"
+      ],
+      "composeServices": [
+        "worker"
+      ]
+    },
+    "otel": {
+      "requires": [],
+      "files": [
+        "internal/telemetry/**",
+        "internal/db/telemetry_queries.go",
+        "cmd/generate-db-instrumentation/**",
+        "scripts/otel-collector.yaml"
+      ],
+      "migrations": {
+        "postgresql": [],
+        "mysql": []
+      },
+      "dependencies": [
+        "go.opentelemetry.io/otel",
+        "go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp",
+        "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp",
+        "go.opentelemetry.io/otel/metric",
+        "go.opentelemetry.io/otel/sdk",
+        "go.opentelemetry.io/otel/sdk/metric",
+        "go.opentelemetry.io/otel/trace"
+      ],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [
+        "OTEL_*"
+      ],
+      "composeServices": [
+        "otel-collector"
+      ]
+    }
+  }
+}

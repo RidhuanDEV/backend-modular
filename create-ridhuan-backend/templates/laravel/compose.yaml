@@ -17,10 +17,16 @@ x-runtime: &runtime
       DB_HOST: postgres
       DB_PORT: 5432
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      # @feature:redis:start
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      # @feature:redis:end
+      # @feature:uploads:start
       S3_ENDPOINT: ${S3_ENDPOINT_DOCKER:-http://minio:9000}
+      # @feature:uploads:end
+      # @feature:otel:start
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      # @feature:otel:end
       FPM_MAX_CHILDREN: ${FPM_MAX_CHILDREN:-8}
   volumes: ["storage_data:/var/www/html/storage"]
 
@@ -148,5 +154,9 @@ services:
 volumes:
   database_data:
   storage_data:
+  # @feature:redis:start
   redis_data:
+  # @feature:redis:end
+  # @feature:uploads:start
   minio_data:
+  # @feature:uploads:end

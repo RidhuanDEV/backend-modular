@@ -23,6 +23,7 @@ function captureResponse() {
   return response;
 }
 
+// @feature:auth:start
 test("emails are normalized and bcrypt-truncated passwords are rejected", async () => {
   const { registerSchema, loginSchema } =
     await import("../dist/modules/auth/auth.schema.js");
@@ -58,6 +59,7 @@ test("user list pagination is bounded", async () => {
   assert.equal(searchUserSchema.safeParse({ page: "0" }).success, false);
   assert.deepEqual(searchUserSchema.parse({}), { page: 1, limit: 10 });
 });
+// @feature:auth:end
 
 test("expected client failures are not reported as 500", async () => {
   const { Prisma } = await import("@prisma/client");
@@ -90,17 +92,22 @@ test("expected client failures are not reported as 500", async () => {
   assert.equal(unexpected.statusCode, 500);
 });
 
-test("strict schemas reject unknown fields on auth, user, role, permission, and notification inputs", async () => {
+// @feature:auth:start
+test("strict schemas reject unknown fields on enabled module inputs", async () => {
   const { registerSchema, loginSchema, refreshSchema } =
     await import("../dist/modules/auth/auth.schema.js");
   const { createUserSchema, updateUserSchema, searchUserSchema } =
     await import("../dist/modules/user/user.schema.js");
+  // @feature:rbac:start
   const { createRoleSchema } =
     await import("../dist/modules/roles/role.schema.js");
   const { createPermissionSchema } =
     await import("../dist/modules/permissions/permission.schema.js");
+  // @feature:rbac:end
+  // @feature:notifications:start
   const { createNotification } =
     await import("../dist/core/http/endpoint-registry.js");
+  // @feature:notifications:end
 
   assert.equal(
     registerSchema.safeParse({
@@ -126,7 +133,9 @@ test("strict schemas reject unknown fields on auth, user, role, permission, and 
     createUserSchema.safeParse({
       email: "a@example.com",
       password: "secret1",
+      // @feature:rbac:start
       roleId: "00000000-0000-4000-8000-000000000001",
+      // @feature:rbac:end
       isAdmin: true,
     }).success,
     false,
@@ -140,6 +149,7 @@ test("strict schemas reject unknown fields on auth, user, role, permission, and 
     searchUserSchema.safeParse({ page: "1", injected: "bad" }).success,
     false,
   );
+  // @feature:rbac:start
   assert.equal(
     createRoleSchema.safeParse({ name: "editor", extra: true }).success,
     false,
@@ -148,6 +158,8 @@ test("strict schemas reject unknown fields on auth, user, role, permission, and 
     createPermissionSchema.safeParse({ name: "read_x", extra: true }).success,
     false,
   );
+  // @feature:rbac:end
+  // @feature:notifications:start
   assert.equal(
     createNotification.safeParse({
       recipientId: "00000000-0000-4000-8000-000000000001",
@@ -157,13 +169,18 @@ test("strict schemas reject unknown fields on auth, user, role, permission, and 
     }).success,
     false,
   );
+  // @feature:notifications:end
 });
+// @feature:auth:end
 
+// @feature:notifications:start
 test("notification titles and email safety guard reject CR/LF/NUL and external non-prod SMTP", async () => {
   const { createNotification } =
     await import("../dist/core/http/endpoint-registry.js");
+  // @feature:email-worker:start
   const { assertSafeEmailHeaders, assertNonProdEmailAllowed } =
     await import("../dist/core/jobs/email-safety.js");
+  // @feature:email-worker:end
 
   for (const badTitle of ["Hi\r\nBcc: evil@example.com", "Hi\nThere", "Hi\0"]) {
     assert.equal(
@@ -176,6 +193,7 @@ test("notification titles and email safety guard reject CR/LF/NUL and external n
     );
   }
 
+  // @feature:email-worker:start
   assert.throws(
     () =>
       assertSafeEmailHeaders({
@@ -214,4 +232,6 @@ test("notification titles and email safety guard reject CR/LF/NUL and external n
       allowlist: ["@internal.test"],
     }),
   );
+  // @feature:email-worker:end
 });
+// @feature:notifications:end

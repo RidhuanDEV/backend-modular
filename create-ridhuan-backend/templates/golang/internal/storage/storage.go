@@ -3,7 +3,9 @@ package storage
 import (
 	"context"
 	"errors"
+	// @feature:otel:start
 	"github.com/RidhuanDEV/golang-backend/internal/telemetry"
+	// @feature:otel:end
 	"io"
 	"os"
 	"path/filepath"
@@ -40,8 +42,11 @@ func (l *Local) path(key string) (string, error) {
 	return filepath.Join(l.root, key), nil
 }
 func (l *Local) Put(ctx context.Context, key string, source io.Reader) error {
+	// @feature:otel:start
 	ctx, span := telemetry.Start(ctx, "storage")
 	defer span.End()
+	// @feature:otel:end
+	_ = ctx
 	path, err := l.path(key)
 	if err != nil {
 		return err
@@ -62,8 +67,11 @@ func (l *Local) Put(ctx context.Context, key string, source io.Reader) error {
 	return nil
 }
 func (l *Local) Delete(ctx context.Context, key string) error {
+	// @feature:otel:start
 	ctx, span := telemetry.Start(ctx, "storage")
 	defer span.End()
+	// @feature:otel:end
+	_ = ctx
 	path, err := l.path(key)
 	if err != nil {
 		return err
@@ -81,8 +89,10 @@ type S3 struct {
 }
 
 func (s *S3) ListOlder(ctx context.Context, before time.Time) ([]string, error) {
+	// @feature:otel:start
 	ctx, span := telemetry.Start(ctx, "storage")
 	defer span.End()
+	// @feature:otel:end
 	paginator := s3.NewListObjectsV2Paginator(s.client, &s3.ListObjectsV2Input{Bucket: aws.String(s.bucket)})
 	keys := []string{}
 	for paginator.HasMorePages() {
@@ -112,14 +122,18 @@ func NewS3(ctx context.Context, c config.Config) (*S3, error) {
 	return &S3{client: client, bucket: c.S3Bucket}, nil
 }
 func (s *S3) Put(ctx context.Context, key string, source io.Reader) error {
+	// @feature:otel:start
 	ctx, span := telemetry.Start(ctx, "storage")
 	defer span.End()
+	// @feature:otel:end
 	_, err := s.client.PutObject(ctx, &s3.PutObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(key), Body: source})
 	return err
 }
 func (s *S3) Delete(ctx context.Context, key string) error {
+	// @feature:otel:start
 	ctx, span := telemetry.Start(ctx, "storage")
 	defer span.End()
+	// @feature:otel:end
 	_, err := s.client.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(key)})
 	return err
 }

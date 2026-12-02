@@ -1,12 +1,23 @@
+// @feature:otel && email-worker:start
 import {
   observed,
   emailAttempt,
   outboxState,
-  cleanupItems,
 } from "../observability/telemetry.js";
+// @feature:otel && email-worker:end
+// @feature:otel && uploads:start
+import { cleanupItems } from "../observability/telemetry.js";
+// @feature:otel && uploads:end
+// @feature:email-worker:start
 import { randomUUID } from "node:crypto";
 import { setTimeout as pause } from "node:timers/promises";
-import type { PrismaClient, EmailJob } from "@prisma/client";
+// @feature:email-worker:end
+// @feature:uploads || email-worker:start
+import type { PrismaClient } from "@prisma/client";
+// @feature:uploads || email-worker:end
+// @feature:email-worker:start
+import type { EmailJob } from "@prisma/client";
+// @feature:email-worker:end
 
 export interface OperationsConfig {
   concurrency: number;
@@ -59,16 +70,31 @@ export function operationsConfig(
     throw new Error("Lease renewal must be less than half the lease duration");
   return result;
 }
+// @feature:email-worker:start
 export interface EmailPayload {
   recipient: string;
   title: string;
   body: string;
 }
+// @feature:email-worker:end
+// @feature:uploads || email-worker:start
 type Database = Pick<
   PrismaClient,
-  "$transaction" | "emailJob" | "notification" | "refreshFamily" | "activityLog"
+  | "$transaction"
+  // @feature:email-worker:start
+  | "emailJob"
+  | "notification"
+  // @feature:email-worker:end
+  // @feature:auth:start
+  | "refreshFamily"
+  // @feature:auth:end
+  // @feature:audit:start
+  | "activityLog"
+  // @feature:audit:end
 >;
 type Report = (message: string, jobId?: string) => void;
+// @feature:uploads || email-worker:end
+// @feature:email-worker:start
 const retries = [5, 30, 120, 600] as const;
 /** Remain idle without DB work while SMTP is off, including Compose --wait. */
 export async function waitForWorkerShutdown(): Promise<void> {
@@ -182,9 +208,13 @@ export async function runEmailWorker(
     })();
     let success = false;
     try {
-      await observed("email", () =>
-        send({ recipient: job.recipient, title: job.title, body: job.body }),
-      );
+      const dispatch = () =>
+        send({ recipient: job.recipient, title: job.title, body: job.body });
+      const runner = { exec: dispatch };
+      // @feature:otel:start
+      runner.exec = () => observed("email", dispatch);
+      // @feature:otel:end
+      await runner.exec();
       success = true;
     } catch {
       report("Email attempt failed", job.id);
@@ -227,11 +257,15 @@ export async function runEmailWorker(
           : "RETRY"
         : undefined;
     });
+    // @feature:otel:start
     if (outcome) emailAttempt(outcome);
+    // @feature:otel:end
+    void outcome;
   }
   async function consume(): Promise<void> {
     while (!stop.signal.aborted) {
       try {
+        // @feature:otel:start
         const pending = await db.emailJob.count({
           where: { status: { in: ["PENDING", "PROCESSING"] } },
         });
@@ -240,6 +274,7 @@ export async function runEmailWorker(
           _min: { createdAt: true },
         });
         outboxState(pending, oldest._min.createdAt ?? undefined);
+        // @feature:otel:end
         const job = await claim();
         if (job) {
           await deliver(job);
@@ -266,6 +301,8 @@ export async function runEmailWorker(
     process.removeListener("SIGINT", halt);
   }
 }
+// @feature:email-worker:end
+// @feature:uploads:start
 export async function cleanupRows(
   db: Database,
   apply: boolean,
@@ -287,6 +324,7 @@ export async function cleanupRows(
       take: config.batchSize,
       select: { id: true },
     });
+    // @feature:email-worker:start
     const jobs = await tx.emailJob.findMany({
       where: {
         status: { in: ["SENT", "FAILED"] },
@@ -296,6 +334,8 @@ export async function cleanupRows(
       take: config.batchSize,
       select: { id: true },
     });
+    // @feature:email-worker:end
+    // @feature:audit:start
     const logs = config.auditEnabled
       ? await tx.activityLog.findMany({
           where: {
@@ -306,11 +346,18 @@ export async function cleanupRows(
           select: { id: true },
         })
       : [];
+    // @feature:audit:end
     const counts = {
       sessions: families.length,
-      outbox: jobs.length,
-      audit: logs.length,
+      outbox: 0,
+      audit: 0,
     };
+    // @feature:email-worker:start
+    counts.outbox = jobs.length;
+    // @feature:email-worker:end
+    // @feature:audit:start
+    counts.audit = logs.length;
+    // @feature:audit:end
     if (apply) {
       counts.sessions = (
         await tx.refreshFamily.deleteMany({
@@ -323,6 +370,7 @@ export async function cleanupRows(
           },
         })
       ).count;
+      // @feature:email-worker:start
       counts.outbox = (
         await tx.emailJob.deleteMany({
           where: {
@@ -332,6 +380,8 @@ export async function cleanupRows(
           },
         })
       ).count;
+      // @feature:email-worker:end
+      // @feature:audit:start
       if (config.auditEnabled)
         counts.audit = (
           await tx.activityLog.deleteMany({
@@ -341,13 +391,17 @@ export async function cleanupRows(
             },
           })
         ).count;
+      // @feature:audit:end
     }
     return counts;
   });
+  // @feature:otel:start
   cleanupItems("sessions", counts.sessions, apply);
   cleanupItems("outbox", counts.outbox, apply);
   cleanupItems("audit", counts.audit, apply);
+  // @feature:otel:end
   report(
     `${apply ? "delete" : "candidate"} families=${counts.sessions} outbox=${counts.outbox} audit=${counts.audit}`,
   );
 }
+// @feature:uploads:end

@@ -31,8 +31,12 @@ final class AccessPolicy
         'manage_users',
         'manage_roles',
         'manage_permissions',
+        // @feature:uploads:start
         'manage_uploads',
+        // @feature:uploads:end
+        // @feature:notifications:start
         'manage_notifications',
+        // @feature:notifications:end
     ];
 
     public function __construct(private readonly Clock $clock) {}

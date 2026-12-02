@@ -1,16 +1,31 @@
 using Microsoft.Extensions.Configuration;
+// @feature:auth || email-worker:start
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
+// @feature:auth || email-worker:end
+// @feature:email-worker:start
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+// @feature:email-worker:end
+// @feature:notifications:start
 using ModularBackend.Api.Controllers;
+// @feature:notifications:end
+// @feature:auth:start
 using ModularBackend.Api.Endpoints;
+// @feature:auth:end
 using ModularBackend.Application;
+// @feature:auth:start
 using ModularBackend.Domain;
+// @feature:auth:end
+// @feature:email-worker:start
 using ModularBackend.Infrastructure.Configuration;
 using ModularBackend.Infrastructure.Mail;
+// @feature:email-worker:end
 using ModularBackend.Infrastructure.Persistence;
+// @feature:auth:start
 using ModularBackend.Infrastructure.Security;
+
+// @feature:auth:end
 
 namespace ModularBackend.UnitTests;
 
@@ -36,6 +51,7 @@ public sealed class SecurityTests
         Assert.AreEqual(accepted, DatabaseProvider.IsValid(provider, connection));
     }
 
+    // @feature:auth:start
     [TestMethod]
     public void OfficialIdentityHashVerifiesAndRejectsWrongPassword()
     {
@@ -46,6 +62,9 @@ public sealed class SecurityTests
         Assert.IsFalse(service.Verify(user, "wrong-password"));
     }
 
+    // @feature:auth:end
+
+    // @feature:audit:start
     [TestMethod]
     public void AuditRedactsNestedCredentials()
     {
@@ -57,6 +76,8 @@ public sealed class SecurityTests
         Assert.IsFalse(json.Contains("secret", StringComparison.Ordinal));
         Assert.IsTrue(json.Contains("email", StringComparison.Ordinal));
     }
+
+    // @feature:audit:end
 
     [TestMethod]
     public void InstantRequiresOffsetAndHandlesIanaDst()
@@ -82,6 +103,7 @@ public sealed class SecurityTests
         );
     }
 
+    // @feature:uploads:start
     [TestMethod]
     public void UploadRejectsForgedContentTypes()
     {
@@ -89,6 +111,9 @@ public sealed class SecurityTests
         Assert.IsTrue(UploadService.ValidSignature("%PDF-test"u8, "application/pdf"));
     }
 
+    // @feature:uploads:end
+
+    // @feature:notifications:start
     [TestMethod]
     public void SseStreamLimiterEnforcesPerUserAndGlobalCaps()
     {
@@ -110,6 +135,9 @@ public sealed class SecurityTests
         Assert.AreEqual(503, globalStatus);
     }
 
+    // @feature:notifications:end
+
+    // @feature:auth:start
     [TestMethod]
     public void RefreshCookiesDeriveMaxAgeAndRequireSecureInProduction()
     {
@@ -133,6 +161,9 @@ public sealed class SecurityTests
         );
     }
 
+    // @feature:auth:end
+
+    // @feature:email-worker:start
     [TestMethod]
     public async Task SmtpSenderRejectsCrlfAndSuppressesNonProdExternalRecipients()
     {
@@ -160,6 +191,9 @@ public sealed class SecurityTests
         await sender.SendAsync("real.user@gmail.com", "Hello", "Body", CancellationToken.None);
     }
 
+    // @feature:email-worker:end
+
+    // @feature:auth || email-worker:start
     private sealed class StubEnvironment(string environmentName) : IHostEnvironment
     {
         public string EnvironmentName { get; set; } = environmentName;
@@ -167,4 +201,5 @@ public sealed class SecurityTests
         public string ContentRootPath { get; set; } = "";
         public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
     }
+    // @feature:auth || email-worker:end
 }

@@ -1,5 +1,7 @@
 import type { Response } from "express";
+// @feature:otel:start
 import { sseConnection } from "../observability/telemetry.js";
+// @feature:otel:end
 import { HttpError } from "../errors/http-error.js";
 
 // Each open stream polls the database; cap them so one account cannot exhaust the pool.
@@ -112,7 +114,9 @@ export async function serveNotifications<T extends NotificationEvent>(
     "X-Accel-Buffering": "no",
   });
   response.flushHeaders();
+  // @feature:otel:start
   sseConnection(1);
+  // @feature:otel:end
   try {
     while (!stop.signal.aborted) {
       const rows = await batch(cursor);
@@ -134,7 +138,9 @@ export async function serveNotifications<T extends NotificationEvent>(
   } finally {
     activeStreams.delete(terminate);
     release();
+    // @feature:otel:start
     sseConnection(-1);
+    // @feature:otel:end
     clearTimeout(expiry);
     clearInterval(heartbeat);
     response.off("close", close);

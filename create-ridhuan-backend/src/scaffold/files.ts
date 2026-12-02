@@ -43,7 +43,21 @@ export async function copyTemplate(source: string, answers: ProjectAnswers): Pro
     const normalized = text.replaceAll(/\bmc alias set (?!--)/g, "mc alias set -- ");
     if (normalized !== text) await writeFile(path, normalized);
   }
-  await writeFile(join(answers.targetDirectory, "backend-template.json"), JSON.stringify({ schemaVersion: 1, template: answers.templateId, databaseProvider: answers.databaseProvider, source: manifest.source }, null, 2) + "\n", { flag: "wx" });
+  await writeFile(
+    join(answers.targetDirectory, "backend-template.json"),
+    JSON.stringify(
+      {
+        schemaVersion: 1,
+        template: answers.templateId,
+        databaseProvider: answers.databaseProvider,
+        features: answers.features,
+        source: manifest.source,
+      },
+      null,
+      2,
+    ) + "\n",
+    { flag: "wx" },
+  );
   await unlink(join(answers.targetDirectory, "template-manifest.json"));
   return manifest;
 }

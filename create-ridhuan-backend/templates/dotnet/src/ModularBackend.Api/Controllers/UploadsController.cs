@@ -3,7 +3,9 @@ using ModularBackend.Api.Authorization;
 using ModularBackend.Api.Contracts;
 using ModularBackend.Api.Endpoints;
 using ModularBackend.Application;
+// @feature:redis:start
 using ModularBackend.Infrastructure.Caching;
+// @feature:redis:end
 using FileResult = ModularBackend.Application.FileResult;
 
 namespace ModularBackend.Api.Controllers;
@@ -16,7 +18,9 @@ public sealed class UploadsController(
     BackendService backend,
     UploadService uploads,
     EndpointRegistry registry,
+    // @feature:redis:start
     ResponseCache cache,
+    // @feature:redis:end
     IOptions<UploadOptions> options
 ) : ControllerBase
 {
@@ -58,16 +62,22 @@ public sealed class UploadsController(
         Endpoint(EndpointId.UploadGet),
         ProducesResponseType<Success<FileResult>>(200)
     ]
-    public async Task<ActionResult<Success<FileResult>>> Get(Guid id, CancellationToken ct) =>
-        Ok(
-            new Success<FileResult>(
-                await cache.ReadAsync(
-                    "upload:" + Context.Actor?.Id + ":" + id,
-                    registry.Get(HttpContext).Cache == CacheMode.Read,
-                    token => backend.FileAsync(id, Context, token),
-                    f => f.Id == id && f.Size > 0,
-                    ct
+    public async Task<ActionResult<Success<FileResult>>> Get(Guid id, CancellationToken ct)
+    {
+        // @feature:redis:start
+        if (registry.Get(HttpContext).Cache == CacheMode.Read)
+            return Ok(
+                new Success<FileResult>(
+                    await cache.ReadAsync(
+                        "upload:" + Context.Actor?.Id + ":" + id,
+                        true,
+                        token => backend.FileAsync(id, Context, token),
+                        f => f.Id == id && f.Size > 0,
+                        ct
+                    )
                 )
-            )
-        );
+            );
+        // @feature:redis:end
+        return Ok(new Success<FileResult>(await backend.FileAsync(id, Context, ct)));
+    }
 }

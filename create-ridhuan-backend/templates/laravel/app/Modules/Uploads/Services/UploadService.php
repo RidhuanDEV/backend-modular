@@ -7,8 +7,12 @@ namespace App\Modules\Uploads\Services;
 use App\Infrastructure\Storage\ObjectStorage;
 use App\Modules\Uploads\Models\StoredFile;
 use App\Modules\Users\Models\User;
+// @feature:rbac:start
 use App\Modules\Users\Policies\AccessPolicy;
+// @feature:rbac:end
+// @feature:audit:start
 use App\Support\Audit\Audit;
+// @feature:audit:end
 use App\Support\Config\Settings;
 use App\Support\Http\ApiException;
 use Illuminate\Http\UploadedFile;
@@ -21,9 +25,14 @@ final class UploadService
 {
     public function __construct(
         private readonly ObjectStorage $storage,
+        // @feature:audit:start
         private readonly Audit $audit,
+        // @feature:audit:end
+        // @feature:rbac:start
         private readonly AccessPolicy $policy,
-    ) {}
+    ) {
+        // @feature:rbac:end
+    }
 
     public function get(string $id, User $actor): StoredFile
     {
@@ -34,13 +43,23 @@ final class UploadService
         // Only the uploader and root users may read a file; 404 hides whether it exists.
         if (
             $file === null ||
-            ($file->uploader_id !== $actor->id &&
-                !$this->policy->isRoot($actor))
+            ($file->uploader_id !== $actor->id && !$this->canReadAny($actor))
         ) {
             throw new ApiException(404, 'File not found');
         }
 
         return $file;
+    }
+
+    private function canReadAny(User $actor): bool
+    {
+        // @feature:rbac:start
+        if ($this->policy->isRoot($actor)) {
+            return true;
+        }
+        // @feature:rbac:end
+
+        return false;
     }
 
     public function create(UploadedFile $file, User $actor): StoredFile
@@ -105,6 +124,7 @@ final class UploadService
                     'size' => $file->getSize(),
                     'uploader_id' => $actor->id,
                 ]);
+                // @feature:audit:start
                 $this->audit->write(
                     'CREATE',
                     'upload',
@@ -116,6 +136,7 @@ final class UploadService
                         'size' => $record->size,
                     ],
                 );
+                // @feature:audit:end
 
                 return $record;
             });

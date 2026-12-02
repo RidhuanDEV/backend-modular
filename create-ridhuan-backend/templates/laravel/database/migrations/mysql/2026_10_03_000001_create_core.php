@@ -10,6 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // @feature:rbac:start
         Schema::create('roles', function (Blueprint $t): void {
             $t->engine = 'InnoDB';
             $t->charset = 'utf8mb4';
@@ -38,6 +39,8 @@ return new class extends Migration
             $t->dateTime('created_at', 6);
             $t->dateTime('updated_at', 6);
         });
+        // @feature:rbac:end
+        // @feature:auth:start
         Schema::create('users', function (Blueprint $t): void {
             $t->engine = 'InnoDB';
             $t->charset = 'utf8mb4';
@@ -45,12 +48,18 @@ return new class extends Migration
             $t->uuid('id')->primary();
             $t->string('email')->unique();
             $t->string('password');
+            // @feature:rbac:start
             $t->foreignUuid('role_id')->constrained('roles')->restrictOnDelete();
+            // @feature:rbac:end
             $t->dateTime('deleted_at', 6)->nullable();
+            // @feature:rbac:start
             $t->index('role_id');
+            // @feature:rbac:end
             $t->dateTime('created_at', 6);
             $t->dateTime('updated_at', 6);
         });
+        // @feature:auth:end
+        // @feature:uploads:start
         Schema::create('stored_files', function (Blueprint $t): void {
             $t->engine = 'InnoDB';
             $t->charset = 'utf8mb4';
@@ -66,6 +75,8 @@ return new class extends Migration
             $t->dateTime('created_at', 6);
             $t->dateTime('updated_at', 6);
         });
+        // @feature:uploads:end
+        // @feature:audit:start
         Schema::create('activity_logs', function (Blueprint $t): void {
             $t->engine = 'InnoDB';
             $t->charset = 'utf8mb4';
@@ -74,7 +85,10 @@ return new class extends Migration
             $t->string('behavior', 64);
             $t->string('module', 64);
             $t->uuid('entity_id')->nullable();
-            $t->foreignUuid('user_id')->nullable()->constrained('users')->nullOnDelete();
+            $t->uuid('user_id')->nullable();
+            // @feature:auth:start
+            $t->foreign('user_id')->references('id')->on('users')->nullOnDelete();
+            // @feature:auth:end
             $t->uuid('actor_id_snapshot')->nullable();
             $t->json('before')->nullable();
             $t->json('after')->nullable();
@@ -85,6 +99,8 @@ return new class extends Migration
             $t->dateTime('created_at', 6);
             $t->dateTime('updated_at', 6);
         });
+        // @feature:audit:end
+        // @feature:auth:start
         Schema::create('refresh_tokens', function (Blueprint $t): void {
             $t->engine = 'InnoDB';
             $t->charset = 'utf8mb4';
@@ -98,6 +114,8 @@ return new class extends Migration
             $t->dateTime('created_at', 6);
             $t->dateTime('updated_at', 6);
         });
+        // @feature:auth:end
+        // @feature:notifications:start
         Schema::create('notifications', function (Blueprint $t): void {
             $t->engine = 'InnoDB';
             $t->charset = 'utf8mb4';
@@ -113,17 +131,30 @@ return new class extends Migration
             $t->dateTime('created_at', 6);
             $t->dateTime('updated_at', 6);
         });
+        // @feature:notifications:end
     }
 
     public function down(): void
     {
+        // @feature:notifications:start
         Schema::dropIfExists('notifications');
+        // @feature:notifications:end
+        // @feature:auth:start
         Schema::dropIfExists('refresh_tokens');
+        // @feature:auth:end
+        // @feature:audit:start
         Schema::dropIfExists('activity_logs');
+        // @feature:audit:end
+        // @feature:uploads:start
         Schema::dropIfExists('stored_files');
+        // @feature:uploads:end
+        // @feature:auth:start
         Schema::dropIfExists('users');
+        // @feature:auth:end
+        // @feature:rbac:start
         Schema::dropIfExists('role_permissions');
         Schema::dropIfExists('permissions');
         Schema::dropIfExists('roles');
+        // @feature:rbac:end
     }
 };

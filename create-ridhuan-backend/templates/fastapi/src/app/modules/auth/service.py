@@ -17,16 +17,23 @@ from app.core.security import (
 from app.core.settings import Settings
 from app.modules.auth.models import RefreshFamily, RefreshToken
 from app.modules.auth.schemas import AuthUser, Login, Register, Tokens
-from app.modules.roles.models import Role
 from app.modules.users.models import User
 from app.modules.users.repository import user_by_email, user_by_id
+
+# isort: off
+# @feature:rbac:start
+from app.modules.roles.models import Role
+# @feature:rbac:end
+# isort: on
 
 
 def public_user(user: User) -> AuthUser:
     return AuthUser(
         id=user.id,
         email=user.email,
+        # @feature:rbac:start
         roleId=user.role_id,
+        # @feature:rbac:end
         createdAt=user.created_at,
         updatedAt=user.updated_at,
     )
@@ -46,13 +53,21 @@ class SessionSnapshot(DTO):
 
 
 async def register(ctx: Context, dto: Register) -> AuthUser:
+    # @feature:rbac:start
     role = await ctx.session.scalar(select(Role).where(Role.name == "user"))
     if role is None:
         raise ApiError(503, "Default role missing; run explicit seed")
+    # @feature:rbac:end
     if await user_by_email(ctx.session, str(dto.email)):
         raise ApiError(409, "Email already registered")
     encoded = await ctx.work.run(passwords.hash, dto.password)
-    user = User(email=str(dto.email), password_hash=encoded, role_id=role.id)
+    user = User(
+        email=str(dto.email),
+        password_hash=encoded,
+        # @feature:rbac:start
+        role_id=role.id,
+        # @feature:rbac:end
+    )
     ctx.session.add(user)
     await ctx.session.flush()
     response = public_user(user)

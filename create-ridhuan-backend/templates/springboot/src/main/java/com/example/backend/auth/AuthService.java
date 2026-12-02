@@ -1,12 +1,16 @@
 package com.example.backend.auth;
 
 import com.example.backend.config.Settings;
+// @feature:audit:start
 import com.example.backend.platform.audit.AuditService;
 import com.example.backend.platform.audit.AuditService.Snapshot;
 import com.example.backend.platform.endpoint.EndpointId;
+// @feature:audit:end
 import com.example.backend.platform.http.ApiException;
 import com.example.backend.platform.jobs.Db;
+// @feature:rbac:start
 import com.example.backend.roles.RoleRepository;
+// @feature:rbac:end
 import com.example.backend.users.*;
 import java.security.*;
 import java.time.*;
@@ -26,11 +30,15 @@ public class AuthService {
   private record Token(UUID familyId, Instant expiresAt, @Nullable Instant consumedAt) {}
 
   private final UserRepository users;
+  // @feature:rbac:start
   private final RoleRepository roles;
+  // @feature:rbac:end
   private final PasswordEncoder passwords;
   private final Db db;
   private final Clock clock;
+  // @feature:audit:start
   private final AuditService audit;
+  // @feature:audit:end
   private final JwtEncoder encoder;
   private final Settings settings;
   private final TransactionTemplate transaction;
@@ -39,20 +47,28 @@ public class AuthService {
 
   public AuthService(
       UserRepository users,
+      // @feature:rbac:start
       RoleRepository roles,
+      // @feature:rbac:end
       PasswordEncoder passwords,
       Db db,
       Clock clock,
+      // @feature:audit:start
       AuditService audit,
+      // @feature:audit:end
       JwtEncoder encoder,
       Settings settings,
       org.springframework.transaction.PlatformTransactionManager manager) {
     this.users = users;
+    // @feature:rbac:start
     this.roles = roles;
+    // @feature:rbac:end
     this.passwords = passwords;
     this.db = db;
     this.clock = clock;
+    // @feature:audit:start
     this.audit = audit;
+    // @feature:audit:end
     this.encoder = encoder;
     this.settings = settings;
     this.transaction = new TransactionTemplate(manager);
@@ -62,25 +78,35 @@ public class AuthService {
   @Transactional
   public UserDto.Safe register(AuthDto.Register input) {
     Passwords.validate(input.password());
+    // @feature:rbac:start
     var role =
         roles
             .findByName("USER")
             .orElseThrow(() -> new ApiException(503, "Application is not seeded"));
+    // @feature:rbac:end
     UserEntity user = new UserEntity();
     user.id = UUID.randomUUID();
     user.email = Passwords.email(input.email());
     user.password = passwords.encode(input.password());
+    // @feature:rbac:start
     user.roleId = role.id;
+    // @feature:rbac:end
     user.createdAt = clock.instant();
     user.updatedAt = user.createdAt;
     users.saveAndFlush(user);
+    // @feature:audit:start
+    UUID auditRoleId = null;
+    // @feature:rbac:start
+    auditRoleId = user.roleId;
+    // @feature:rbac:end
     audit.write(
         EndpointId.AUTH_REGISTER,
         user.id,
         "CREATE",
         user.id,
         null,
-        new Snapshot(user.id, user.roleId, null, null, null));
+        new Snapshot(user.id, auditRoleId, null, null, null));
+    // @feature:audit:end
     return safe(user);
   }
 
@@ -102,6 +128,7 @@ public class AuthService {
         expiry,
         now);
     insertToken(raw, family, idleExpiry(now, expiry), now);
+    // @feature:audit:start
     audit.write(
         EndpointId.AUTH_LOGIN,
         user.id,
@@ -109,6 +136,7 @@ public class AuthService {
         family,
         null,
         new Snapshot(family, null, null, null, null));
+    // @feature:audit:end
     return tokens(user.id, raw);
   }
 
@@ -130,7 +158,14 @@ public class AuthService {
               if (user.deletedAt != null) return null;
               // Consumed token replay commits revocation before returning unauthorized.
               if (old.consumedAt() != null) {
-                revoke(family, EndpointId.AUTH_REFRESH, "REPLAY");
+                revoke(
+                    family
+                    // @feature:audit:start
+                    ,
+                    EndpointId.AUTH_REFRESH,
+                    "REPLAY"
+                    // @feature:audit:end
+                    );
                 return null;
               }
               if (!old.expiresAt().isAfter(now)) return null;
@@ -138,6 +173,7 @@ public class AuthService {
               // Rotation never extends the family: its expiry is the absolute lifetime.
               db.update("UPDATE refresh_tokens SET consumed_at=? WHERE token_hash=?", now, hashed);
               insertToken(raw, family.id(), idleExpiry(now, family.expiresAt()), now);
+              // @feature:audit:start
               audit.write(
                   EndpointId.AUTH_REFRESH,
                   user.id,
@@ -145,6 +181,7 @@ public class AuthService {
                   family.id(),
                   null,
                   new Snapshot(family.id(), null, null, null, null));
+              // @feature:audit:end
               return tokens(user.id, raw);
             });
     if (result == null) throw ApiException.unauthorized();
@@ -164,12 +201,27 @@ public class AuthService {
         status -> {
           Optional<Family> locked = lockFamily(initial.getFirst().familyId());
           if (locked.isPresent() && locked.get().revokedAt() == null)
-            revoke(locked.get(), EndpointId.AUTH_LOGOUT, "LOGOUT");
+            revoke(
+                locked.get()
+                // @feature:audit:start
+                ,
+                EndpointId.AUTH_LOGOUT,
+                "LOGOUT"
+                // @feature:audit:end
+                );
         });
   }
 
-  private void revoke(Family family, EndpointId endpoint, String behavior) {
+  private void revoke(
+      Family family
+          // @feature:audit:start
+          ,
+      EndpointId endpoint,
+      String behavior
+      // @feature:audit:end
+      ) {
     db.update("UPDATE refresh_families SET revoked_at=? WHERE id=?", clock.instant(), family.id());
+    // @feature:audit:start
     audit.write(
         endpoint,
         family.userId(),
@@ -177,6 +229,7 @@ public class AuthService {
         family.id(),
         null,
         new Snapshot(family.id(), null, null, null, null));
+    // @feature:audit:end
   }
 
   private Optional<Family> lockFamily(UUID id) {
@@ -250,6 +303,13 @@ public class AuthService {
   }
 
   public static UserDto.Safe safe(UserEntity u) {
-    return new UserDto.Safe(u.id, u.email, u.roleId, u.createdAt, u.updatedAt);
+    return new UserDto.Safe(
+        u.id,
+        u.email,
+        // @feature:rbac:start
+        u.roleId,
+        // @feature:rbac:end
+        u.createdAt,
+        u.updatedAt);
   }
 }

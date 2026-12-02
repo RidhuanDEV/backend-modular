@@ -9,6 +9,9 @@ final readonly class CreateUser
     public function __construct(
         public string $email,
         #[\SensitiveParameter] public string $password,
+        // @feature:rbac:start
         public string $roleId,
-    ) {}
+    ) {
+        // @feature:rbac:end
+    }
 }

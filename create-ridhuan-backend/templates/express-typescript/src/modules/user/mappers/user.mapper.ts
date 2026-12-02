@@ -5,7 +5,7 @@ import type {
 } from "../dto/user-response.dto.js";
 
 /**
- * Maps a Prisma User (with role+permissions) to UserResponseDto.
+ * Maps a Prisma User to UserResponseDto.
  *
  * This function is the **API contract boundary**: changes to DB column names
  * should be handled here, never in the controller or service, so the
@@ -14,6 +14,7 @@ import type {
  * Dates are serialised to ISO 8601 strings to match JSON output exactly.
  */
 export function toUserResponse(model: UserWithRole): UserResponseDto {
+  // @feature:rbac:start
   const roleData = model.role
     ? {
         id: model.role.id,
@@ -24,12 +25,15 @@ export function toUserResponse(model: UserWithRole): UserResponseDto {
         })),
       }
     : undefined;
+  // @feature:rbac:end
 
   return {
     id: model.id,
     email: model.email,
+    // @feature:rbac:start
     roleId: model.roleId,
     ...(roleData !== undefined ? { role: roleData } : {}),
+    // @feature:rbac:end
     createdAt: model.createdAt.toISOString(),
     updatedAt: model.updatedAt.toISOString(),
   };
@@ -38,25 +42,5 @@ export function toUserResponse(model: UserWithRole): UserResponseDto {
 export function toUserResponseList(
   models: UserWithRole[],
 ): UserResponseProjection[] {
-  return models.map((model) => {
-    const roleData = model.role
-      ? {
-          id: model.role.id,
-          name: model.role.name,
-          permissions: model.role.permissions.map((rp) => ({
-            id: rp.permission.id,
-            name: rp.permission.name,
-          })),
-        }
-      : undefined;
-
-    return {
-      id: model.id,
-      email: model.email,
-      roleId: model.roleId,
-      ...(roleData !== undefined ? { role: roleData } : {}),
-      createdAt: model.createdAt.toISOString(),
-      updatedAt: model.updatedAt.toISOString(),
-    };
-  });
+  return models.map((model) => toUserResponse(model));
 }

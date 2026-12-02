@@ -11,7 +11,10 @@ import (
 	"time"
 
 	"database/sql"
+	// @feature:audit:start
 	"github.com/RidhuanDEV/golang-backend/internal/audit"
+	// @feature:audit:end
+	"github.com/RidhuanDEV/golang-backend/internal/db"
 	"github.com/RidhuanDEV/golang-backend/internal/db/projection"
 	"github.com/RidhuanDEV/golang-backend/internal/db/sqlc"
 	"github.com/RidhuanDEV/golang-backend/internal/fault"
@@ -31,17 +34,22 @@ var dummyPasswordHash = sync.OnceValue(func() []byte {
 	return hash
 })
 
-type Actor = audit.Actor
+type Actor = model.Actor
 type Claims struct {
-	ID       string `json:"id"`
-	Email    string `json:"email"`
-	RoleID   string `json:"roleId"`
+	ID    string `json:"id"`
+	Email string `json:"email"`
+	// @feature:rbac:start
+	RoleID string `json:"roleId"`
+	// @feature:rbac:end
 	TokenUse string `json:"tokenUse"`
 	jwt.RegisteredClaims
 }
 type Service struct {
-	Queries          sqlc.Querier
-	Audit            *audit.Writer
+	Pool    db.Connection
+	Queries sqlc.Querier
+	// @feature:audit:start
+	Audit *audit.Writer
+	// @feature:audit:end
 	Secret           []byte
 	Issuer, Audience string
 	// RefreshAbsolute is fixed on the family at login; RefreshIdle bounds each rotated token.
@@ -56,7 +64,13 @@ func (s *Service) idleExpiry(now, family time.Time) time.Time {
 	return family
 }
 
-func (s *Service) Register(ctx context.Context, p audit.Policy, b model.Credentials) (model.AuthUser, error) {
+func (s *Service) Register(
+	ctx context.Context,
+	// @feature:audit:start
+	p audit.Policy,
+	// @feature:audit:end
+	b model.Credentials,
+) (model.AuthUser, error) {
 	if err := fault.Email(b.Email); err != nil {
 		return model.AuthUser{}, err
 	}
@@ -67,21 +81,50 @@ func (s *Service) Register(ctx context.Context, p audit.Policy, b model.Credenti
 	if err != nil {
 		return model.AuthUser{}, fault.DB(err)
 	}
-	return audit.Mutate(ctx, s.Audit, p, nil, "CREATE", func(q sqlc.Querier) (model.AuthUser, audit.Change, error) {
+	run := func(q sqlc.Querier) (model.AuthUser, error) {
+		params := sqlc.CreateUserParams{Lower: b.Email, Password: string(hash)}
+		// @feature:rbac:start
 		r, err := q.FindRoleByName(ctx, "user")
 		if err != nil {
-			return model.AuthUser{}, audit.Change{}, fault.DB(err)
+			return model.AuthUser{}, fault.DB(err)
 		}
-		row, err := q.CreateUser(ctx, sqlc.CreateUserParams{Lower: b.Email, Password: string(hash), RoleID: r.ID})
+		params.RoleID = r.ID
+		// @feature:rbac:end
+		row, err := q.CreateUser(ctx, params)
 		if err != nil {
-			return model.AuthUser{}, audit.Change{}, fault.DB(err)
+			return model.AuthUser{}, fault.DB(err)
 		}
-		out := projection.AuthUser(row)
-		change, err := audit.Capture(out.ID, (*model.AuthUser)(nil), &out)
-		return out, change, err
-	})
+		return projection.AuthUser(row), nil
+	}
+	// @feature:audit:start
+	if s.Audit != nil {
+		return audit.Mutate(ctx, s.Audit, p, nil, "CREATE", func(q sqlc.Querier) (model.AuthUser, audit.Change, error) {
+			out, err := run(q)
+			if err != nil {
+				return model.AuthUser{}, audit.Change{}, err
+			}
+			change, err := audit.Capture(out.ID, (*model.AuthUser)(nil), &out)
+			return out, change, err
+		})
+	}
+	// @feature:audit:end
+	var out model.AuthUser
+	if err = s.Pool.Transaction(ctx, func(q sqlc.Querier) error {
+		var txErr error
+		out, txErr = run(q)
+		return txErr
+	}); err != nil {
+		return model.AuthUser{}, fault.DB(err)
+	}
+	return out, nil
 }
-func (s *Service) Login(ctx context.Context, p audit.Policy, b model.Credentials) (model.TokenPair, error) {
+func (s *Service) Login(
+	ctx context.Context,
+	// @feature:audit:start
+	p audit.Policy,
+	// @feature:audit:end
+	b model.Credentials,
+) (model.TokenPair, error) {
 	row, err := s.Queries.FindActiveUserByEmail(ctx, strings.ToLower(b.Email))
 	if err != nil {
 		if !errors.Is(err, sql.ErrNoRows) {
@@ -93,24 +136,54 @@ func (s *Service) Login(ctx context.Context, p audit.Policy, b model.Credentials
 	if bcrypt.CompareHashAndPassword([]byte(row.Password), []byte(b.Password)) != nil {
 		return model.TokenPair{}, fault.New(fault.Unauthorized, "Invalid credentials")
 	}
-	actor := &Actor{ID: row.ID, Email: row.Email, RoleID: row.RoleID}
-	return audit.Mutate(ctx, s.Audit, p, actor, "LOGIN", func(q sqlc.Querier) (model.TokenPair, audit.Change, error) {
+	roleID := ""
+	// @feature:rbac:start
+	roleID = row.RoleID
+	// @feature:rbac:end
+	// @feature:audit:start
+	actor := &Actor{
+		ID:    row.ID,
+		Email: row.Email,
+		// @feature:rbac:start
+		RoleID: row.RoleID,
+		// @feature:rbac:end
+	}
+	// @feature:audit:end
+	run := func(q sqlc.Querier) (model.TokenPair, error) {
 		// Keep consumed hashes until the family is retained by cleanup.
 		now := time.Now().UTC()
 		familyExpires := now.Add(s.RefreshAbsolute)
-		pair, tokenHash, familyID, err := s.issueTokenPair(row.ID, row.Email, row.RoleID, "", s.idleExpiry(now, familyExpires))
+		pair, tokenHash, familyID, err := s.issueTokenPair(row.ID, row.Email, roleID, "", s.idleExpiry(now, familyExpires))
 		if err != nil {
-			return model.TokenPair{}, audit.Change{}, err
+			return model.TokenPair{}, err
 		}
 		if err = q.CreateRefreshFamily(ctx, sqlc.CreateRefreshFamilyParams{ID: familyID, UserID: row.ID, ExpiresAt: sql.NullTime{Time: familyExpires, Valid: true}}); err != nil {
-			return model.TokenPair{}, audit.Change{}, err
+			return model.TokenPair{}, err
 		}
 		err = q.CreateAuthRefreshToken(ctx, sqlc.CreateAuthRefreshTokenParams{FamilyID: familyID, UserID: row.ID, TokenHash: tokenHash, ExpiresAt: sql.NullTime{Time: pair.RefreshTokenExpiresAt, Valid: true}})
-		return pair, audit.Change{EntityID: row.ID}, err
-	})
+		return pair, err
+	}
+	// @feature:audit:start
+	if s.Audit != nil {
+		return audit.Mutate(ctx, s.Audit, p, actor, "LOGIN", func(q sqlc.Querier) (model.TokenPair, audit.Change, error) {
+			pair, err := run(q)
+			return pair, audit.Change{EntityID: row.ID}, err
+		})
+	}
+	// @feature:audit:end
+	var pair model.TokenPair
+	if err = s.Pool.Transaction(ctx, func(q sqlc.Querier) error {
+		var txErr error
+		pair, txErr = run(q)
+		return txErr
+	}); err != nil {
+		return model.TokenPair{}, fault.DB(err)
+	}
+	return pair, nil
 }
 
 func (s *Service) issueTokenPair(userID, email, roleID, familyID string, refreshExpiresAt time.Time) (model.TokenPair, []byte, string, error) {
+	_ = roleID
 	if familyID == "" {
 		familyID = uuid.NewString()
 	}
@@ -121,7 +194,15 @@ func (s *Service) issueTokenPair(userID, email, roleID, familyID string, refresh
 	refreshToken := base64.RawURLEncoding.EncodeToString(refreshBytes)
 	hash := sha256.Sum256([]byte(refreshToken))
 	now := time.Now().UTC()
-	claims := Claims{ID: userID, Email: email, RoleID: roleID, TokenUse: "access", RegisteredClaims: jwt.RegisteredClaims{Issuer: s.Issuer, IssuedAt: jwt.NewNumericDate(now), ExpiresAt: jwt.NewNumericDate(now.Add(accessTokenTTL))}}
+	claims := Claims{
+		ID:    userID,
+		Email: email,
+		// @feature:rbac:start
+		RoleID: roleID,
+		// @feature:rbac:end
+		TokenUse:         "access",
+		RegisteredClaims: jwt.RegisteredClaims{Issuer: s.Issuer, IssuedAt: jwt.NewNumericDate(now), ExpiresAt: jwt.NewNumericDate(now.Add(accessTokenTTL))},
+	}
 	if s.Audience != "" {
 		claims.Audience = jwt.ClaimStrings{s.Audience}
 	}
@@ -132,12 +213,21 @@ func (s *Service) issueTokenPair(userID, email, roleID, familyID string, refresh
 	return model.TokenPair{AccessToken: accessToken, RefreshToken: refreshToken, AccessTokenExpiresIn: int64(accessTokenTTL.Seconds()), RefreshTokenExpiresAt: refreshExpiresAt.UTC()}, hash[:], familyID, nil
 }
 
+// @feature:audit:start
 type sessionSnapshot struct {
 	ExpiresAt time.Time `json:"expiresAt"`
 	Revoked   bool      `json:"revoked"`
 }
 
-func (s *Service) Refresh(ctx context.Context, p audit.Policy, raw string) (model.TokenPair, error) {
+// @feature:audit:end
+
+func (s *Service) Refresh(
+	ctx context.Context,
+	// @feature:audit:start
+	p audit.Policy,
+	// @feature:audit:end
+	raw string,
+) (model.TokenPair, error) {
 	hash := sha256.Sum256([]byte(raw))
 	lookup, err := s.Queries.LookupAuthRefreshToken(ctx, hash[:])
 	if errors.Is(err, sql.ErrNoRows) {
@@ -147,12 +237,20 @@ func (s *Service) Refresh(ctx context.Context, p audit.Policy, raw string) (mode
 		return model.TokenPair{}, fault.DB(err)
 	}
 	var pair model.TokenPair
-	var actor *Actor
 	invalid := false
+	// @feature:audit:start
+	var actor *Actor
 	mutated := false
 	change := audit.Change{}
 	behavior := "TOKEN_REFRESH"
-	err = s.Audit.Pool.Transaction(ctx, func(q sqlc.Querier) error {
+	// @feature:audit:end
+	pool := s.Pool
+	// @feature:audit:start
+	if pool == nil && s.Audit != nil {
+		pool = s.Audit.Pool
+	}
+	// @feature:audit:end
+	err = pool.Transaction(ctx, func(q sqlc.Querier) error {
 		family, err := q.LockRefreshFamily(ctx, lookup.FamilyID)
 		if errors.Is(err, sql.ErrNoRows) {
 			invalid = true
@@ -170,16 +268,34 @@ func (s *Service) Refresh(ctx context.Context, p audit.Policy, raw string) (mode
 			return err
 		}
 		active := err == nil
+		roleID := ""
+		// @feature:rbac:start
 		if active {
-			actor = &Actor{ID: user.ID, Email: user.Email, RoleID: user.RoleID}
+			roleID = user.RoleID
 		}
+		// @feature:rbac:end
+		// @feature:audit:start
+		if active {
+			actor = &Actor{
+				ID:    user.ID,
+				Email: user.Email,
+				// @feature:rbac:start
+				RoleID: user.RoleID,
+				// @feature:rbac:end
+			}
+		}
+		// @feature:audit:end
 		now := time.Now().UTC()
+		// @feature:audit:start
 		before := sessionSnapshot{family.ExpiresAt.Time.UTC(), family.RevokedAt.Valid}
 		after := before
+		// @feature:audit:end
 		if family.RevokedAt.Valid || !family.ExpiresAt.Time.After(now) || stored.RevokedAt.Valid || !stored.ExpiresAt.Time.After(now) || !active {
 			invalid = true
+			// @feature:audit:start
 			behavior = "REFRESH_REPLAY"
 			after.Revoked = true
+			// @feature:audit:end
 			if err = q.RevokeRefreshFamilyRecord(ctx, family.ID); err != nil {
 				return err
 			}
@@ -190,7 +306,7 @@ func (s *Service) Refresh(ctx context.Context, p audit.Policy, raw string) (mode
 			// Rotation never extends the family: its expiry is the absolute lifetime.
 			expires := sql.NullTime{Time: s.idleExpiry(now, family.ExpiresAt.Time.UTC()), Valid: true}
 			var tokenHash []byte
-			pair, tokenHash, _, err = s.issueTokenPair(user.ID, user.Email, user.RoleID, family.ID, expires.Time)
+			pair, tokenHash, _, err = s.issueTokenPair(user.ID, user.Email, roleID, family.ID, expires.Time)
 			if err != nil {
 				return err
 			}
@@ -201,28 +317,38 @@ func (s *Service) Refresh(ctx context.Context, p audit.Policy, raw string) (mode
 				return err
 			}
 		}
+		// @feature:audit:start
 		change, err = audit.Capture(family.ID, &before, &after)
 		if err != nil {
 			return err
 		}
 		mutated = true
-		if p.Mode == audit.Required {
+		if p.Mode == audit.Required && s.Audit != nil {
 			return s.Audit.Write(ctx, q, p, actor, behavior, change)
 		}
+		// @feature:audit:end
 		return nil
 	})
 	if err != nil {
 		return model.TokenPair{}, fault.DB(err)
 	}
-	if mutated && p.Mode == audit.Optional {
+	// @feature:audit:start
+	if mutated && p.Mode == audit.Optional && s.Audit != nil {
 		s.optionalSessionAudit(ctx, p, actor, behavior, change)
 	}
+	// @feature:audit:end
 	if invalid {
 		return model.TokenPair{}, fault.New(fault.Unauthorized, "Invalid or expired refresh token")
 	}
 	return pair, nil
 }
-func (s *Service) Logout(ctx context.Context, p audit.Policy, raw string) error {
+func (s *Service) Logout(
+	ctx context.Context,
+	// @feature:audit:start
+	p audit.Policy,
+	// @feature:audit:end
+	raw string,
+) error {
 	hash := sha256.Sum256([]byte(raw))
 	lookup, err := s.Queries.LookupAuthRefreshToken(ctx, hash[:])
 	if errors.Is(err, sql.ErrNoRows) {
@@ -231,10 +357,18 @@ func (s *Service) Logout(ctx context.Context, p audit.Policy, raw string) error 
 	if err != nil {
 		return fault.DB(err)
 	}
+	// @feature:audit:start
 	changed := false
 	change := audit.Change{}
 	var actor *Actor
-	err = s.Audit.Pool.Transaction(ctx, func(q sqlc.Querier) error {
+	// @feature:audit:end
+	pool := s.Pool
+	// @feature:audit:start
+	if pool == nil && s.Audit != nil {
+		pool = s.Audit.Pool
+	}
+	// @feature:audit:end
+	err = pool.Transaction(ctx, func(q sqlc.Querier) error {
 		family, err := q.LockRefreshFamily(ctx, lookup.FamilyID)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil
@@ -245,19 +379,28 @@ func (s *Service) Logout(ctx context.Context, p audit.Policy, raw string) error 
 		if family.RevokedAt.Valid {
 			return nil
 		}
+		// @feature:audit:start
 		user, err := q.FindActiveUserByID(ctx, family.UserID)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
 		if err == nil {
-			actor = &Actor{ID: user.ID, Email: user.Email, RoleID: user.RoleID}
+			actor = &Actor{
+				ID:    user.ID,
+				Email: user.Email,
+				// @feature:rbac:start
+				RoleID: user.RoleID,
+				// @feature:rbac:end
+			}
 		}
+		// @feature:audit:end
 		if err = q.RevokeRefreshFamilyRecord(ctx, family.ID); err != nil {
 			return err
 		}
 		if err = q.RevokeAuthRefreshFamily(ctx, family.ID); err != nil {
 			return err
 		}
+		// @feature:audit:start
 		before := sessionSnapshot{family.ExpiresAt.Time.UTC(), false}
 		after := sessionSnapshot{family.ExpiresAt.Time.UTC(), true}
 		change, err = audit.Capture(family.ID, &before, &after)
@@ -265,19 +408,24 @@ func (s *Service) Logout(ctx context.Context, p audit.Policy, raw string) error 
 			return err
 		}
 		changed = true
-		if p.Mode == audit.Required {
+		if p.Mode == audit.Required && s.Audit != nil {
 			return s.Audit.Write(ctx, q, p, actor, "LOGOUT", change)
 		}
+		// @feature:audit:end
 		return nil
 	})
 	if err != nil {
 		return fault.DB(err)
 	}
-	if changed && p.Mode == audit.Optional {
+	// @feature:audit:start
+	if changed && p.Mode == audit.Optional && s.Audit != nil {
 		s.optionalSessionAudit(ctx, p, actor, "LOGOUT", change)
 	}
+	// @feature:audit:end
 	return nil
 }
+
+// @feature:audit:start
 func (s *Service) optionalSessionAudit(ctx context.Context, p audit.Policy, actor *Actor, behavior string, change audit.Change) {
 	detached, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
 	defer cancel()
@@ -285,6 +433,8 @@ func (s *Service) optionalSessionAudit(ctx context.Context, p audit.Policy, acto
 		s.Audit.Log.Warn("optional session audit failed", "endpoint", p.ID)
 	}
 }
+
+// @feature:audit:end
 
 // Authenticate verifies the token and loads the active user.
 func (s *Service) Authenticate(ctx context.Context, raw string) (*Actor, error) {
@@ -326,12 +476,20 @@ func (s *Service) LoadActor(ctx context.Context, claims *Claims) (*Actor, error)
 		}
 		return nil, fault.DB(err)
 	}
-	return &Actor{ID: row.ID, Email: row.Email, RoleID: row.RoleID, ExpiresAt: claims.ExpiresAt.Time}, nil
+	return &Actor{
+		ID:    row.ID,
+		Email: row.Email,
+		// @feature:rbac:start
+		RoleID: row.RoleID,
+		// @feature:rbac:end
+		ExpiresAt: claims.ExpiresAt.Time,
+	}, nil
 }
 func (s *Service) Authorize(ctx context.Context, actor *Actor, permission string) error {
 	if permission == "" {
 		return nil
 	}
+	// @feature:rbac:start
 	allowed, err := s.Queries.UserHasPermission(ctx, sqlc.UserHasPermissionParams{ID: actor.ID, Name: permission})
 	if err != nil {
 		return fault.DB(err)
@@ -339,6 +497,8 @@ func (s *Service) Authorize(ctx context.Context, actor *Actor, permission string
 	if !allowed {
 		return fault.New(fault.Forbidden, "Forbidden")
 	}
+	// @feature:rbac:end
+	_, _ = ctx, actor
 	return nil
 }
 func (s *Service) Me(ctx context.Context, actor *Actor) (model.AuthUser, error) {

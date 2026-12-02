@@ -31,20 +31,25 @@ export function verifyToken(token: string): JwtUserPayload {
     decoded["tokenUse"] === "access" &&
     "id" in decoded &&
     "email" in decoded &&
-    "roleId" in decoded
+    // @feature:rbac:start
+    "roleId" in decoded &&
+    // @feature:rbac:end
+    typeof decoded["id"] === "string" &&
+    typeof decoded["email"] === "string"
   ) {
-    if (
-      typeof decoded["id"] === "string" &&
-      typeof decoded["email"] === "string" &&
-      typeof decoded["roleId"] === "string"
-    ) {
-      return {
-        id: decoded["id"],
-        email: decoded["email"],
-        roleId: decoded["roleId"],
-        ...(typeof decoded["exp"] === "number" ? { exp: decoded["exp"] } : {}),
-      };
+    // @feature:rbac:start
+    if (typeof decoded["roleId"] !== "string") {
+      throw new Error("Invalid token payload structure");
     }
+    // @feature:rbac:end
+    return {
+      id: decoded["id"],
+      email: decoded["email"],
+      // @feature:rbac:start
+      roleId: decoded["roleId"],
+      // @feature:rbac:end
+      ...(typeof decoded["exp"] === "number" ? { exp: decoded["exp"] } : {}),
+    };
   }
 
   throw new Error("Invalid token payload structure");

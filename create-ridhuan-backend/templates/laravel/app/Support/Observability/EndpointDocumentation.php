@@ -131,36 +131,48 @@ final class EndpointDocumentation implements OperationTransformer
             $operation->parameters !== [];
         $probe = in_array($name, ['health.get', 'live.get', 'ready.get'], true);
         $statuses = [500];
+        // @feature:auth || notifications:start
         if (
             in_array(
                 $name,
                 [
+                    // @feature:auth:start
                     'auth.refresh',
                     'auth.logout',
+                    // @feature:auth:end
+                    // @feature:notifications:start
                     'notification.list',
                     'notification.stream',
+                    // @feature:notifications:end
                 ],
                 true,
             )
         ) {
             $statuses[] = 400;
         }
+        // @feature:auth || notifications:end
         if (
             $definition->authenticated ||
+            // @feature:auth:start
             in_array($name, ['auth.login', 'auth.refresh'], true)
+            // @feature:auth:end
         ) {
             $statuses[] = 401;
         }
         if (
             $definition->permission !== null ||
+            // @feature:auth:start
             in_array($name, ['auth.refresh', 'auth.logout'], true)
+            // @feature:auth:end
         ) {
             $statuses[] = 403;
         }
         if (
             str_contains($definition->path, '{') ||
             str_starts_with($name, 'docs.') ||
+            // @feature:notifications:start
             $name === 'notification.create'
+            // @feature:notifications:end
         ) {
             $statuses[] = 404;
         }
@@ -179,7 +191,20 @@ final class EndpointDocumentation implements OperationTransformer
         if (
             $name === 'ready.get' ||
             $definition->rate === 'auth' ||
-            in_array($name, ['notification.stream', 'upload.create'], true)
+            // @feature:notifications || uploads:start
+            in_array(
+                $name,
+                [
+                    // @feature:notifications:start
+                    'notification.stream',
+                    // @feature:notifications:end
+                    // @feature:uploads:start
+                    'upload.create',
+                    // @feature:uploads:end
+                ],
+                true,
+            )
+            // @feature:notifications || uploads:end
         ) {
             $statuses[] = 503;
         }

@@ -1,7 +1,9 @@
 import type { RequestHandler } from "express";
 import { prisma } from "../../config/prisma.js";
+// @feature:redis:start
 import { redis } from "../../config/redis.js";
 import { env } from "../../config/env.js";
+// @feature:redis:end
 import { logger } from "../logger/logger.js";
 import { sendSuccess } from "../../utils/response.js";
 
@@ -55,6 +57,7 @@ export function createReadinessHandler(
 
 export const readinessHandler = createReadinessHandler({
   database: () => prisma.$queryRaw`SELECT 1`,
+  // @feature:redis:start
   ...(env.RATE_LIMIT_STORE === "redis"
     ? {
         rateStore: () =>
@@ -63,4 +66,5 @@ export const readinessHandler = createReadinessHandler({
             : Promise.reject(new Error("Redis rate store unavailable")),
       }
     : {}),
+  // @feature:redis:end
 });

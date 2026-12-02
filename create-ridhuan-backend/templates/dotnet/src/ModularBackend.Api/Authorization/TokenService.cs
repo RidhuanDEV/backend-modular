@@ -20,7 +20,9 @@ public sealed class TokenService(IOptions<JwtOptions> options, TimeProvider cloc
             [
                 new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
                 new Claim(JwtRegisteredClaimNames.Email, user.Email),
+                // @feature:rbac:start
                 new Claim("roleId", user.RoleId.ToString()),
+                // @feature:rbac:end
                 new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
             ],
             now,

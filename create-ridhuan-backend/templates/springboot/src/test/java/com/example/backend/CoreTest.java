@@ -1,41 +1,65 @@
 package com.example.backend;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-import com.example.backend.auth.*;
 import com.example.backend.config.Settings;
+// @feature:notifications:start
 import com.example.backend.notifications.*;
+// @feature:notifications:end
 import com.example.backend.operations.DocsController;
+// @feature:rbac && audit:start
 import com.example.backend.platform.audit.AuditService;
+// @feature:rbac && audit:end
+// @feature:rbac && redis:start
 import com.example.backend.platform.cache.UserCache;
+// @feature:rbac && redis:end
 import com.example.backend.platform.endpoint.*;
 import com.example.backend.platform.http.*;
+// @feature:rbac:start
 import com.example.backend.platform.jobs.Db;
+// @feature:rbac:end
+// @feature:otel:start
 import com.example.backend.platform.observability.Telemetry;
+// @feature:otel:end
 import com.example.backend.platform.ratelimit.Quota;
+// @feature:auth:start
 import com.example.backend.platform.security.Access;
+// @feature:auth:end
+// @feature:uploads:start
 import com.example.backend.platform.storage.LocalStorage;
+// @feature:uploads:end
 import com.example.backend.platform.time.Zones;
+// @feature:rbac:start
 import com.example.backend.roles.*;
+// @feature:rbac:end
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+// @feature:otel:start
 import io.micrometer.observation.ObservationRegistry;
+// @feature:otel:end
+// @feature:uploads:start
 import java.io.*;
+// @feature:uploads:end
 import java.nio.file.*;
 import java.time.*;
 import java.util.*;
+// @feature:notifications:start
 import java.util.concurrent.locks.ReentrantLock;
 import org.apache.tomcat.util.net.NioEndpoint;
+// @feature:notifications:end
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+// @feature:redis:start
 import org.springframework.data.redis.core.StringRedisTemplate;
+// @feature:redis:end
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+// @feature:notifications:start
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+// @feature:notifications:end
 import org.springframework.web.method.HandlerMethod;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -68,6 +92,7 @@ class CoreTest {
     assertFalse(failure.toString().contains("private-value"));
   }
 
+  // @feature:notifications:start
   @Test
   void notificationBooleanDefaultsWithoutAcceptingNullOrCoercion() {
     var mapper = JsonMapper.builder().build();
@@ -93,21 +118,32 @@ class CoreTest {
                   com.example.backend.notifications.NotificationDto.Create.class));
   }
 
+  // @feature:notifications:end
+
+  // @feature:auth:start
   @Test
   void passwordsAndHash() {
-    assertEquals("a@example.com", Passwords.email(" A@EXAMPLE.COM "));
-    assertThrows(RuntimeException.class, () -> Passwords.validate("日本語".repeat(9)));
-    assertDoesNotThrow(() -> Passwords.validate("a".repeat(72)));
-    assertEquals(64, AuthService.hash("opaque").length());
-    assertNotEquals(AuthService.hash("a"), AuthService.hash("b"));
+    assertEquals("a@example.com", com.example.backend.auth.Passwords.email(" A@EXAMPLE.COM "));
+    assertThrows(
+        RuntimeException.class, () -> com.example.backend.auth.Passwords.validate("日本語".repeat(9)));
+    assertDoesNotThrow(() -> com.example.backend.auth.Passwords.validate("a".repeat(72)));
+    assertEquals(64, com.example.backend.auth.AuthService.hash("opaque").length());
+    assertNotEquals(
+        com.example.backend.auth.AuthService.hash("a"),
+        com.example.backend.auth.AuthService.hash("b"));
   }
+
+  // @feature:auth:end
 
   @Test
   void rejectInvalidConfiguration() {
     assertThrows(IllegalArgumentException.class, () -> settings(Map.of("DB_PROVIDER", "sqlite")));
+    // @feature:redis:start
     assertThrows(IllegalArgumentException.class, () -> settings(Map.of("CACHE_ENABLED", "1")));
+    // @feature:redis:end
     assertThrows(IllegalArgumentException.class, () -> settings(Map.of("APP_INSTANCE_COUNT", "2")));
     assertThrows(IllegalArgumentException.class, () -> settings(Map.of("DB_NAME", "bad;sql")));
+    // @feature:auth:start
     assertThrows(
         IllegalArgumentException.class,
         () -> settings(Map.of("APP_ENV", "production", "ADMIN_PASSWORD", "change-me")));
@@ -146,6 +182,7 @@ class CoreTest {
     assertEquals(java.time.Duration.ofDays(7), custom.refreshIdle());
     assertEquals(java.time.Duration.ofDays(14), custom.refreshAbsolute());
     assertEquals(java.time.Duration.ofDays(90), settings(Map.of()).refreshAbsolute());
+    // @feature:auth:end
   }
 
   @Test
@@ -153,18 +190,22 @@ class CoreTest {
     var mapper = JsonMapper.builder().build();
     assertEquals(
         EndpointId.values().length, new EndpointRegistry(settings(Map.of()), mapper).all().size());
-    for (String invalid :
-        List.of(
-            "{\"unknown\":{}}",
-            "{\"health.get\":{\"audit\":\"required\"}}",
-            "{\"auth.login\":{\"cache\":\"read\"}}",
-            "{\"notification.stream\":{\"cache\":\"read\"}}",
-            "{\"auth.login\":{\"unknown\":true}}"))
+    List<String> invalids =
+        new ArrayList<>(List.of("{\"unknown\":{}}", "{\"health.get\":{\"audit\":\"required\"}}"));
+    // @feature:auth:start
+    invalids.add("{\"auth.login\":{\"cache\":\"read\"}}");
+    invalids.add("{\"auth.login\":{\"unknown\":true}}");
+    // @feature:auth:end
+    // @feature:notifications:start
+    invalids.add("{\"notification.stream\":{\"cache\":\"read\"}}");
+    // @feature:notifications:end
+    for (String invalid : invalids)
       assertThrows(
           RuntimeException.class,
           () -> new EndpointRegistry(settings(Map.of("ENDPOINT_POLICIES_JSON", invalid)), mapper));
   }
 
+  // @feature:uploads:start
   @Test
   void localStorageOwnsPaths() throws Exception {
     var storage = new LocalStorage(settings(Map.of("UPLOAD_DIR", temp.toRealPath().toString())));
@@ -190,6 +231,8 @@ class CoreTest {
     assertFalse(Files.exists(temp.resolve(key)));
   }
 
+  // @feature:uploads:end
+
   @Test
   void timeZonesDoNotChangeStorageInstant() {
     Instant value = Instant.parse("2026-01-01T00:00:00Z");
@@ -202,21 +245,22 @@ class CoreTest {
         Zones.present(Instant.parse("2026-07-01T00:00:00Z"), "America/New_York").getOffset());
   }
 
+  // @feature:auth:start
   @Test
   void refreshCookieTransportKeepsTokenOutOfJsonAndRequiresHeader() {
     assertThrows(
         IllegalArgumentException.class,
         () ->
-            new RefreshCookies(
+            new com.example.backend.auth.RefreshCookies(
                 settings(
                     Map.of("REFRESH_COOKIE_SAMESITE", "none", "REFRESH_COOKIE_SECURE", "false"))));
-    var body = new RefreshCookies(settings(Map.of()));
-    var tokens = new AuthDto.Tokens("access", "opaque-refresh");
+    var body = new com.example.backend.auth.RefreshCookies(settings(Map.of()));
+    var tokens = new com.example.backend.auth.AuthDto.Tokens("access", "opaque-refresh");
     var plain = new org.springframework.mock.web.MockHttpServletResponse();
     assertEquals("opaque-refresh", body.issue(plain, tokens).refreshToken());
     assertNull(plain.getHeader("Set-Cookie"));
     var cookies =
-        new RefreshCookies(
+        new com.example.backend.auth.RefreshCookies(
             settings(
                 Map.of("REFRESH_TOKEN_TRANSPORT", "cookie", "REFRESH_COOKIE_SECURE", "false")));
     var response = new org.springframework.mock.web.MockHttpServletResponse();
@@ -251,7 +295,7 @@ class CoreTest {
     assertThrows(
         IllegalArgumentException.class,
         () ->
-            new RefreshCookies(
+            new com.example.backend.auth.RefreshCookies(
                 settings(
                     Map.of(
                         "APP_ENV",
@@ -267,7 +311,7 @@ class CoreTest {
                         "REFRESH_COOKIE_SECURE",
                         "false"))));
     var sevenDayCookies =
-        new RefreshCookies(
+        new com.example.backend.auth.RefreshCookies(
             settings(
                 Map.of(
                     "REFRESH_TOKEN_TRANSPORT",
@@ -283,15 +327,38 @@ class CoreTest {
             .contains("Max-Age=604800"));
   }
 
+  // @feature:auth:end
+
   @Test
   void docsModuleSpecBlockedWhenDocsDisabled() throws Exception {
     Settings disabled = settings(Map.of("DOCS_ENABLED", "false"));
     var mapper = JsonMapper.builder().build();
     var registry = new EndpointRegistry(disabled, mapper);
     var metrics = new SimpleMeterRegistry();
+    // @feature:otel:start
     var telemetry = new Telemetry(ObservationRegistry.NOOP, disabled);
-    var quota = new Quota(disabled, mock(StringRedisTemplate.class), Clock.systemUTC(), telemetry);
-    var interceptor = new PolicyInterceptor(registry, mock(Access.class), quota, metrics, disabled);
+    // @feature:otel:end
+    var quota =
+        new Quota(
+            disabled,
+            // @feature:redis:start
+            mock(StringRedisTemplate.class),
+            // @feature:redis:end
+            Clock.systemUTC()
+            // @feature:otel:start
+            ,
+            telemetry
+            // @feature:otel:end
+            );
+    var interceptor =
+        new PolicyInterceptor(
+            registry,
+            // @feature:auth:start
+            mock(Access.class),
+            // @feature:auth:end
+            quota,
+            metrics,
+            disabled);
     var method =
         DocsController.class.getMethod(
             "module", String.class, jakarta.servlet.http.HttpServletRequest.class);
@@ -303,16 +370,34 @@ class CoreTest {
     assertEquals(404, failure.status());
   }
 
+  // @feature:rbac:start
   @Test
   void roleServiceTrimsSystemNamesBeforeGuard() {
     var repository = mock(RoleRepository.class);
+    // @feature:audit:start
     var audit = mock(AuditService.class);
+    // @feature:audit:end
     var access = mock(Access.class);
     var db = mock(Db.class);
+    // @feature:redis:start
     var cache = mock(UserCache.class);
+    // @feature:redis:end
     UUID actor = UUID.randomUUID();
     when(access.actor()).thenReturn(actor);
-    var service = new RoleService(repository, audit, access, Clock.systemUTC(), db, cache);
+    var service =
+        new RoleService(
+            repository,
+            // @feature:audit:start
+            audit,
+            // @feature:audit:end
+            access,
+            Clock.systemUTC(),
+            db
+            // @feature:redis:start
+            ,
+            cache
+            // @feature:redis:end
+            );
     assertEquals(
         403,
         assertThrows(ApiException.class, () -> service.create(new RoleDto.Create("  ADMIN  ")))
@@ -325,15 +410,22 @@ class CoreTest {
     assertEquals("EDITOR", created.name());
   }
 
+  // @feature:rbac:end
+
+  // @feature:notifications:start
   @Test
   void sseEmitsProxyHeadersAndEnforcesPerUserCap() {
     var notificationService = mock(NotificationService.class);
-    when(notificationService.cursor(any(), any())).thenReturn(0L);
-    when(notificationService.batch(any(), anyLong(), anyBoolean())).thenReturn(List.of());
+    when(notificationService.cursor(
+            org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+        .thenReturn(0L);
+    when(notificationService.batch(org.mockito.ArgumentMatchers.any(), anyLong(), anyBoolean()))
+        .thenReturn(List.of());
     var socket = mock(NioEndpoint.NioSocketWrapper.class);
     when(socket.getLock()).thenReturn(new ReentrantLock());
     var transport = mock(StreamTransport.class);
-    when(transport.bind(any())).thenReturn(new StreamConnection(socket));
+    when(transport.bind(org.mockito.ArgumentMatchers.any()))
+        .thenReturn(new StreamConnection(socket));
     var streams =
         new NotificationStreams(
             notificationService, Clock.systemUTC(), transport, new SimpleMeterRegistry());
@@ -383,4 +475,5 @@ class CoreTest {
       streams.shutdown();
     }
   }
+  // @feature:notifications:end
 }

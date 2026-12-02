@@ -8,6 +8,9 @@ final readonly class UpdateUser
 {
     public function __construct(
         public ?string $email,
+        // @feature:rbac:start
         public ?string $roleId,
-    ) {}
+    ) {
+        // @feature:rbac:end
+    }
 }

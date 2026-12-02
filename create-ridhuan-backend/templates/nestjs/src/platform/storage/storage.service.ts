@@ -1,4 +1,6 @@
+// @feature:otel:start
 import { observed } from "../../common/observability/telemetry";
+// @feature:otel:end
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile, unlink, lstat } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
@@ -38,8 +40,15 @@ export class StorageService {
       });
     }
   }
+  private run<T>(work: () => Promise<T>): Promise<T> {
+    // @feature:otel:start
+    return observed("storage", work);
+    // @feature:otel:else
+    return work();
+    // @feature:otel:end
+  }
   async put(buffer: Buffer, mimeType: string): Promise<StoredObject> {
-    return observed("storage", async () => {
+    return this.run(async () => {
       const key = randomUUID();
       if (this.s3) {
         await this.s3.send(
@@ -66,7 +75,7 @@ export class StorageService {
     });
   }
   async delete(key: string, storage: "local" | "s3"): Promise<void> {
-    return observed("storage", async () => {
+    return this.run(async () => {
       if (!/^[0-9a-f-]{36}$/.test(key))
         throw new BadRequestException("Invalid object key");
       if (storage === "s3") {

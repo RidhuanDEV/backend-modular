@@ -1,34 +1,57 @@
+// @feature:auth:start
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+// @feature:auth:end
+// @feature:auth || audit:start
 using ModularBackend.Domain;
+
+// @feature:auth || audit:end
 
 namespace ModularBackend.Application;
 
 public sealed class BackendService(
+    // @feature:auth || audit:start
     IBackendStore store,
+    TimeProvider clock
+    // @feature:auth || audit:end
+    // @feature:auth:start
+    ,
     IPasswordService passwords,
     ITokenService tokens,
-    TimeProvider clock,
-    IAuditFailureReporter auditFailures,
-    ICacheInvalidation invalidation,
     RefreshSessionPolicy sessions
+    // @feature:auth:end
+    // @feature:audit:start
+    ,
+    IAuditFailureReporter auditFailures
+    // @feature:audit:end
+    // @feature:auth && redis:start
+    ,
+    ICacheInvalidation invalidation
+// @feature:auth && redis:end
 )
 {
+    // @feature:auth:start
     private static readonly HashSet<string> SelectableUserFields = new(StringComparer.Ordinal)
     {
         "id",
         "email",
+        // @feature:rbac:start
         "roleId",
+        // @feature:rbac:end
     };
 
     private static UserResult Map(User u) =>
         new(
             u.Id,
             u.Email,
+            // @feature:rbac:start
             u.RoleId,
+            // @feature:rbac:end
             u.CreatedAt,
-            u.UpdatedAt,
+            u.UpdatedAt
+            // @feature:rbac:start
+            ,
             new UserRole(
                 u.Role.Id,
                 u.Role.Name,
@@ -38,13 +61,25 @@ public sealed class BackendService(
                     ))
                     .ToArray()
             )
+        // @feature:rbac:end
         );
 
-    private static AuthUserResult AuthMap(User u) => new(u.Id, u.Email, u.RoleId);
+    private static AuthUserResult AuthMap(User u) =>
+        new(
+            u.Id,
+            u.Email
+            // @feature:rbac:start
+            ,
+            u.RoleId
+        // @feature:rbac:end
+        );
 
     // Emails are case-insensitive identities; MySQL uses a binary collation, so normalize here.
     private static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
 
+    // @feature:auth:end
+
+    // @feature:rbac:start
     private static RoleResult Map(Role r, bool grants = true) =>
         new(
             r.Id,
@@ -61,9 +96,15 @@ public sealed class BackendService(
     private static PermissionResult Map(Permission p) =>
         new(p.Id, p.Name, p.CreatedAt, p.UpdatedAt);
 
+    // @feature:rbac:end
+
+    // @feature:uploads:start
     public static FileResult MapFile(StoredFile f) =>
         new(f.Id, f.OriginalName, f.MimeType, f.Size, f.CreatedAt);
 
+    // @feature:uploads:end
+
+    // @feature:audit:start
     private ActivityLog Audit(
         OperationContext ctx,
         string behavior,
@@ -86,6 +127,9 @@ public sealed class BackendService(
             CreatedAt = clock.GetUtcNow(),
         };
 
+    // @feature:audit:end
+
+    // @feature:auth:start
     private async Task<T> MutateAsync<T>(
         OperationContext ctx,
         string behavior,
@@ -100,9 +144,21 @@ public sealed class BackendService(
         {
             result = await mutation(ct);
             if (ctx.EndpointId == "auth.register" && result.Result is AuthUserResult registered)
-                ctx = ctx with { Actor = new(registered.Id, registered.Email, registered.RoleId) };
+                ctx = ctx with
+                {
+                    Actor = new(
+                        registered.Id,
+                        registered.Email
+                        // @feature:rbac:start
+                        ,
+                        registered.RoleId
+                    // @feature:rbac:end
+                    ),
+                };
+            // @feature:audit:start
             if (ctx.Audit == AuditMode.Required)
                 store.AddAudit(Audit(ctx, behavior, result.Id, result.Before, result.After));
+            // @feature:audit:end
             await store.CommitAsync(ct, invalidateCache);
         }
         catch
@@ -110,13 +166,20 @@ public sealed class BackendService(
             await store.RollbackAsync(CancellationToken.None);
             throw;
         }
+        // @feature:redis:start
         if (invalidateCache)
             await invalidation.InvalidateAsync(CancellationToken.None);
+        // @feature:redis:end
+        // @feature:audit:start
         if (ctx.Audit == AuditMode.Optional)
             await OptionalAuditAsync(Audit(ctx, behavior, result.Id, result.Before, result.After));
+        // @feature:audit:end
         return result.Result;
     }
 
+    // @feature:auth:end
+
+    // @feature:audit:start
     private async Task OptionalAuditAsync(ActivityLog audit)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
@@ -131,6 +194,9 @@ public sealed class BackendService(
         }
     }
 
+    // @feature:audit:end
+
+    // @feature:auth:start
     public async Task<AuthUserResult> RegisterAsync(
         string email,
         string password,
@@ -145,13 +211,22 @@ public sealed class BackendService(
             {
                 if (await store.UserByEmailAsync(NormalizeEmail(email), token) is not null)
                     throw new ApiException(409, "Email already registered");
+                // @feature:rbac:start
                 var role =
                     await store.RoleByNameAsync("user", token)
                     ?? throw new ApiException(
                         500,
                         "Default role not found. Please seed the database."
                     );
-                var user = NewUser(email, password, role);
+                // @feature:rbac:end
+                var user = NewUser(
+                    email,
+                    password
+                    // @feature:rbac:start
+                    ,
+                    role
+                // @feature:rbac:end
+                );
                 store.AddUser(user);
                 var result = AuthMap(user);
                 return (result, user.Id, null, JsonSerializer.Serialize(result));
@@ -161,14 +236,23 @@ public sealed class BackendService(
         );
     }
 
-    private User NewUser(string email, string password, Role role)
+    private User NewUser(
+        string email,
+        string password
+        // @feature:rbac:start
+        ,
+        Role role
+    // @feature:rbac:end
+    )
     {
         var user = new User
         {
             Email = NormalizeEmail(email),
             PasswordHash = "",
+            // @feature:rbac:start
             RoleId = role.Id,
             Role = role,
+            // @feature:rbac:end
             CreatedAt = clock.GetUtcNow(),
             UpdatedAt = clock.GetUtcNow(),
         };
@@ -189,6 +273,9 @@ public sealed class BackendService(
         passwords.Verify(dummy, password);
     }
 
+    // @feature:auth:end
+
+    // @feature:rbac:start
     // The seeded administrator role. Access is decided by RBAC permissions; only file ownership trusts it by name.
     public const string RootRole = "admin";
     public const string DefaultRole = "user";
@@ -201,8 +288,12 @@ public sealed class BackendService(
         "manage_users",
         "manage_roles",
         "manage_permissions",
+        // @feature:uploads:start
         "manage_uploads",
+        // @feature:uploads:end
+        // @feature:notifications:start
         "manage_notifications",
+        // @feature:notifications:end
     ];
 
     // Names are compared exactly, so " admin " must not slip past the system-name rules.
@@ -272,6 +363,9 @@ public sealed class BackendService(
         CancellationToken ct
     ) => EnsureWithinActorAsync(ctx, role.Permissions.Select(p => p.PermissionId).ToArray(), ct);
 
+    // @feature:rbac:end
+
+    // @feature:auth:start
     private static string NewRefreshToken() =>
         Convert
             .ToBase64String(RandomNumberGenerator.GetBytes(32))
@@ -340,19 +434,28 @@ public sealed class BackendService(
                 }
             );
             store.AddRefreshToken(refresh);
+            // @feature:audit:start
             if (ctx.Audit == AuditMode.Required)
                 store.AddAudit(
                     Audit(
                         ctx with
                         {
-                            Actor = new(user.Id, user.Email, user.RoleId),
+                            Actor = new(
+                                user.Id,
+                                user.Email
+                                // @feature:rbac:start
+                                ,
+                                user.RoleId
+                            // @feature:rbac:end
+                            ),
                         },
                         "LOGIN",
                         user.Id,
                         null,
-                        JsonSerializer.Serialize(new PermissionSummary(user.Id, user.Email))
+                        JsonSerializer.Serialize(new { user.Id, Name = user.Email })
                     )
                 );
+            // @feature:audit:end
             await store.CommitAsync(ct, invalidateCache: false);
         }
         catch
@@ -360,12 +463,20 @@ public sealed class BackendService(
             await store.RollbackAsync(CancellationToken.None);
             throw;
         }
+        // @feature:audit:start
         if (ctx.Audit == AuditMode.Optional)
             await OptionalAuditAsync(
                 Audit(
                     ctx with
                     {
-                        Actor = new(user.Id, user.Email, user.RoleId),
+                        Actor = new(
+                            user.Id,
+                            user.Email
+                            // @feature:rbac:start
+                            ,
+                            user.RoleId
+                        // @feature:rbac:end
+                        ),
                     },
                     "LOGIN",
                     user.Id,
@@ -373,6 +484,7 @@ public sealed class BackendService(
                     null
                 )
             );
+        // @feature:audit:end
         return IssuePair(user, plaintext);
     }
 
@@ -387,7 +499,9 @@ public sealed class BackendService(
             throw new ApiException(401, "Invalid refresh token");
         User? user = null;
         string? plaintext = null;
+        // @feature:audit:start
         ActivityLog? entry = null;
+        // @feature:audit:end
         await store.BeginSessionAsync(ct);
         try
         {
@@ -396,11 +510,25 @@ public sealed class BackendService(
             var now = clock.GetUtcNow();
             if (family is null || current is null)
                 throw new ApiException(401, "Invalid refresh token");
+            // @feature:audit:start
             var before = JsonSerializer.Serialize(
                 new { family.ExpiresAt, Revoked = family.RevokedAt is not null }
             );
+            // @feature:audit:end
             user = await store.UserAsync(current.UserId, ct);
-            ctx = ctx with { Actor = user is null ? null : new(user.Id, user.Email, user.RoleId) };
+            ctx = ctx with
+            {
+                Actor = user is null
+                    ? null
+                    : new(
+                        user.Id,
+                        user.Email
+                        // @feature:rbac:start
+                        ,
+                        user.RoleId
+                    // @feature:rbac:end
+                    ),
+            };
             if (
                 family.RevokedAt is not null
                 || family.ExpiresAt <= now
@@ -412,6 +540,7 @@ public sealed class BackendService(
             {
                 family.RevokedAt ??= now;
                 await store.RevokeRefreshFamilyAsync(family.Id, now, ct);
+                // @feature:audit:start
                 entry = Audit(
                     ctx,
                     "REFRESH_REPLAY",
@@ -419,6 +548,7 @@ public sealed class BackendService(
                     before,
                     JsonSerializer.Serialize(new { family.ExpiresAt, Revoked = true })
                 );
+                // @feature:audit:end
                 user = null;
             }
             else
@@ -428,6 +558,7 @@ public sealed class BackendService(
                 current.RevokedAt = now;
                 current.ReplacedByTokenHash = replacement.TokenHash;
                 store.AddRefreshToken(replacement);
+                // @feature:audit:start
                 entry = Audit(
                     ctx,
                     "TOKEN_REFRESH",
@@ -435,9 +566,12 @@ public sealed class BackendService(
                     before,
                     JsonSerializer.Serialize(new { family.ExpiresAt, Revoked = false })
                 );
+                // @feature:audit:end
             }
+            // @feature:audit:start
             if (ctx.Audit == AuditMode.Required)
                 store.AddAudit(entry);
+            // @feature:audit:end
             await store.CommitAsync(ct, invalidateCache: false);
         }
         catch
@@ -445,8 +579,10 @@ public sealed class BackendService(
             await store.RollbackAsync(CancellationToken.None);
             throw;
         }
+        // @feature:audit:start
         if (ctx.Audit == AuditMode.Optional && entry is not null)
             await OptionalAuditAsync(entry);
+        // @feature:audit:end
         if (user is null || plaintext is null)
             throw new ApiException(401, "Invalid or expired refresh token");
         return IssuePair(user, plaintext);
@@ -457,21 +593,35 @@ public sealed class BackendService(
         var lookup = await store.RefreshTokenAsync(HashRefreshToken(suppliedToken), ct);
         if (lookup is null)
             return;
+        // @feature:audit:start
         ActivityLog? entry = null;
+        // @feature:audit:end
         await store.BeginSessionAsync(ct);
         try
         {
             var family = await store.LockRefreshFamilyAsync(lookup.FamilyId, ct);
             if (family is not null && family.RevokedAt is null)
             {
+                // @feature:audit:start
                 var before = JsonSerializer.Serialize(new { family.ExpiresAt, Revoked = false });
+                // @feature:audit:end
                 var user = await store.UserAsync(family.UserId, ct);
                 ctx = ctx with
                 {
-                    Actor = user is null ? null : new(user.Id, user.Email, user.RoleId),
+                    Actor = user is null
+                        ? null
+                        : new(
+                            user.Id,
+                            user.Email
+                            // @feature:rbac:start
+                            ,
+                            user.RoleId
+                        // @feature:rbac:end
+                        ),
                 };
                 family.RevokedAt = clock.GetUtcNow();
                 await store.RevokeRefreshFamilyAsync(family.Id, family.RevokedAt.Value, ct);
+                // @feature:audit:start
                 entry = Audit(
                     ctx,
                     "LOGOUT",
@@ -481,6 +631,7 @@ public sealed class BackendService(
                 );
                 if (ctx.Audit == AuditMode.Required)
                     store.AddAudit(entry);
+                // @feature:audit:end
             }
             await store.CommitAsync(ct, invalidateCache: false);
         }
@@ -489,8 +640,10 @@ public sealed class BackendService(
             await store.RollbackAsync(CancellationToken.None);
             throw;
         }
+        // @feature:audit:start
         if (ctx.Audit == AuditMode.Optional && entry is not null)
             await OptionalAuditAsync(entry);
+        // @feature:audit:end
     }
 
     public async Task<AuthUserResult> MeAsync(Guid id, CancellationToken ct) =>
@@ -517,7 +670,8 @@ public sealed class BackendService(
         if (query.Fields is { Length: > 255 } || !fields.IsSubsetOf(SelectableUserFields))
             throw new ApiException(
                 400,
-                "fields must be a comma-separated subset of: id, email, roleId"
+                "fields must be a comma-separated subset of: "
+                    + string.Join(", ", SelectableUserFields)
             );
         var (rows, total) = await store.UsersAsync(query, ct);
         var pages = (int)Math.Ceiling((double)total / query.Limit);
@@ -526,15 +680,23 @@ public sealed class BackendService(
                     ? new UserProjection(
                         u.Id,
                         u.Email,
+                        // @feature:rbac:start
                         u.RoleId,
+                        // @feature:rbac:end
                         u.CreatedAt,
-                        u.UpdatedAt,
+                        u.UpdatedAt
+                        // @feature:rbac:start
+                        ,
                         Map(u).Role
+                    // @feature:rbac:end
                     )
                     : new UserProjection(
                         fields.Contains("id") ? u.Id : null,
-                        fields.Contains("email") ? u.Email : null,
+                        fields.Contains("email") ? u.Email : null
+                        // @feature:rbac:start
+                        ,
                         fields.Contains("roleId") ? u.RoleId : null
+                    // @feature:rbac:end
                     )
             )
             .ToArray();
@@ -547,7 +709,9 @@ public sealed class BackendService(
     public Task<UserResult> CreateUserAsync(
         string email,
         string password,
+        // @feature:rbac:start
         Guid roleId,
+        // @feature:rbac:end
         OperationContext ctx,
         CancellationToken ct
     ) =>
@@ -556,11 +720,20 @@ public sealed class BackendService(
             "CREATE",
             async token =>
             {
+                // @feature:rbac:start
                 var role =
                     await store.RoleAsync(roleId, token)
                     ?? throw new ApiException(400, "Role not found");
                 await EnsureRoleWithinActorAsync(ctx, role, token);
-                var user = NewUser(email, password, role);
+                // @feature:rbac:end
+                var user = NewUser(
+                    email,
+                    password
+                    // @feature:rbac:start
+                    ,
+                    role
+                // @feature:rbac:end
+                );
                 store.AddUser(user);
                 var result = Map(user);
                 return (result, user.Id, null, JsonSerializer.Serialize(result));
@@ -571,7 +744,9 @@ public sealed class BackendService(
     public Task<UserResult> UpdateUserAsync(
         Guid id,
         string? email,
+        // @feature:rbac:start
         Guid? roleId,
+        // @feature:rbac:end
         OperationContext ctx,
         CancellationToken ct
     ) =>
@@ -583,10 +758,13 @@ public sealed class BackendService(
                 var user =
                     await store.UserAsync(id, token)
                     ?? throw new ApiException(404, "User not found");
+                // @feature:rbac:start
                 await EnsureRoleWithinActorAsync(ctx, user.Role, token);
+                // @feature:rbac:end
                 var before = JsonSerializer.Serialize(Map(user));
                 if (email is not null)
                     user.Email = NormalizeEmail(email);
+                // @feature:rbac:start
                 if (roleId is not null && roleId.Value != user.RoleId)
                 {
                     var nextRole =
@@ -600,6 +778,7 @@ public sealed class BackendService(
                     // Access changed: every refresh session must re-authenticate under the new role.
                     await store.RevokeUserSessionsAsync(user.Id, clock.GetUtcNow(), token);
                 }
+                // @feature:rbac:end
                 user.UpdatedAt = clock.GetUtcNow();
                 var result = Map(user);
                 return (result, id, before, JsonSerializer.Serialize(result));
@@ -619,12 +798,16 @@ public sealed class BackendService(
                 var user =
                     await store.UserAsync(id, token)
                     ?? throw new ApiException(404, "User not found");
+                // @feature:rbac:start
                 await EnsureRoleWithinActorAsync(ctx, user.Role, token);
                 var holders = await GuardSystemPermissionHoldersAsync(token);
+                // @feature:rbac:end
                 var before = JsonSerializer.Serialize(Map(user));
                 user.DeletedAt = clock.GetUtcNow();
                 user.UpdatedAt = clock.GetUtcNow();
+                // @feature:rbac:start
                 await holders();
+                // @feature:rbac:end
                 await store.RevokeUserSessionsAsync(user.Id, clock.GetUtcNow(), token);
                 return (true, id, before, (string?)null);
             },
@@ -632,6 +815,9 @@ public sealed class BackendService(
         );
     }
 
+    // @feature:auth:end
+
+    // @feature:rbac:start
     public async Task<IReadOnlyList<RoleResult>> RolesAsync(CancellationToken ct) =>
         (await store.RolesAsync(ct)).Select(r => Map(r)).ToArray();
 
@@ -860,6 +1046,9 @@ public sealed class BackendService(
             ct
         );
 
+    // @feature:rbac:end
+
+    // @feature:uploads:start
     public Task<bool> IsFileReferencedAsync(string objectKey, CancellationToken ct) =>
         store.IsFileReferencedAsync(objectKey, ct);
 
@@ -867,7 +1056,11 @@ public sealed class BackendService(
     public async Task<FileResult> FileAsync(Guid id, OperationContext ctx, CancellationToken ct)
     {
         var file = await store.FileAsync(id, ct);
-        if (file is null || (file.UploaderId != ctx.Actor?.Id && !await IsRootAsync(ctx.Actor, ct)))
+        var isRoot = false;
+        // @feature:rbac:start
+        isRoot = await IsRootAsync(ctx.Actor, ct);
+        // @feature:rbac:end
+        if (file is null || (file.UploaderId != ctx.Actor?.Id && !isRoot))
             throw new ApiException(404, "File not found");
         return MapFile(file);
     }
@@ -893,10 +1086,15 @@ public sealed class BackendService(
             invalidateCache: false
         );
 
+    // @feature:uploads:end
+
     public async Task ReadAuditAsync(OperationContext ctx, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
+        // @feature:audit:start
         if (ctx.Audit == AuditMode.Optional)
             await OptionalAuditAsync(Audit(ctx, "READ", null, null, null));
+        // @feature:audit:end
+        await Task.CompletedTask;
     }
 }

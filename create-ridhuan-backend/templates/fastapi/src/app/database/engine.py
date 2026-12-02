@@ -9,7 +9,12 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from app.core.settings import Settings
+
+# isort: off
+# @feature:otel:start
 from app.platform.telemetry import instrument_database
+# @feature:otel:end
+# isort: on
 
 
 def create_database(settings: Settings) -> AsyncEngine:
@@ -49,8 +54,10 @@ def create_database(settings: Settings) -> AsyncEngine:
         max_overflow=5,
         pool_timeout=3,
     )
+    # @feature:otel:start
     if settings.otel_enabled:
         instrument_database(engine)
+    # @feature:otel:end
     return engine
 
 

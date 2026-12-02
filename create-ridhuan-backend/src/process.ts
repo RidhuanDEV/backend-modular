@@ -104,10 +104,25 @@ export function preflight(answers: ProjectAnswers, manifest: TemplateManifest): 
   }
 }
 
-export function installDependencies(answers: ProjectAnswers): void {
+export function installDependencies(
+  answers: ProjectAnswers,
+  lockfilePruned = false,
+): void {
   if (answers.mode === "docker") return;
   const install = templateRegistry[answers.templateId].install;
-  const args = answers.templateId === "fastapi" ? [...install.args, "--extra", answers.databaseProvider] : install.args;
+  let args: readonly string[] =
+    answers.templateId === "fastapi"
+      ? [...install.args, "--extra", answers.databaseProvider]
+      : install.args;
+  if (lockfilePruned) {
+    if (install.command === "npm" && args[0] === "ci") {
+      args = ["install", ...args.slice(1)];
+    } else if (install.command === "uv") {
+      args = args.filter((arg) => arg !== "--locked" && arg !== "--frozen");
+    } else if (install.command === "dotnet") {
+      args = args.filter((arg) => arg !== "--locked-mode");
+    }
+  }
   const environment = answers.templateId === "dotnet" ? { Database__Provider: answers.databaseProvider } : { DB_PROVIDER: answers.databaseProvider };
   const result = command(install.command, args, answers.targetDirectory, true, environment);
   if (result.error || result.status !== 0) {

@@ -12,6 +12,7 @@ public partial class InitialMySqlSchema : Migration
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
+        // @feature:redis:start
         migrationBuilder.CreateTable(
             name: "cache_generation",
             columns: table => new
@@ -25,7 +26,9 @@ public partial class InitialMySqlSchema : Migration
                 table.PrimaryKey("PK_cache_generation", x => x.Id);
             })
             .Annotation("Relational:Collation", "utf8mb4_bin");
+        // @feature:redis:end
 
+        // @feature:rbac:start
         migrationBuilder.CreateTable(
             name: "permissions",
             columns: table => new
@@ -82,7 +85,9 @@ public partial class InitialMySqlSchema : Migration
                     onDelete: ReferentialAction.Cascade);
             })
             .Annotation("Relational:Collation", "utf8mb4_bin");
+        // @feature:rbac:end
 
+        // @feature:auth:start
         migrationBuilder.CreateTable(
             name: "users",
             columns: table => new
@@ -90,7 +95,9 @@ public partial class InitialMySqlSchema : Migration
                 Id = table.Column<string>(type: "varchar(36)", nullable: false),
                 Email = table.Column<string>(type: "varchar(255)", maxLength: 255, nullable: false),
                 PasswordHash = table.Column<string>(type: "varchar(255)", maxLength: 255, nullable: false),
+                // @feature:rbac:start
                 RoleId = table.Column<string>(type: "varchar(36)", nullable: false),
+                // @feature:rbac:end
                 DeletedAt = table.Column<DateTime>(type: "datetime(6)", nullable: true),
                 CreatedAt = table.Column<DateTime>(type: "datetime(6)", nullable: false),
                 UpdatedAt = table.Column<DateTime>(type: "datetime(6)", nullable: false),
@@ -99,15 +106,19 @@ public partial class InitialMySqlSchema : Migration
             constraints: table =>
             {
                 table.PrimaryKey("PK_users", x => x.Id);
+                // @feature:rbac:start
                 table.ForeignKey(
                     name: "FK_users_roles_RoleId",
                     column: x => x.RoleId,
                     principalTable: "roles",
                     principalColumn: "Id",
                     onDelete: ReferentialAction.Restrict);
+                // @feature:rbac:end
             })
             .Annotation("Relational:Collation", "utf8mb4_bin");
+        // @feature:auth:end
 
+        // @feature:audit:start
         migrationBuilder.CreateTable(
             name: "activity_logs",
             columns: table => new
@@ -128,15 +139,19 @@ public partial class InitialMySqlSchema : Migration
             constraints: table =>
             {
                 table.PrimaryKey("PK_activity_logs", x => x.Id);
+                // @feature:auth:start
                 table.ForeignKey(
                     name: "FK_activity_logs_users_UserId",
                     column: x => x.UserId,
                     principalTable: "users",
                     principalColumn: "Id",
                     onDelete: ReferentialAction.SetNull);
+                // @feature:auth:end
             })
             .Annotation("Relational:Collation", "utf8mb4_bin");
+        // @feature:audit:end
 
+        // @feature:notifications:start
         migrationBuilder.CreateTable(
             name: "notifications",
             columns: table => new
@@ -168,7 +183,9 @@ public partial class InitialMySqlSchema : Migration
                     onDelete: ReferentialAction.Cascade);
             })
             .Annotation("Relational:Collation", "utf8mb4_bin");
+        // @feature:notifications:end
 
+        // @feature:auth:start
         migrationBuilder.CreateTable(
             name: "refresh_tokens",
             columns: table => new
@@ -194,7 +211,9 @@ public partial class InitialMySqlSchema : Migration
                     onDelete: ReferentialAction.Cascade);
             })
             .Annotation("Relational:Collation", "utf8mb4_bin");
+        // @feature:auth:end
 
+        // @feature:uploads:start
         migrationBuilder.CreateTable(
             name: "stored_files",
             columns: table => new
@@ -219,12 +238,16 @@ public partial class InitialMySqlSchema : Migration
                     onDelete: ReferentialAction.SetNull);
             })
             .Annotation("Relational:Collation", "utf8mb4_bin");
+        // @feature:uploads:end
 
+        // @feature:redis:start
         migrationBuilder.InsertData(
             table: "cache_generation",
             columns: new[] { "Id", "Version" },
             values: new object[] { 1, 0L });
+        // @feature:redis:end
 
+        // @feature:audit:start
         migrationBuilder.CreateIndex(
             name: "IX_activity_logs_CreatedAt",
             table: "activity_logs",
@@ -249,7 +272,9 @@ public partial class InitialMySqlSchema : Migration
             name: "IX_activity_logs_UserId_CreatedAt",
             table: "activity_logs",
             columns: new[] { "UserId", "CreatedAt" });
+        // @feature:audit:end
 
+        // @feature:notifications:start
         migrationBuilder.CreateIndex(
             name: "IX_notifications_ActorId",
             table: "notifications",
@@ -259,13 +284,17 @@ public partial class InitialMySqlSchema : Migration
             name: "IX_notifications_RecipientId_CreatedAt_Id",
             table: "notifications",
             columns: new[] { "RecipientId", "CreatedAt", "Id" });
+        // @feature:notifications:end
 
+        // @feature:rbac:start
         migrationBuilder.CreateIndex(
             name: "IX_permissions_Name",
             table: "permissions",
             column: "Name",
             unique: true);
+        // @feature:rbac:end
 
+        // @feature:auth:start
         migrationBuilder.CreateIndex(
             name: "IX_refresh_tokens_FamilyId_RevokedAt",
             table: "refresh_tokens",
@@ -281,7 +310,9 @@ public partial class InitialMySqlSchema : Migration
             name: "IX_refresh_tokens_UserId_ExpiresAt",
             table: "refresh_tokens",
             columns: new[] { "UserId", "ExpiresAt" });
+        // @feature:auth:end
 
+        // @feature:rbac:start
         migrationBuilder.CreateIndex(
             name: "IX_role_permissions_PermissionId",
             table: "role_permissions",
@@ -292,7 +323,9 @@ public partial class InitialMySqlSchema : Migration
             table: "roles",
             column: "Name",
             unique: true);
+        // @feature:rbac:end
 
+        // @feature:uploads:start
         migrationBuilder.CreateIndex(
             name: "IX_stored_files_CreatedAt",
             table: "stored_files",
@@ -308,47 +341,70 @@ public partial class InitialMySqlSchema : Migration
             name: "IX_stored_files_UploaderId_CreatedAt",
             table: "stored_files",
             columns: new[] { "UploaderId", "CreatedAt" });
+        // @feature:uploads:end
 
+        // @feature:auth:start
         migrationBuilder.CreateIndex(
             name: "IX_users_Email",
             table: "users",
             column: "Email",
             unique: true);
+        // @feature:auth:end
 
+        // @feature:rbac:start
         migrationBuilder.CreateIndex(
             name: "IX_users_RoleId",
             table: "users",
             column: "RoleId");
+        // @feature:rbac:end
     }
 
     /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
+        // @feature:audit:start
         migrationBuilder.DropTable(
             name: "activity_logs");
+        // @feature:audit:end
 
+        // @feature:redis:start
         migrationBuilder.DropTable(
             name: "cache_generation");
+        // @feature:redis:end
 
+        // @feature:notifications:start
         migrationBuilder.DropTable(
             name: "notifications");
+        // @feature:notifications:end
 
+        // @feature:auth:start
         migrationBuilder.DropTable(
             name: "refresh_tokens");
+        // @feature:auth:end
 
+        // @feature:rbac:start
         migrationBuilder.DropTable(
             name: "role_permissions");
+        // @feature:rbac:end
 
+        // @feature:uploads:start
         migrationBuilder.DropTable(
             name: "stored_files");
+        // @feature:uploads:end
 
+        // @feature:rbac:start
         migrationBuilder.DropTable(
             name: "permissions");
+        // @feature:rbac:end
 
+        // @feature:auth:start
         migrationBuilder.DropTable(
             name: "users");
+        // @feature:auth:end
 
+        // @feature:rbac:start
         migrationBuilder.DropTable(
             name: "roles");
+        // @feature:rbac:end
     }
 }

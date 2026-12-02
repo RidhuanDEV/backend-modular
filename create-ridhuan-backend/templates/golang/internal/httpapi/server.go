@@ -13,25 +13,38 @@ import (
 	"time"
 
 	"github.com/RidhuanDEV/golang-backend/internal/app"
+	// @feature:audit:start
 	"github.com/RidhuanDEV/golang-backend/internal/audit"
-	"github.com/RidhuanDEV/golang-backend/internal/auth"
+	// @feature:audit:end
+	// @feature:redis:start
 	"github.com/RidhuanDEV/golang-backend/internal/cache"
+	// @feature:redis:end
 	"github.com/RidhuanDEV/golang-backend/internal/config"
 	"github.com/RidhuanDEV/golang-backend/internal/db"
+	"github.com/RidhuanDEV/golang-backend/internal/model"
+	// @feature:notifications:start
 	"github.com/RidhuanDEV/golang-backend/internal/notification"
+	// @feature:notifications:end
 	"github.com/RidhuanDEV/golang-backend/internal/ratelimit"
+	// @feature:otel:start
 	"github.com/RidhuanDEV/golang-backend/internal/telemetry"
+	// @feature:otel:end
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
 	"github.com/go-chi/chi/v5"
+	// @feature:redis:start
 	"github.com/redis/go-redis/v9"
+	// @feature:redis:end
+	// @feature:otel:start
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/propagation"
+	// @feature:otel:end
 )
 
 type requestIDKey struct{}
 
 var validRequestID = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
+
 type statusWriter struct {
 	http.ResponseWriter
 	status     int
@@ -62,21 +75,48 @@ func requestID(ctx context.Context) string { v, _ := ctx.Value(requestIDKey{}).(
 type Server struct {
 	Config config.Config
 	DB     db.Connection
-	Redis  *redis.Client
+	// @feature:redis:start
+	Redis *redis.Client
+	// @feature:redis:end
 	app.Services
-	Cache         *cache.Cache
-	Limiter       *ratelimit.Limiter
-	Policies      map[EndpointID]Endpoint
-	Router        chi.Router
-	Docs          huma.API
-	registered    map[EndpointID]struct{}
-	Logger        *slog.Logger
+	// @feature:redis:start
+	Cache *cache.Cache
+	// @feature:redis:end
+	Limiter    *ratelimit.Limiter
+	Policies   map[EndpointID]Endpoint
+	Router     chi.Router
+	Docs       huma.API
+	registered map[EndpointID]struct{}
+	Logger     *slog.Logger
+	// @feature:notifications:start
 	Notifications *notification.Service
 	sse           sseSlots
+	// @feature:notifications:end
 }
 
-func NewServer(c config.Config, pool db.Connection, client *redis.Client, services app.Services, logger *slog.Logger) (*Server, error) {
-	if services.Auth == nil || services.Users == nil || services.Roles == nil || services.Permissions == nil || services.Uploads == nil || services.Audit == nil || logger == nil {
+func NewServer(
+	c config.Config,
+	pool db.Connection,
+	// @feature:redis:start
+	client *redis.Client,
+	// @feature:redis:end
+	services app.Services,
+	logger *slog.Logger,
+) (*Server, error) {
+	missing := logger == nil
+	// @feature:auth:start
+	missing = missing || services.Auth == nil || services.Users == nil
+	// @feature:auth:end
+	// @feature:rbac:start
+	missing = missing || services.Roles == nil || services.Permissions == nil
+	// @feature:rbac:end
+	// @feature:uploads:start
+	missing = missing || services.Uploads == nil
+	// @feature:uploads:end
+	// @feature:audit:start
+	missing = missing || services.Audit == nil
+	// @feature:audit:end
+	if missing {
 		return nil, fmt.Errorf("HTTP dependencies are required")
 	}
 	policies, err := Resolve(c)
@@ -89,14 +129,47 @@ func NewServer(c config.Config, pool db.Connection, client *redis.Client, servic
 	docsCfg.DocsPath = ""
 	docsCfg.SchemasPath = ""
 	docsCfg.CreateHooks = nil
+	// @feature:auth:start
 	docsCfg.Components.SecuritySchemes = map[string]*huma.SecurityScheme{"bearer": {Type: "http", Scheme: "bearer", BearerFormat: "JWT"}}
-	s := &Server{Config: c, DB: pool, Redis: client, Services: services, Cache: cache.New(client, c.CacheEnabled, c.RedisNamespace), Limiter: ratelimit.New(func() *redis.Client {
-		if c.RateStore == "redis" {
-			return client
-		}
-		return nil
-	}(), c.RedisNamespace), Policies: policies, Router: r, Docs: humachi.New(r, docsCfg), registered: map[EndpointID]struct{}{}, Logger: logger}
-	s.Notifications = &notification.Service{Pool: pool, Audit: services.Audit, SMTP: c}
+	// @feature:auth:end
+	// @feature:redis:start
+	var rateClient *redis.Client
+	if c.RateStore == "redis" {
+		rateClient = client
+	}
+	// @feature:redis:end
+	limiter := ratelimit.New(
+		// @feature:redis:start
+		rateClient,
+		// @feature:redis:end
+		c.RedisNamespace,
+	)
+	s := &Server{
+		Config: c,
+		DB:     pool,
+		// @feature:redis:start
+		Redis: client,
+		// @feature:redis:end
+		Services: services,
+		// @feature:redis:start
+		Cache: cache.New(client, c.CacheEnabled, c.RedisNamespace),
+		// @feature:redis:end
+		Limiter:    limiter,
+		Policies:   policies,
+		Router:     r,
+		Docs:       humachi.New(r, docsCfg),
+		registered: map[EndpointID]struct{}{},
+		Logger:     logger,
+	}
+	// @feature:notifications:start
+	s.Notifications = &notification.Service{
+		Pool: pool,
+		// @feature:audit:start
+		Audit: services.Audit,
+		// @feature:audit:end
+		SMTP: c,
+	}
+	// @feature:notifications:end
 	r.Use(s.middleware)
 	s.mount()
 	// The UI lives at /docs; a trailing slash would otherwise be a 404.
@@ -116,9 +189,11 @@ func NewServer(c config.Config, pool db.Connection, client *redis.Client, servic
 func (s *Server) middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
+		// @feature:otel:start
 		traceCtx, span := telemetry.Server(otel.GetTextMapPropagator().Extract(r.Context(), propagation.HeaderCarrier(r.Header)))
 		defer span.End()
 		r = r.WithContext(traceCtx)
+		// @feature:otel:end
 		tracked := &statusWriter{ResponseWriter: w, status: http.StatusOK}
 		id := r.Header.Get("X-Request-ID")
 		if !validRequestID.MatchString(id) {
@@ -173,9 +248,14 @@ func (s *Server) middleware(next http.Handler) http.Handler {
 			if operation == "" {
 				operation = "unmapped"
 			}
+			traceID, spanID := "", ""
+			// @feature:otel:start
 			telemetry.Label(span, operation, tracked.status)
 			telemetry.HTTP(traceCtx, operation, tracked.status, time.Since(start))
-			s.Logger.Info("http request", "method", r.Method, "status", tracked.status, "endpointId", operation, "actorId", tracked.actorID, "requestId", id, "durationMs", time.Since(start).Milliseconds(), "traceId", span.SpanContext().TraceID().String(), "spanId", span.SpanContext().SpanID().String())
+			traceID = span.SpanContext().TraceID().String()
+			spanID = span.SpanContext().SpanID().String()
+			// @feature:otel:end
+			s.Logger.Info("http request", "method", r.Method, "status", tracked.status, "endpointId", operation, "actorId", tracked.actorID, "requestId", id, "durationMs", time.Since(start).Milliseconds(), "traceId", traceID, "spanId", spanID)
 		}()
 		timeout := 30 * time.Second
 		if r.URL.Path == "/api/notifications/stream" {
@@ -203,9 +283,12 @@ func (s *Server) clientIP(r *http.Request) string {
 	return host
 }
 
-type Actor = auth.Actor
+type Actor = model.Actor
 
+// @feature:audit:start
 func (s *Server) policy(ctx context.Context, id EndpointID) audit.Policy {
 	ep := s.Policies[id]
 	return audit.Policy{ID: string(id), Module: ep.Module, Mode: audit.Mode(ep.Audit), RequestID: requestID(ctx)}
 }
+
+// @feature:audit:end

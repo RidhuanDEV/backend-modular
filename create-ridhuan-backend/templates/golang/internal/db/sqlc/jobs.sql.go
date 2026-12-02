@@ -5,11 +5,15 @@
 
 package sqlc
 
+// @feature:auth || audit || email-worker:start
 import (
 	"context"
 	"database/sql"
 )
 
+// @feature:auth || audit || email-worker:end
+
+// @feature:email-worker:start
 const claimEmail = `-- name: ClaimEmail :exec
 UPDATE email_jobs SET status='PROCESSING',attempts=attempts+1,lease_id=$1,lease_until=$2 WHERE id=$3
 `
@@ -51,6 +55,9 @@ func (q *Queries) ClaimableEmail(ctx context.Context, now sql.NullTime) (EmailJo
 	return i, err
 }
 
+// @feature:email-worker:end
+
+// @feature:audit:start
 const cleanupAudit = `-- name: CleanupAudit :many
 SELECT id FROM activity_logs WHERE created_at < $1 ORDER BY id LIMIT $2::int FOR UPDATE SKIP LOCKED
 `
@@ -80,6 +87,9 @@ func (q *Queries) CleanupAudit(ctx context.Context, arg CleanupAuditParams) ([]s
 	return items, nil
 }
 
+// @feature:audit:end
+
+// @feature:email-worker:start
 const cleanupEmail = `-- name: CleanupEmail :many
 SELECT id FROM email_jobs WHERE status IN ('SENT','FAILED') AND completed_at < $1 ORDER BY id LIMIT $2::int FOR UPDATE SKIP LOCKED
 `
@@ -109,6 +119,9 @@ func (q *Queries) CleanupEmail(ctx context.Context, arg CleanupEmailParams) ([]s
 	return items, nil
 }
 
+// @feature:email-worker:end
+
+// @feature:auth:start
 const cleanupFamilies = `-- name: CleanupFamilies :many
 SELECT id FROM refresh_families WHERE revoked_at < $1 OR (revoked_at IS NULL AND expires_at < $1) ORDER BY id LIMIT $2::int FOR UPDATE SKIP LOCKED
 `
@@ -138,6 +151,9 @@ func (q *Queries) CleanupFamilies(ctx context.Context, arg CleanupFamiliesParams
 	return items, nil
 }
 
+// @feature:auth:end
+
+// @feature:email-worker:start
 const completeEmail = `-- name: CompleteEmail :exec
 UPDATE email_jobs SET status=$1,available_at=$2,completed_at=$3,lease_id=NULL,lease_until=NULL WHERE id=$4
 `
@@ -159,6 +175,9 @@ func (q *Queries) CompleteEmail(ctx context.Context, arg CompleteEmailParams) er
 	return err
 }
 
+// @feature:email-worker:end
+
+// @feature:audit:start
 const deleteAudit = `-- name: DeleteAudit :exec
 DELETE FROM activity_logs WHERE id=$1
 `
@@ -168,6 +187,9 @@ func (q *Queries) DeleteAudit(ctx context.Context, id string) error {
 	return err
 }
 
+// @feature:audit:end
+
+// @feature:email-worker:start
 const deleteEmail = `-- name: DeleteEmail :exec
 DELETE FROM email_jobs WHERE id=$1
 `
@@ -177,6 +199,9 @@ func (q *Queries) DeleteEmail(ctx context.Context, id string) error {
 	return err
 }
 
+// @feature:email-worker:end
+
+// @feature:auth:start
 const deleteFamily = `-- name: DeleteFamily :exec
 DELETE FROM refresh_families WHERE id=$1
 `
@@ -186,6 +211,9 @@ func (q *Queries) DeleteFamily(ctx context.Context, id string) error {
 	return err
 }
 
+// @feature:auth:end
+
+// @feature:email-worker:start
 const emailBacklogCount = `-- name: EmailBacklogCount :one
 SELECT count(*)::bigint FROM email_jobs WHERE status IN ('PENDING','PROCESSING')
 `
@@ -272,3 +300,5 @@ func (q *Queries) RenewEmail(ctx context.Context, arg RenewEmailParams) (int64, 
 	}
 	return result.RowsAffected(), nil
 }
+
+// @feature:email-worker:end

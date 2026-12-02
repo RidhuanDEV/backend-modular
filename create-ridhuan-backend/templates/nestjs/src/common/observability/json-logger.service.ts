@@ -1,5 +1,7 @@
 import type { LoggerService, LogLevel } from "@nestjs/common";
+// @feature:otel:start
 import { traceFields } from "./telemetry";
+// @feature:otel:end
 
 const REDACTED = "[REDACTED]";
 const SENSITIVE_KEY_PATTERN =
@@ -98,7 +100,9 @@ export class JsonLoggerService implements LoggerService {
       timestamp: new Date().toISOString(),
       level,
       ...(context ? { context } : {}),
+      // @feature:otel:start
       ...traceFields(),
+      // @feature:otel:end
       message: redactLogValue(message),
       ...(stack ? { stack } : {}),
       ...(params.length > 0 ? { meta: redactLogValue(params) } : {}),

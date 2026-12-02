@@ -15,7 +15,9 @@ final class UpdateUserRequest extends BackendRequest
     {
         return [
             'email' => ['sometimes', 'string', 'email', 'max:255'],
+            // @feature:rbac:start
             'roleId' => ['sometimes', 'uuid'],
+            // @feature:rbac:end
         ];
     }
 
@@ -25,7 +27,9 @@ final class UpdateUserRequest extends BackendRequest
 
         return new UpdateUser(
             Input::optionalString($v, 'email'),
+            // @feature:rbac:start
             Input::optionalString($v, 'roleId'),
+            // @feature:rbac:end
         );
     }
 }

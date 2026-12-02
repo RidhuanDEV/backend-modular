@@ -2,9 +2,12 @@ import { z, type ZodType } from "zod";
 import {
   endpointRegistry,
   endpointPolicy,
+  isEndpointId,
   type EndpointId,
 } from "../core/http/endpoint-registry.js";
+// @feature:uploads:start
 import { env } from "../config/env.js";
+// @feature:uploads:end
 
 type JsonObject = Record<string, unknown>;
 // Requests are documented as clients send them ("input": defaulted fields are
@@ -49,6 +52,7 @@ function isJsonObject(value: unknown): value is JsonObject {
 
 type Endpoint = ReturnType<typeof endpointPolicy>;
 
+// @feature:auth:start
 const refreshCookieOperations = new Set<EndpointId>([
   "auth.login",
   "auth.refresh",
@@ -93,11 +97,13 @@ function documentRefreshCookie(id: EndpointId, operation: JsonObject): void {
         },
       };
 }
+// @feature:auth:end
 
 // Errors an endpoint can return beyond what its policy implies.
 const endpointErrors: Partial<Record<EndpointId, Record<number, string>>> = {
   "ready.get": { 503: "Database or Redis rate-limit store is unavailable" },
   "docs.moduleSpec": { 404: "Unknown documentation module" },
+  // @feature:auth:start
   "auth.register": { 409: "Email already registered" },
   "auth.login": { 401: "Invalid email or password" },
   "auth.refresh": {
@@ -109,11 +115,14 @@ const endpointErrors: Partial<Record<EndpointId, Record<number, string>>> = {
     400: "No refreshToken in the body and no refresh cookie",
     403: "Refresh cookie sent without the X-Requested-With header",
   },
+  // @feature:auth:end
+  // @feature:notifications:start
   "notification.create": { 404: "Recipient not found" },
   "notification.stream": {
     400: "Unknown or foreign Last-Event-ID cursor",
     429: "Too many open notification streams",
   },
+  // @feature:notifications:end
 };
 
 /**
@@ -125,16 +134,20 @@ function errorResponses(id: EndpointId, endpoint: Endpoint): JsonObject {
   const codes = new Map<number, string>();
   if (endpoint.body || endpoint.query || endpoint.params || endpoint.multipart)
     codes.set(400, "Validation failed or malformed request");
+  // @feature:auth:start
   if (endpoint.access.kind === "internal") {
     codes.set(
       401,
       "Missing, invalid or expired access token, or inactive user",
     );
+    // @feature:rbac:start
     if (endpoint.access.permission)
       codes.set(403, "Missing permission or privilege for this operation");
+    // @feature:rbac:end
     if (endpoint.method !== "GET")
       codes.set(409, "Conflicting or still-referenced resource");
   }
+  // @feature:auth:end
   if (endpoint.params) codes.set(404, "Resource not found");
   if (endpoint.body || endpoint.multipart)
     codes.set(413, "Request body too large");
@@ -163,9 +176,11 @@ export function activeDocModules(): string[] {
   return [
     ...new Set(
       Object.values(endpointRegistry)
+        // @feature:uploads:start
         .filter(
           (endpoint) => env.UPLOAD_ENABLED || endpoint.module !== "upload",
         )
+        // @feature:uploads:end
         .map((endpoint) => endpoint.module),
     ),
   ].sort();
@@ -173,9 +188,12 @@ export function activeDocModules(): string[] {
 
 export function generateOpenApi(moduleName?: string): JsonObject {
   const paths: Record<string, Record<string, JsonObject>> = {};
-  for (const id of Object.keys(endpointRegistry) as EndpointId[]) {
+  for (const id of Object.keys(endpointRegistry)) {
+    if (!isEndpointId(id)) continue;
     const endpoint = endpointPolicy(id);
+    // @feature:uploads:start
     if (!env.UPLOAD_ENABLED && endpoint.module === "upload") continue;
+    // @feature:uploads:end
     if (moduleName && endpoint.module !== moduleName) continue;
     const path = endpoint.path.replace(/:([A-Za-z0-9_]+)/g, "{$1}");
     const pathItem = paths[path] ?? {};
@@ -205,12 +223,19 @@ export function generateOpenApi(moduleName?: string): JsonObject {
                       },
               },
       },
+      // @feature:audit:start
       "x-audit-mode": endpoint.audit,
+      // @feature:audit:end
       "x-rate-limit-group": endpoint.rateLimit,
+      // @feature:redis:start
       "x-cache-mode": endpoint.cache,
+      // @feature:redis:end
     };
+    // @feature:auth:start
     if (endpoint.access.kind === "internal")
       operation["security"] = [{ bearerAuth: [] }];
+    // @feature:auth:end
+    // @feature:notifications:start
     if (id === "notification.list")
       operation["responses"] = {
         200: {
@@ -247,6 +272,7 @@ export function generateOpenApi(moduleName?: string): JsonObject {
         },
       };
     }
+    // @feature:notifications:end
     if (endpoint.body)
       operation["requestBody"] = {
         required: true,
@@ -267,7 +293,9 @@ export function generateOpenApi(moduleName?: string): JsonObject {
           },
         },
       };
+    // @feature:auth:start
     if (refreshCookieOperations.has(id)) documentRefreshCookie(id, operation);
+    // @feature:auth:end
     const responses = operation["responses"];
     operation["responses"] = {
       ...(isJsonObject(responses) ? responses : {}),
@@ -300,9 +328,11 @@ export function generateOpenApi(moduleName?: string): JsonObject {
           },
         },
       },
+      // @feature:auth:start
       securitySchemes: {
         bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" },
       },
+      // @feature:auth:end
     },
   };
 }

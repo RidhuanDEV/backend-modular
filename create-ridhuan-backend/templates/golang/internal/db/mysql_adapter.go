@@ -1,13 +1,20 @@
 package db
 
 import (
+	// @feature:auth || rbac || audit || uploads || notifications || email-worker:start
 	"context"
+	// @feature:auth || rbac || audit || uploads || notifications || email-worker:end
+	// @feature:email-worker:start
 	"database/sql"
+	// @feature:email-worker:end
 	mysqlsqlc "github.com/RidhuanDEV/golang-backend/internal/db/mysql/sqlc"
 	"github.com/RidhuanDEV/golang-backend/internal/db/sqlc"
+	// @feature:auth || rbac || uploads:start
 	"github.com/google/uuid"
+	// @feature:auth || rbac || uploads:end
 )
 
+// @feature:email-worker:start
 func (m *mysqlQueries) EmailBacklogCount(ctx context.Context) (int64, error) {
 	return m.q.EmailBacklogCount(ctx)
 }
@@ -15,10 +22,13 @@ func (m *mysqlQueries) EmailBacklogOldest(ctx context.Context) (sql.NullTime, er
 	return m.q.EmailBacklogOldest(ctx)
 }
 
+// @feature:email-worker:end
+
 type mysqlQueries struct{ q *mysqlsqlc.Queries }
 
 var _ sqlc.Querier = (*mysqlQueries)(nil)
 
+// @feature:rbac:start
 func (m *mysqlQueries) CreateRole(ctx context.Context, name string) (sqlc.Role, error) {
 	id := uuid.NewString()
 	if err := m.q.CreateRole(ctx, mysqlsqlc.CreateRoleParams{ID: id, Name: name}); err != nil {
@@ -33,13 +43,25 @@ func (m *mysqlQueries) CreatePermission(ctx context.Context, name string) (sqlc.
 	}
 	return m.FindPermission(ctx, id)
 }
+
+// @feature:rbac:end
+
+// @feature:auth:start
 func (m *mysqlQueries) CreateUser(ctx context.Context, arg sqlc.CreateUserParams) (sqlc.User, error) {
 	id := uuid.NewString()
-	if err := m.q.CreateUser(ctx, mysqlsqlc.CreateUserParams{ID: id, Email: arg.Lower, Password: arg.Password, RoleID: arg.RoleID}); err != nil {
+	params := mysqlsqlc.CreateUserParams{ID: id, Email: arg.Lower, Password: arg.Password}
+	// @feature:rbac:start
+	params.RoleID = arg.RoleID
+	// @feature:rbac:end
+	if err := m.q.CreateUser(ctx, params); err != nil {
 		return sqlc.User{}, err
 	}
 	return m.FindUser(ctx, id)
 }
+
+// @feature:auth:end
+
+// @feature:uploads:start
 func (m *mysqlQueries) CreateFile(ctx context.Context, arg sqlc.CreateFileParams) (sqlc.StoredFile, error) {
 	id := uuid.NewString()
 	if err := m.q.CreateFile(ctx, mysqlsqlc.CreateFileParams{ID: id, Storage: arg.Storage, ObjectKey: arg.ObjectKey, OriginalName: arg.OriginalName, MimeType: arg.MimeType, Size: arg.Size, UploaderID: arg.UploaderID}); err != nil {
@@ -47,6 +69,10 @@ func (m *mysqlQueries) CreateFile(ctx context.Context, arg sqlc.CreateFileParams
 	}
 	return m.FindFile(ctx, id)
 }
+
+// @feature:uploads:end
+
+// @feature:rbac:start
 func (m *mysqlQueries) UpdateRole(ctx context.Context, arg sqlc.UpdateRoleParams) (sqlc.Role, error) {
 	if err := m.q.UpdateRole(ctx, mysqlsqlc.UpdateRoleParams{ID: arg.ID, Name: arg.Name}); err != nil {
 		return sqlc.Role{}, err
@@ -59,12 +85,19 @@ func (m *mysqlQueries) UpdatePermission(ctx context.Context, arg sqlc.UpdatePerm
 	}
 	return m.FindPermission(ctx, arg.ID)
 }
+
+// @feature:rbac:end
+
+// @feature:auth:start
 func (m *mysqlQueries) UpdateUser(ctx context.Context, arg sqlc.UpdateUserParams) (sqlc.User, error) {
-	var role sql.NullString
+	params := mysqlsqlc.UpdateUserParams{ID: arg.ID, Email: arg.Email}
+	// @feature:rbac:start
 	if arg.RoleID != nil {
-		role = sql.NullString{String: *arg.RoleID, Valid: true}
+		params.RoleID.String = *arg.RoleID
+		params.RoleID.Valid = true
 	}
-	if err := m.q.UpdateUser(ctx, mysqlsqlc.UpdateUserParams{ID: arg.ID, Email: arg.Email, RoleID: role}); err != nil {
+	// @feature:rbac:end
+	if err := m.q.UpdateUser(ctx, params); err != nil {
 		return sqlc.User{}, err
 	}
 	return m.FindUser(ctx, arg.ID)
@@ -73,7 +106,11 @@ func (m *mysqlQueries) CountUsers(ctx context.Context, search string) (int64, er
 	return m.q.CountUsers(ctx, mysqlsqlc.CountUsersParams{Search: search})
 }
 func (m *mysqlQueries) SeedUser(ctx context.Context, arg sqlc.SeedUserParams) error {
-	return m.q.SeedUser(ctx, mysqlsqlc.SeedUserParams{Email: arg.Lower, Password: arg.Password, Name: arg.Name})
+	params := mysqlsqlc.SeedUserParams{Email: arg.Lower, Password: arg.Password}
+	// @feature:rbac:start
+	params.Name = arg.Name
+	// @feature:rbac:end
+	return m.q.SeedUser(ctx, params)
 }
 func (m *mysqlQueries) ListUsers(ctx context.Context, arg sqlc.ListUsersParams) ([]sqlc.User, error) {
 	var key int64 = 2
@@ -94,6 +131,10 @@ func (m *mysqlQueries) ListUsers(ctx context.Context, arg sqlc.ListUsersParams) 
 	}
 	return result, err
 }
+
+// @feature:auth:end
+
+// @feature:notifications:start
 func (m *mysqlQueries) ListOwnNotifications(ctx context.Context, arg sqlc.ListOwnNotificationsParams) ([]sqlc.Notification, error) {
 	var unread int64
 	if arg.Unread {
@@ -107,6 +148,9 @@ func (m *mysqlQueries) ListOwnNotifications(ctx context.Context, arg sqlc.ListOw
 	return result, err
 }
 
+// @feature:notifications:end
+
+// @feature:rbac:start
 func (m *mysqlQueries) AssignRolePermission(ctx context.Context, arg sqlc.AssignRolePermissionParams) error {
 	return m.q.AssignRolePermission(ctx, mysqlsqlc.AssignRolePermissionParams{RoleID: arg.RoleID, PermissionID: arg.PermissionID})
 }
@@ -115,18 +159,30 @@ func (m *mysqlQueries) ClearRolePermissions(ctx context.Context, roleID string) 
 	return m.q.ClearRolePermissions(ctx, roleID)
 }
 
+// @feature:rbac:end
+
+// @feature:auth:start
 func (m *mysqlQueries) CreateAuthRefreshToken(ctx context.Context, arg sqlc.CreateAuthRefreshTokenParams) error {
 	return m.q.CreateAuthRefreshToken(ctx, mysqlsqlc.CreateAuthRefreshTokenParams{FamilyID: arg.FamilyID, UserID: arg.UserID, TokenHash: arg.TokenHash, ExpiresAt: arg.ExpiresAt})
 }
 
+// @feature:auth:end
+
+// @feature:notifications:start
 func (m *mysqlQueries) CreateNotification(ctx context.Context, arg sqlc.CreateNotificationParams) error {
 	return m.q.CreateNotification(ctx, mysqlsqlc.CreateNotificationParams{ID: arg.ID, RecipientID: arg.RecipientID, ActorID: arg.ActorID, Title: arg.Title, Body: arg.Body, EmailStatus: arg.EmailStatus, Sequence: arg.Sequence})
 }
 
+// @feature:notifications:end
+
+// @feature:auth:start
 func (m *mysqlQueries) DeleteExpiredAuthRefreshTokens(ctx context.Context, userID string) error {
 	return m.q.DeleteExpiredAuthRefreshTokens(ctx, userID)
 }
 
+// @feature:auth:end
+
+// @feature:rbac:start
 func (m *mysqlQueries) DeletePermission(ctx context.Context, id string) error {
 	return m.q.DeletePermission(ctx, id)
 }
@@ -135,10 +191,16 @@ func (m *mysqlQueries) DeleteRole(ctx context.Context, id string) error {
 	return m.q.DeleteRole(ctx, id)
 }
 
+// @feature:rbac:end
+
+// @feature:uploads:start
 func (m *mysqlQueries) FileReferenced(ctx context.Context, arg sqlc.FileReferencedParams) (bool, error) {
 	return m.q.FileReferenced(ctx, mysqlsqlc.FileReferencedParams{ObjectKey: arg.ObjectKey, Storage: arg.Storage})
 }
 
+// @feature:uploads:end
+
+// @feature:auth:start
 func (m *mysqlQueries) FindActiveUserByEmail(ctx context.Context, email string) (sqlc.User, error) {
 	row, err := m.q.FindActiveUserByEmail(ctx, email)
 	return sqlc.User(row), err
@@ -154,16 +216,25 @@ func (m *mysqlQueries) FindAuthRefreshTokenByHash(ctx context.Context, tokenHash
 	return sqlc.AuthRefreshToken(row), err
 }
 
+// @feature:auth:end
+
+// @feature:uploads:start
 func (m *mysqlQueries) FindFile(ctx context.Context, id string) (sqlc.StoredFile, error) {
 	row, err := m.q.FindFile(ctx, id)
 	return sqlc.StoredFile(row), err
 }
 
+// @feature:uploads:end
+
+// @feature:notifications:start
 func (m *mysqlQueries) FindNotification(ctx context.Context, id string) (sqlc.Notification, error) {
 	row, err := m.q.FindNotification(ctx, id)
 	return sqlc.Notification(row), err
 }
 
+// @feature:notifications:end
+
+// @feature:rbac:start
 func (m *mysqlQueries) FindPermission(ctx context.Context, id string) (sqlc.Permission, error) {
 	row, err := m.q.FindPermission(ctx, id)
 	return sqlc.Permission(row), err
@@ -179,15 +250,24 @@ func (m *mysqlQueries) FindRoleByName(ctx context.Context, name string) (sqlc.Ro
 	return sqlc.Role(row), err
 }
 
+// @feature:rbac:end
+
+// @feature:auth:start
 func (m *mysqlQueries) FindUser(ctx context.Context, id string) (sqlc.User, error) {
 	row, err := m.q.FindUser(ctx, id)
 	return sqlc.User(row), err
 }
 
+// @feature:auth:end
+
+// @feature:audit:start
 func (m *mysqlQueries) InsertAudit(ctx context.Context, arg sqlc.InsertAuditParams) error {
 	return m.q.InsertAudit(ctx, mysqlsqlc.InsertAuditParams{Behavior: arg.Behavior, Module: arg.Module, EntityID: arg.EntityID, UserID: arg.UserID, ActorIDSnapshot: arg.ActorIDSnapshot, Before: arg.Before, After: arg.After, RequestID: arg.RequestID, EndpointID: arg.EndpointID})
 }
 
+// @feature:audit:end
+
+// @feature:rbac:start
 func (m *mysqlQueries) ListPermissions(ctx context.Context) ([]sqlc.Permission, error) {
 	rows, err := m.q.ListPermissions(ctx)
 	result := make([]sqlc.Permission, 0, len(rows))
@@ -219,11 +299,17 @@ func (m *mysqlQueries) ListRoles(ctx context.Context) ([]sqlc.Role, error) {
 	return result, err
 }
 
+// @feature:rbac:end
+
+// @feature:notifications:start
 func (m *mysqlQueries) LockOwnNotification(ctx context.Context, arg sqlc.LockOwnNotificationParams) (sqlc.Notification, error) {
 	row, err := m.q.LockOwnNotification(ctx, mysqlsqlc.LockOwnNotificationParams{ID: arg.ID, RecipientID: arg.RecipientID})
 	return sqlc.Notification(row), err
 }
 
+// @feature:notifications:end
+
+// @feature:rbac:start
 func (m *mysqlQueries) LockPermission(ctx context.Context, id string) (sqlc.Permission, error) {
 	row, err := m.q.LockPermission(ctx, id)
 	return sqlc.Permission(row), err
@@ -234,15 +320,24 @@ func (m *mysqlQueries) LockRole(ctx context.Context, id string) (sqlc.Role, erro
 	return sqlc.Role(row), err
 }
 
+// @feature:rbac:end
+
+// @feature:auth:start
 func (m *mysqlQueries) LockUser(ctx context.Context, id string) (sqlc.User, error) {
 	row, err := m.q.LockUser(ctx, id)
 	return sqlc.User(row), err
 }
 
+// @feature:auth:end
+
+// @feature:notifications:start
 func (m *mysqlQueries) ReadNotification(ctx context.Context, id string) error {
 	return m.q.ReadNotification(ctx, id)
 }
 
+// @feature:notifications:end
+
+// @feature:auth:start
 func (m *mysqlQueries) RevokeAuthRefreshFamily(ctx context.Context, familyID string) error {
 	return m.q.RevokeAuthRefreshFamily(ctx, familyID)
 }
@@ -251,6 +346,9 @@ func (m *mysqlQueries) RevokeAuthRefreshToken(ctx context.Context, id string) (i
 	return m.q.RevokeAuthRefreshToken(ctx, id)
 }
 
+// @feature:auth:end
+
+// @feature:rbac:start
 func (m *mysqlQueries) SeedAdminPermissions(ctx context.Context) error {
 	return m.q.SeedAdminPermissions(ctx)
 }
@@ -263,24 +361,40 @@ func (m *mysqlQueries) SeedRole(ctx context.Context, name string) error {
 	return m.q.SeedRole(ctx, name)
 }
 
+// @feature:rbac:end
+
+// @feature:notifications:start
 func (m *mysqlQueries) SetNotificationEmailStatus(ctx context.Context, arg sqlc.SetNotificationEmailStatusParams) error {
 	return m.q.SetNotificationEmailStatus(ctx, mysqlsqlc.SetNotificationEmailStatusParams{EmailStatus: arg.EmailStatus, ID: arg.ID})
 }
 
+// @feature:notifications:end
+
+// @feature:auth:start
 func (m *mysqlQueries) SoftDeleteUser(ctx context.Context, id string) error {
 	return m.q.SoftDeleteUser(ctx, id)
 }
 
+// @feature:auth:end
+
+// @feature:rbac:start
 func (m *mysqlQueries) UserHasPermission(ctx context.Context, arg sqlc.UserHasPermissionParams) (bool, error) {
 	return m.q.UserHasPermission(ctx, mysqlsqlc.UserHasPermissionParams{ID: arg.ID, Name: arg.Name})
 }
 
+// @feature:rbac:end
+
+// @feature:auth:start
 func (m *mysqlQueries) RevokeUserRefreshFamilies(ctx context.Context, userID string) error {
 	return m.q.RevokeUserRefreshFamilies(ctx, userID)
 }
 func (m *mysqlQueries) RevokeUserAuthRefreshTokens(ctx context.Context, userID string) error {
 	return m.q.RevokeUserAuthRefreshTokens(ctx, userID)
 }
+
+// @feature:auth:end
+
+// @feature:rbac:start
 func (m *mysqlQueries) LockPermissionByName(ctx context.Context, name string) ([]string, error) {
 	return m.q.LockPermissionByName(ctx, name)
 }
@@ -293,6 +407,9 @@ func (m *mysqlQueries) ListRoleIDsWithPermissionName(ctx context.Context, name s
 	return m.q.ListRoleIDsWithPermissionName(ctx, name)
 }
 
+// @feature:rbac:end
+
+// @feature:email-worker:start
 func (m *mysqlQueries) ClaimEmail(ctx context.Context, arg sqlc.ClaimEmailParams) error {
 	return m.q.ClaimEmail(ctx, mysqlsqlc.ClaimEmailParams{LeaseID: arg.LeaseID, LeaseUntil: arg.LeaseUntil, ID: arg.ID})
 }
@@ -302,6 +419,9 @@ func (m *mysqlQueries) ClaimableEmail(ctx context.Context, now sql.NullTime) (sq
 	return sqlc.EmailJob(row), err
 }
 
+// @feature:email-worker:end
+
+// @feature:audit:start
 func (m *mysqlQueries) CleanupAudit(ctx context.Context, arg sqlc.CleanupAuditParams) ([]string, error) {
 	rows, err := m.q.CleanupAudit(ctx, mysqlsqlc.CleanupAuditParams{Cutoff: arg.Cutoff, Limit: arg.BatchSize})
 	result := make([]string, 0, len(rows))
@@ -311,6 +431,9 @@ func (m *mysqlQueries) CleanupAudit(ctx context.Context, arg sqlc.CleanupAuditPa
 	return result, err
 }
 
+// @feature:audit:end
+
+// @feature:email-worker:start
 func (m *mysqlQueries) CleanupEmail(ctx context.Context, arg sqlc.CleanupEmailParams) ([]string, error) {
 	rows, err := m.q.CleanupEmail(ctx, mysqlsqlc.CleanupEmailParams{Cutoff: arg.Cutoff, Limit: arg.BatchSize})
 	result := make([]string, 0, len(rows))
@@ -320,6 +443,9 @@ func (m *mysqlQueries) CleanupEmail(ctx context.Context, arg sqlc.CleanupEmailPa
 	return result, err
 }
 
+// @feature:email-worker:end
+
+// @feature:auth:start
 func (m *mysqlQueries) CleanupFamilies(ctx context.Context, arg sqlc.CleanupFamiliesParams) ([]string, error) {
 	rows, err := m.q.CleanupFamilies(ctx, mysqlsqlc.CleanupFamiliesParams{Cutoff: arg.Cutoff, Limit: arg.BatchSize})
 	result := make([]string, 0, len(rows))
@@ -329,30 +455,51 @@ func (m *mysqlQueries) CleanupFamilies(ctx context.Context, arg sqlc.CleanupFami
 	return result, err
 }
 
+// @feature:auth:end
+
+// @feature:email-worker:start
 func (m *mysqlQueries) CompleteEmail(ctx context.Context, arg sqlc.CompleteEmailParams) error {
 	return m.q.CompleteEmail(ctx, mysqlsqlc.CompleteEmailParams{Status: arg.Status, AvailableAt: arg.AvailableAt, CompletedAt: arg.CompletedAt, ID: arg.ID})
 }
 
+// @feature:email-worker:end
+
+// @feature:auth:start
 func (m *mysqlQueries) CreateRefreshFamily(ctx context.Context, arg sqlc.CreateRefreshFamilyParams) error {
 	return m.q.CreateRefreshFamily(ctx, mysqlsqlc.CreateRefreshFamilyParams{ID: arg.ID, UserID: arg.UserID, ExpiresAt: arg.ExpiresAt})
 }
 
+// @feature:auth:end
+
+// @feature:audit:start
 func (m *mysqlQueries) DeleteAudit(ctx context.Context, id string) error {
 	return m.q.DeleteAudit(ctx, id)
 }
 
+// @feature:audit:end
+
+// @feature:email-worker:start
 func (m *mysqlQueries) DeleteEmail(ctx context.Context, id string) error {
 	return m.q.DeleteEmail(ctx, id)
 }
 
+// @feature:email-worker:end
+
+// @feature:auth:start
 func (m *mysqlQueries) DeleteFamily(ctx context.Context, id string) error {
 	return m.q.DeleteFamily(ctx, id)
 }
 
+// @feature:auth:end
+
+// @feature:email-worker:start
 func (m *mysqlQueries) EnqueueEmail(ctx context.Context, arg sqlc.EnqueueEmailParams) error {
 	return m.q.EnqueueEmail(ctx, mysqlsqlc.EnqueueEmailParams{ID: arg.ID, NotificationID: arg.NotificationID, Recipient: arg.Recipient, Title: arg.Title, Body: arg.Body})
 }
 
+// @feature:email-worker:end
+
+// @feature:notifications:start
 func (m *mysqlQueries) EnsureNotificationCounter(ctx context.Context, recipientID string) error {
 	return m.q.EnsureNotificationCounter(ctx, recipientID)
 }
@@ -361,11 +508,17 @@ func (m *mysqlQueries) IncrementNotificationCounter(ctx context.Context, recipie
 	return m.q.IncrementNotificationCounter(ctx, recipientID)
 }
 
+// @feature:notifications:end
+
+// @feature:email-worker:start
 func (m *mysqlQueries) LockEmail(ctx context.Context, id string) (sqlc.EmailJob, error) {
 	row, err := m.q.LockEmail(ctx, id)
 	return sqlc.EmailJob(row), err
 }
 
+// @feature:email-worker:end
+
+// @feature:auth:start
 func (m *mysqlQueries) LockRefreshFamily(ctx context.Context, id string) (sqlc.RefreshFamily, error) {
 	row, err := m.q.LockRefreshFamily(ctx, id)
 	return sqlc.RefreshFamily(row), err
@@ -376,6 +529,9 @@ func (m *mysqlQueries) LookupAuthRefreshToken(ctx context.Context, tokenHash []b
 	return sqlc.AuthRefreshToken(row), err
 }
 
+// @feature:auth:end
+
+// @feature:notifications:start
 func (m *mysqlQueries) NotificationBacklog(ctx context.Context, arg sqlc.NotificationBacklogParams) ([]sqlc.Notification, error) {
 	var hasCursor int64
 	if arg.HasCursor {
@@ -414,10 +570,18 @@ func (m *mysqlQueries) NotificationSequence(ctx context.Context, recipientID str
 	return m.q.NotificationSequence(ctx, recipientID)
 }
 
+// @feature:notifications:end
+
+// @feature:email-worker:start
 func (m *mysqlQueries) RenewEmail(ctx context.Context, arg sqlc.RenewEmailParams) (int64, error) {
 	return m.q.RenewEmail(ctx, mysqlsqlc.RenewEmailParams{LeaseUntil: arg.LeaseUntil, ID: arg.ID, LeaseID: arg.LeaseID})
 }
 
+// @feature:email-worker:end
+
+// @feature:auth:start
 func (m *mysqlQueries) RevokeRefreshFamilyRecord(ctx context.Context, id string) error {
 	return m.q.RevokeRefreshFamilyRecord(ctx, id)
 }
+
+// @feature:auth:end

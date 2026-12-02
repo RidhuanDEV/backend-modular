@@ -3,31 +3,46 @@ import type { ProjectAnswers, TemplateManifest } from "./types.js";
 export function nextSteps(
   answers: ProjectAnswers,
   noInstall: boolean,
+  lockfilePruned = false,
 ): string[] {
   const descriptor = templateRegistry[answers.templateId];
+  const hasAuth = answers.features.includes("auth");
+  const hasEmailWorker = answers.features.includes("email-worker");
+  const uvRun = lockfilePruned ? "uv run" : "uv run --locked";
   const steps = [`cd "${answers.projectName}"`];
   if (answers.mode === "docker") {
     if (answers.templateId === "springboot")
       steps.push("docker compose build app", "docker compose up -d --wait");
     else steps.push("docker compose up --build -d --wait");
-    steps.push(
-      answers.templateId === "springboot" || answers.templateId === "laravel"
-        ? "docker compose --profile seed run --rm seeder"
-        : answers.templateId === "dotnet"
-          ? "docker compose --profile seed run --rm seeder"
-          : answers.templateId === "golang"
-            ? "docker compose run --rm --entrypoint seed app"
-            : answers.templateId === "nestjs"
-              ? "docker compose exec app npm run seed"
-              : answers.templateId === "fastapi"
-                ? "docker compose exec app backend seed"
-                : "docker compose exec app npm run seed:prod",
-    );
-  } else {
-    if (noInstall)
+    if (hasAuth) {
       steps.push(
-        `${descriptor.install.command === "mvnw" ? (process.platform === "win32" ? ".\\mvnw.cmd" : "./mvnw") : descriptor.install.command} ${descriptor.install.args.map((argument) => (answers.templateId === "springboot" && argument.startsWith("-D") ? '"' + argument + '"' : argument)).join(" ")}${answers.templateId === "fastapi" ? ` --extra ${answers.databaseProvider}` : ""}`,
+        answers.templateId === "springboot" || answers.templateId === "laravel"
+          ? "docker compose --profile seed run --rm seeder"
+          : answers.templateId === "dotnet"
+            ? "docker compose --profile seed run --rm seeder"
+            : answers.templateId === "golang"
+              ? "docker compose run --rm --entrypoint seed app"
+              : answers.templateId === "nestjs"
+                ? "docker compose exec app npm run seed"
+                : answers.templateId === "fastapi"
+                  ? "docker compose exec app backend seed"
+                  : "docker compose exec app npm run seed:prod",
       );
+    }
+  } else {
+    if (noInstall) {
+      let installArgs: readonly string[] = [...descriptor.install.args];
+      if (lockfilePruned) {
+        if (descriptor.install.command === "npm" && installArgs[0] === "ci") {
+          installArgs = ["install", ...installArgs.slice(1)];
+        } else if (descriptor.install.command === "uv") {
+          installArgs = installArgs.filter((arg) => arg !== "--locked" && arg !== "--frozen");
+        }
+      }
+      steps.push(
+        `${descriptor.install.command === "mvnw" ? (process.platform === "win32" ? ".\\mvnw.cmd" : "./mvnw") : descriptor.install.command} ${installArgs.map((argument) => (answers.templateId === "springboot" && argument.startsWith("-D") ? '"' + argument + '"' : argument)).join(" ")}${answers.templateId === "fastapi" ? ` --extra ${answers.databaseProvider}` : ""}`,
+      );
+    }
     steps.push(
       `# Provide ${answers.databaseProvider} ${answers.dbHost}:${answers.dbPort} and create database ${answers.dbName} first.`,
     );
@@ -35,13 +50,13 @@ export function nextSteps(
       steps.push(
         `${process.platform === "win32" ? ".\\mvnw.cmd" : "./mvnw"} -B "-Dmaven.test.skip=true" package`,
         "java -jar target/app.jar --app.mode=migrate",
-        "java -jar target/app.jar --app.mode=seed",
+        ...(hasAuth ? ["java -jar target/app.jar --app.mode=seed"] : []),
         "java -jar target/app.jar --app.mode=http",
       );
     } else if (answers.templateId === "laravel") {
       steps.push(
         "php artisan backend:migrate --force",
-        "php artisan backend:seed",
+        ...(hasAuth ? ["php artisan backend:seed"] : []),
         "php artisan serve --host=127.0.0.1 --port=" + answers.appPort,
       );
     } else if (answers.templateId === "dotnet") {
@@ -52,7 +67,7 @@ export function nextSteps(
       steps.push(
         `${loader} run --project tools/${answers.namespace}.Migrator`,
         `${loader} build -c Release --no-restore`,
-        `${loader} run --project tools/${answers.namespace}.Seeder`,
+        ...(hasAuth ? [`${loader} run --project tools/${answers.namespace}.Seeder`] : []),
         loader,
       );
     } else if (answers.templateId === "golang")
@@ -61,20 +76,20 @@ export function nextSteps(
           ? '$env:GOWORK = "off"'
           : "export GOWORK=off",
         "go run ./cmd/migrate",
-        "go run ./cmd/seed",
+        ...(hasAuth ? ["go run ./cmd/seed"] : []),
         "go run ./cmd/api",
       );
     else if (answers.templateId === "fastapi")
       steps.push(
-        "uv run --locked backend migrate",
-        "uv run --locked backend seed",
-        "uv run --locked backend serve",
+        `${uvRun} backend migrate`,
+        ...(hasAuth ? [`${uvRun} backend seed`] : []),
+        `${uvRun} backend serve`,
       );
     else
       steps.push(
         "npm run prisma:migrate:deploy",
         "npm run build",
-        "npm run seed",
+        ...(hasAuth ? ["npm run seed"] : []),
         "npm start",
       );
   }
@@ -92,7 +107,7 @@ export function nextSteps(
     steps.push(
       `# Compose runs in production mode: /docs stays off unless ${answers.templateId === "dotnet" ? "Docs__Enabled" : "DOCS_ENABLED"}=true is set in .env.`,
     );
-  if (answers.mode === "manual") {
+  if (answers.mode === "manual" && hasEmailWorker) {
     steps.push(
       "# In a separate terminal, run the SMTP outbox worker (SMTP disabled => no-op):",
     );
@@ -109,7 +124,7 @@ export function nextSteps(
         answers.templateId === "golang"
           ? "go run ./cmd/worker"
           : answers.templateId === "fastapi"
-            ? "uv run --locked backend worker"
+            ? `${uvRun} backend worker`
             : "npm run worker",
       );
   }
@@ -118,18 +133,20 @@ export function nextSteps(
 export function gettingStarted(
   answers: ProjectAnswers,
   manifest: TemplateManifest,
+  lockfilePruned = false,
 ): string {
-  const manual = nextSteps({ ...answers, mode: "manual" }, true)
+  const manual = nextSteps({ ...answers, mode: "manual" }, true, lockfilePruned)
     .slice(1)
     .join("\n");
-  const docker = nextSteps({ ...answers, mode: "docker" }, true)
+  const docker = nextSteps({ ...answers, mode: "docker" }, true, lockfilePruned)
     .slice(1)
     .join("\n");
   const descriptor = templateRegistry[answers.templateId];
-  const localS3 = usesLocalStorage(answers);
+  const localS3 = answers.features.includes("uploads") && usesLocalStorage(answers);
   const revision = manifest.source.commit ?? "uncommitted development source";
+  const featureSummary = answers.features.length > 0 ? answers.features.join(", ") : "core only";
   return (
-    `# ${answers.projectName}\n\n${descriptor.label}; ${answers.databaseProvider}; template source revision \`${revision}\`${manifest.source.dirty ? " (development snapshot)" : ""}.\n\n` +
+    `# ${answers.projectName}\n\n${descriptor.label}; ${answers.databaseProvider}; features: \`${featureSummary}\`; template source revision \`${revision}\`${manifest.source.dirty ? " (development snapshot)" : ""}.\n\n` +
     `Runtime requirements: ${Object.entries(manifest.requirements)
       .map(([key, value]) => `${key} ${value}`)
       .join(", ")}.\n\n` +

@@ -6,11 +6,14 @@ Revises: 0002
 
 from collections.abc import Sequence
 
+# isort: off
+# @feature:auth:start
 import sqlalchemy as sa
 from alembic import op
-
 from app.database.base import UTCInstant
 from app.database.types import Guid
+# @feature:auth:end
+# isort: on
 
 revision: str = "0003"
 down_revision: str | None = "0002"
@@ -19,6 +22,7 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
+    # @feature:auth:start
     op.create_table(
         "refresh_families",
         sa.Column("id", Guid(), primary_key=True),
@@ -40,6 +44,8 @@ def upgrade() -> None:
         ["id"],
         ondelete="CASCADE",
     )
+    # @feature:auth:end
+    # @feature:notifications:start
     op.create_table(
         "notification_counters",
         sa.Column(
@@ -50,6 +56,8 @@ def upgrade() -> None:
     op.execute(
         "INSERT INTO notification_counters (recipient_id,sequence) SELECT recipient_id,MAX(sequence) FROM notifications GROUP BY recipient_id"
     )
+    # @feature:notifications:end
+    # @feature:email-worker:start
     op.create_table(
         "email_jobs",
         sa.Column("id", Guid(), primary_key=True),
@@ -74,10 +82,23 @@ def upgrade() -> None:
     op.create_index("ix_email_claim", "email_jobs", ["status", "available_at", "lease_until"])
     # An old PENDING row has no durable job; avoid blindly repeating prior SMTP.
     op.execute("UPDATE notifications SET email_status='FAILED' WHERE email_status='PENDING'")
+    # @feature:email-worker:end
+    # @feature:!auth:start
+    pass
+    # @feature:!auth:end
 
 
 def downgrade() -> None:
+    # @feature:email-worker:start
     op.drop_table("email_jobs")
+    # @feature:email-worker:end
+    # @feature:notifications:start
     op.drop_table("notification_counters")
+    # @feature:notifications:end
+    # @feature:auth:start
     op.drop_constraint("fk_refresh_family", "refresh_tokens", type_="foreignkey")
     op.drop_table("refresh_families")
+    # @feature:auth:end
+    # @feature:!auth:start
+    pass
+    # @feature:!auth:end

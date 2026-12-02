@@ -1,0 +1,167 @@
+{
+  "schemaVersion": 1,
+  "features": {
+    "auth": {
+      "requires": [],
+      "files": [
+        "src/app/modules/auth/**",
+        "src/app/modules/users/**",
+        "src/app/core/security.py",
+        "src/app/core/inputs.py",
+        "tests/unit/test_session.py"
+      ],
+      "migrations": {},
+      "dependencies": [
+        "pyjwt",
+        "pwdlib",
+        "email-validator"
+      ],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [
+        "JWT_*",
+        "REFRESH_*",
+        "RATE_LIMIT_AUTH_*",
+        "ADMIN_*",
+        "CLEANUP_SESSION_DAYS"
+      ],
+      "composeServices": []
+    },
+    "rbac": {
+      "requires": [
+        "auth"
+      ],
+      "files": [
+        "src/app/modules/roles/**",
+        "src/app/modules/permissions/**"
+      ],
+      "migrations": {},
+      "dependencies": [],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [],
+      "composeServices": []
+    },
+    "audit": {
+      "requires": [],
+      "files": [
+        "src/app/platform/audit/**"
+      ],
+      "migrations": {},
+      "dependencies": [],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [
+        "CLEANUP_AUDIT_*"
+      ],
+      "composeServices": []
+    },
+    "redis": {
+      "requires": [],
+      "files": [
+        "src/app/platform/redis.py",
+        "src/app/platform/cache/**"
+      ],
+      "migrations": {},
+      "dependencies": [
+        "redis"
+      ],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [
+        "REDIS_*",
+        "CACHE_ENABLED",
+        "RATE_LIMIT_STORE"
+      ],
+      "composeServices": [
+        "redis"
+      ]
+    },
+    "uploads": {
+      "requires": [
+        "auth"
+      ],
+      "files": [
+        "src/app/modules/uploads/**",
+        "src/app/platform/storage/**",
+        "scripts/init-bucket.sh",
+        "scripts/minio.Dockerfile"
+      ],
+      "migrations": {},
+      "dependencies": [
+        "boto3",
+        "python-multipart"
+      ],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [
+        "UPLOAD_*",
+        "S3_*",
+        "MINIO_*"
+      ],
+      "composeServices": [
+        "minio",
+        "minio-init"
+      ]
+    },
+    "notifications": {
+      "requires": [
+        "auth"
+      ],
+      "files": [
+        "src/app/modules/notifications/**",
+        "src/app/platform/jobs/models.py"
+      ],
+      "migrations": {},
+      "dependencies": [],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [],
+      "composeServices": []
+    },
+    "email-worker": {
+      "requires": [
+        "notifications"
+      ],
+      "files": [
+        "src/app/platform/mail/**",
+        "src/app/platform/jobs/worker.py",
+        "tests/unit/test_mail.py"
+      ],
+      "migrations": {},
+      "dependencies": [
+        "aiosmtplib"
+      ],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [
+        "SMTP_*",
+        "WORKER_*",
+        "CLEANUP_OUTBOX_DAYS"
+      ],
+      "composeServices": [
+        "worker"
+      ]
+    },
+    "otel": {
+      "requires": [],
+      "files": [
+        "src/app/platform/telemetry.py",
+        "scripts/otel-collector.yaml"
+      ],
+      "migrations": {},
+      "dependencies": [
+        "opentelemetry-sdk",
+        "opentelemetry-exporter-otlp-proto-http"
+      ],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [
+        "OTEL_*"
+      ],
+      "composeServices": [
+        "otel-collector"
+      ]
+    }
+  }
+}

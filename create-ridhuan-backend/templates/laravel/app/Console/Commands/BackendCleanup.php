@@ -5,16 +5,26 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Infrastructure\RateLimit\FileQuotaCleaner;
+// @feature:auth:start
 use App\Modules\Auth\Models\RefreshFamily;
+// @feature:auth:end
+// @feature:email-worker:start
 use App\Modules\Notifications\Models\EmailJob;
+// @feature:email-worker:end
+// @feature:uploads:start
 use App\Modules\Uploads\Models\StoredFile;
+// @feature:uploads:end
 use App\Support\Config\Settings;
+// @feature:otel:start
 use App\Support\Observability\Telemetry;
+// @feature:otel:end
 use App\Support\Time\Clock;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+// @feature:uploads:start
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+// @feature:uploads:end
 
 final class BackendCleanup extends Command
 {
@@ -22,8 +32,11 @@ final class BackendCleanup extends Command
 
     protected $description = 'Bounded retention/orphan cleanup; dry-run by default';
 
-    public function handle(Clock $clock, Telemetry $telemetry): int
+    public function handle(Clock $clock): int
     {
+        // @feature:otel:start
+        $telemetry = app(Telemetry::class);
+        // @feature:otel:end
         if (
             $this->option('apply') === true &&
             $this->option('dry-run') === true
@@ -38,14 +51,27 @@ final class BackendCleanup extends Command
         $cutoff = $clock
             ->now()
             ->subDays(Settings::integer('backend.cleanup.days', 1));
+        // @feature:otel:start
         $scope = $telemetry->start('cleanup.run');
         $started = microtime(true);
+        // @feature:otel:end
         try {
+            $counts = [
+                'families' => 0,
+                'jobs' => 0,
+                'audit' => 0,
+            ];
+            // @feature:auth || audit || email-worker:start
             $counts = DB::transaction(function () use (
+                // @feature:auth || email-worker:start
+                $cutoff,
+                // @feature:auth || email-worker:end
                 $apply,
                 $limit,
-                $cutoff,
             ): array {
+                $familyCount = 0;
+                $jobCount = 0;
+                // @feature:auth:start
                 $families = RefreshFamily::query()
                     ->where(
                         fn($q) => $q
@@ -56,6 +82,14 @@ final class BackendCleanup extends Command
                     ->limit($limit)
                     ->lock('FOR UPDATE SKIP LOCKED')
                     ->get();
+                $familyCount = $families->count();
+                if ($apply) {
+                    foreach ($families as $family) {
+                        $family->delete();
+                    }
+                }
+                // @feature:auth:end
+                // @feature:email-worker:start
                 $jobs = EmailJob::query()
                     ->whereIn('status', ['SENT', 'FAILED'])
                     ->where('completed_at', '<', $cutoff)
@@ -64,15 +98,15 @@ final class BackendCleanup extends Command
                     ->limit($limit)
                     ->lock('FOR UPDATE SKIP LOCKED')
                     ->get();
+                $jobCount = $jobs->count();
                 if ($apply) {
-                    foreach ($families as $family) {
-                        $family->delete();
-                    }
                     foreach ($jobs as $job) {
                         $job->delete();
                     }
                 }
+                // @feature:email-worker:end
                 $auditCount = 0;
+                // @feature:audit:start
                 if (Settings::boolean('backend.cleanup.audit')) {
                     $ids = DB::table('activity_logs')
                         ->where(
@@ -96,19 +130,22 @@ final class BackendCleanup extends Command
                             ->delete();
                     }
                 }
+                // @feature:audit:end
 
                 return [
-                    'families' => $families->count(),
-                    'jobs' => $jobs->count(),
+                    'families' => $familyCount,
+                    'jobs' => $jobCount,
                     'audit' => $auditCount,
                 ];
             });
+            // @feature:auth || audit || email-worker:end
+            $orphanCount = 0;
+            // @feature:uploads:start
             $diskName = Settings::string('backend.upload.disk');
             if (!in_array($diskName, ['local', 's3'], true)) {
                 throw new \RuntimeException('Invalid storage adapter');
             }
             $disk = Storage::disk($diskName);
-            $orphanCount = 0;
             $scanned = 0;
             $grace = $clock
                 ->now()
@@ -143,7 +180,9 @@ final class BackendCleanup extends Command
                     $disk->delete($key);
                 }
             }
+            // @feature:uploads:end
             $quotaCount = app(FileQuotaCleaner::class)->clean($apply, $limit);
+            // @feature:otel:start
             foreach ($counts as $kind => $count) {
                 $telemetry->event(
                     ($apply ? 'cleanup.deleted.' : 'cleanup.candidates.') .
@@ -153,6 +192,7 @@ final class BackendCleanup extends Command
             }
             $telemetry->event('cleanup.orphan_candidates', $orphanCount);
             $telemetry->event('cleanup.expired_quota_candidates', $quotaCount);
+            // @feature:otel:end
             $this->line(
                 json_encode(
                     [
@@ -165,17 +205,20 @@ final class BackendCleanup extends Command
                 ),
             );
         } finally {
+            // @feature:otel:start
             $telemetry->finish(
                 $scope,
                 'cleanup.run',
                 200,
                 microtime(true) - $started,
             );
+            // @feature:otel:end
         }
 
         return self::SUCCESS;
     }
 
+    // @feature:uploads:start
     /** @phpstan-impure */
     private function unreferenced(string $disk, string $key): bool
     {
@@ -184,4 +227,5 @@ final class BackendCleanup extends Command
             ->where('object_key', $key)
             ->exists();
     }
+    // @feature:uploads:end
 }

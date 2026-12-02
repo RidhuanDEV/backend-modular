@@ -55,9 +55,18 @@ func (q *Queries) DeleteExpiredAuthRefreshTokens(ctx context.Context, userID str
 	return err
 }
 
-const findActiveUserByEmail = `-- name: FindActiveUserByEmail :one
+var findActiveUserByEmail = `-- name: FindActiveUserByEmail :one
+SELECT id,email,password,deleted_at,created_at,updated_at FROM users WHERE email=? AND deleted_at IS NULL
+`
+
+// @feature:rbac:start
+func init() {
+	findActiveUserByEmail = `-- name: FindActiveUserByEmail :one
 SELECT id,email,password,role_id,deleted_at,created_at,updated_at FROM users WHERE email=? AND deleted_at IS NULL
 `
+}
+
+// @feature:rbac:end
 
 func (q *Queries) FindActiveUserByEmail(ctx context.Context, email string) (User, error) {
 	row := q.db.QueryRowContext(ctx, findActiveUserByEmail, email)
@@ -66,7 +75,9 @@ func (q *Queries) FindActiveUserByEmail(ctx context.Context, email string) (User
 		&i.ID,
 		&i.Email,
 		&i.Password,
+		// @feature:rbac:start
 		&i.RoleID,
+		// @feature:rbac:end
 		&i.DeletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -74,9 +85,18 @@ func (q *Queries) FindActiveUserByEmail(ctx context.Context, email string) (User
 	return i, err
 }
 
-const findActiveUserByID = `-- name: FindActiveUserByID :one
+var findActiveUserByID = `-- name: FindActiveUserByID :one
+SELECT id,email,password,deleted_at,created_at,updated_at FROM users WHERE id=? AND deleted_at IS NULL
+`
+
+// @feature:rbac:start
+func init() {
+	findActiveUserByID = `-- name: FindActiveUserByID :one
 SELECT id,email,password,role_id,deleted_at,created_at,updated_at FROM users WHERE id=? AND deleted_at IS NULL
 `
+}
+
+// @feature:rbac:end
 
 func (q *Queries) FindActiveUserByID(ctx context.Context, id string) (User, error) {
 	row := q.db.QueryRowContext(ctx, findActiveUserByID, id)
@@ -85,7 +105,9 @@ func (q *Queries) FindActiveUserByID(ctx context.Context, id string) (User, erro
 		&i.ID,
 		&i.Email,
 		&i.Password,
+		// @feature:rbac:start
 		&i.RoleID,
+		// @feature:rbac:end
 		&i.DeletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -196,6 +218,7 @@ func (q *Queries) RevokeUserRefreshFamilies(ctx context.Context, userID string) 
 	return err
 }
 
+// @feature:rbac:start
 const userHasPermission = `-- name: UserHasPermission :one
 SELECT EXISTS(SELECT 1 FROM users u JOIN role_permissions rp ON rp.role_id=u.role_id JOIN permissions p ON p.id=rp.permission_id WHERE u.id=? AND u.deleted_at IS NULL AND p.name=?)
 `
@@ -211,3 +234,5 @@ func (q *Queries) UserHasPermission(ctx context.Context, arg UserHasPermissionPa
 	err := row.Scan(&exists)
 	return exists, err
 }
+
+// @feature:rbac:end

@@ -1,12 +1,18 @@
+// @feature:otel:start
 import { telemetryConfig } from "../common/observability/telemetry";
+// @feature:otel:end
 import { operationsConfig } from "../platform/jobs/operations";
 import { plainToInstance, Type } from "class-transformer";
 import {
   IsIn,
+  // @feature:email-worker:start
   isEmail,
+  // @feature:email-worker:end
   IsInt,
   IsOptional,
+  // @feature:auth:start
   Matches,
+  // @feature:auth:end
   IsString,
   Max,
   Min,
@@ -15,8 +21,12 @@ import {
 } from "class-validator";
 
 export type Environment = "development" | "test" | "production";
+// @feature:redis:start
 export type RateStore = "memory" | "redis";
+// @feature:redis:end
+// @feature:uploads:start
 export type UploadStorage = "local" | "s3";
+// @feature:uploads:end
 
 class EnvironmentInput {
   @IsIn(["postgresql", "mysql"])
@@ -36,6 +46,7 @@ class EnvironmentInput {
   @MinLength(1)
   DATABASE_URL!: string;
 
+  // @feature:auth:start
   @IsString()
   @MinLength(32)
   JWT_SECRET!: string;
@@ -59,6 +70,7 @@ class EnvironmentInput {
   @Min(1)
   @Max(3650)
   REFRESH_TOKEN_ABSOLUTE_DAYS!: number;
+  // @feature:auth:end
 
   @IsString()
   ENDPOINT_POLICIES_JSON!: string;
@@ -73,6 +85,7 @@ class EnvironmentInput {
   @Min(0)
   TRUST_PROXY_HOPS!: number;
 
+  // @feature:redis:start
   @IsIn(["memory", "redis"])
   RATE_LIMIT_STORE!: RateStore;
 
@@ -86,7 +99,9 @@ class EnvironmentInput {
 
   @IsIn(["true", "false"])
   CACHE_ENABLED!: string;
+  // @feature:redis:end
 
+  // @feature:auth:start
   @Type(() => Number)
   @IsInt()
   @Min(1)
@@ -95,6 +110,7 @@ class EnvironmentInput {
   @IsInt()
   @Min(1)
   RATE_LIMIT_AUTH_MAX!: number;
+  // @feature:auth:end
   @Type(() => Number)
   @IsInt()
   @Min(1)
@@ -112,11 +128,10 @@ class EnvironmentInput {
   @Min(1)
   RATE_LIMIT_INTERNAL_MAX!: number;
 
-  @IsIn(["true", "false"])
-  UPLOAD_ENABLED!: string;
   @IsOptional()
   @IsIn(["true", "false"])
   DOCS_ENABLED?: string;
+  // @feature:auth:start
   @IsIn(["body", "cookie"])
   REFRESH_TOKEN_TRANSPORT!: "body" | "cookie";
   @Matches(/^[A-Za-z0-9_-]{1,64}$/)
@@ -128,6 +143,10 @@ class EnvironmentInput {
   REFRESH_COOKIE_DOMAIN?: string;
   @IsIn(["true", "false"])
   REFRESH_COOKIE_SECURE!: string;
+  // @feature:auth:end
+  // @feature:uploads:start
+  @IsIn(["true", "false"])
+  UPLOAD_ENABLED!: string;
   @IsIn(["local", "s3"])
   UPLOAD_STORAGE!: UploadStorage;
   @IsString()
@@ -163,7 +182,9 @@ class EnvironmentInput {
   S3_SECRET_ACCESS_KEY?: string;
   @IsIn(["true", "false"])
   S3_FORCE_PATH_STYLE!: string;
+  // @feature:uploads:end
 
+  // @feature:email-worker:start
   @IsIn(["true", "false"])
   SMTP_ENABLED!: string;
   @IsIn(["true", "false"]) SMTP_SECURE!: string;
@@ -173,6 +194,7 @@ class EnvironmentInput {
   @IsString() @IsOptional() SMTP_PASSWORD?: string;
   @IsString() @IsOptional() SMTP_FROM?: string;
   @IsString() @IsOptional() EMAIL_DEV_ALLOWLIST?: string;
+  // @feature:email-worker:end
 }
 
 export interface AppConfig {
@@ -181,27 +203,33 @@ export interface AppConfig {
   PORT: number;
   CORS_ORIGINS: string[];
   DATABASE_URL: string;
+  // @feature:auth:start
   JWT_SECRET: string;
   JWT_ISSUER: string;
   JWT_AUDIENCE: string;
   REFRESH_TOKEN_IDLE_DAYS: number;
   REFRESH_TOKEN_ABSOLUTE_DAYS: number;
+  // @feature:auth:end
   ENDPOINT_POLICIES_JSON: string;
   APP_INSTANCE_COUNT: number;
   TRUST_PROXY_HOPS: number;
+  // @feature:redis:start
   RATE_LIMIT_STORE: RateStore;
   REDIS_URL?: string;
   REDIS_NAMESPACE: string;
   CACHE_ENABLED: boolean;
+  // @feature:redis:end
+  // @feature:auth:start
   RATE_LIMIT_AUTH_WINDOW_MS: number;
   RATE_LIMIT_AUTH_MAX: number;
+  // @feature:auth:end
   RATE_LIMIT_PUBLIC_WINDOW_MS: number;
   RATE_LIMIT_PUBLIC_MAX: number;
   RATE_LIMIT_INTERNAL_WINDOW_MS: number;
   RATE_LIMIT_INTERNAL_MAX: number;
-  UPLOAD_ENABLED: boolean;
   /** API docs reveal every route and schema; off in production unless explicitly enabled. */
   DOCS_ENABLED: boolean;
+  // @feature:auth:start
   /** body (default) returns the refresh token in JSON; cookie keeps it in an httpOnly cookie. */
   REFRESH_TOKEN_TRANSPORT: "body" | "cookie";
   REFRESH_COOKIE_NAME: string;
@@ -209,6 +237,9 @@ export interface AppConfig {
   REFRESH_COOKIE_SAMESITE: "lax" | "strict" | "none";
   REFRESH_COOKIE_DOMAIN?: string;
   REFRESH_COOKIE_SECURE: boolean;
+  // @feature:auth:end
+  // @feature:uploads:start
+  UPLOAD_ENABLED: boolean;
   UPLOAD_STORAGE: UploadStorage;
   UPLOAD_LOCAL_DIR: string;
   UPLOAD_MAX_BYTES: number;
@@ -220,6 +251,8 @@ export interface AppConfig {
   S3_ACCESS_KEY_ID?: string;
   S3_SECRET_ACCESS_KEY?: string;
   S3_FORCE_PATH_STYLE: boolean;
+  // @feature:uploads:end
+  // @feature:email-worker:start
   SMTP_ENABLED: boolean;
   SMTP_SECURE: boolean;
   SMTP_HOST?: string;
@@ -228,6 +261,7 @@ export interface AppConfig {
   SMTP_PASSWORD?: string;
   SMTP_FROM?: string;
   EMAIL_DEV_ALLOWLIST: string[];
+  // @feature:email-worker:end
 }
 
 const defaults: Record<string, string> = {
@@ -235,36 +269,48 @@ const defaults: Record<string, string> = {
   NODE_ENV: "development",
   PORT: "3000",
   CORS_ORIGINS: "http://localhost:5173,http://localhost:3000",
+  // @feature:auth:start
   JWT_ISSUER: "modular-nestjs",
   JWT_AUDIENCE: "modular-nestjs-api",
   REFRESH_TOKEN_IDLE_DAYS: "30",
   REFRESH_TOKEN_ABSOLUTE_DAYS: "90",
+  // @feature:auth:end
   ENDPOINT_POLICIES_JSON: "{}",
   APP_INSTANCE_COUNT: "1",
   TRUST_PROXY_HOPS: "0",
+  // @feature:redis:start
   RATE_LIMIT_STORE: "memory",
   CACHE_ENABLED: "false",
   REDIS_NAMESPACE: "modular-nestjs",
+  // @feature:redis:end
+  // @feature:auth:start
   RATE_LIMIT_AUTH_WINDOW_MS: "900000",
   RATE_LIMIT_AUTH_MAX: "20",
+  // @feature:auth:end
   RATE_LIMIT_PUBLIC_WINDOW_MS: "900000",
   RATE_LIMIT_PUBLIC_MAX: "100",
   RATE_LIMIT_INTERNAL_WINDOW_MS: "900000",
   RATE_LIMIT_INTERNAL_MAX: "300",
-  UPLOAD_ENABLED: "true",
+  // @feature:auth:start
   REFRESH_TOKEN_TRANSPORT: "body",
   REFRESH_COOKIE_NAME: "refresh_token",
   REFRESH_COOKIE_SAMESITE: "lax",
   REFRESH_COOKIE_SECURE: "true",
+  // @feature:auth:end
+  // @feature:uploads:start
+  UPLOAD_ENABLED: "true",
   UPLOAD_STORAGE: "local",
   UPLOAD_LOCAL_DIR: "./uploads",
   UPLOAD_MAX_BYTES: "10485760",
   UPLOAD_ALLOWED_MIME: "image/png,image/jpeg,application/pdf",
   UPLOAD_ORPHAN_GRACE_HOURS: "24",
   S3_FORCE_PATH_STYLE: "true",
+  // @feature:uploads:end
+  // @feature:email-worker:start
   SMTP_ENABLED: "false",
   SMTP_SECURE: "false",
   SMTP_PORT: "587",
+  // @feature:email-worker:end
 };
 
 function parseOrigins(value: string): string[] {
@@ -298,7 +344,9 @@ export function validateEnvironment(raw: Record<string, unknown>): AppConfig {
     ]),
   );
   operationsConfig(operationalEnvironment);
+  // @feature:otel:start
   telemetryConfig(operationalEnvironment);
+  // @feature:otel:end
   const merged = { ...defaults, ...raw };
   if (merged.NODE_ENV === "production" && !raw.CORS_ORIGINS)
     merged.CORS_ORIGINS = "";
@@ -342,6 +390,7 @@ export function validateEnvironment(raw: Record<string, unknown>): AppConfig {
   ) {
     throw new Error("PORT or DATABASE_URL is invalid");
   }
+  // @feature:auth:start
   if (
     input.NODE_ENV === "production" &&
     /replace|change|example|test/i.test(input.JWT_SECRET)
@@ -353,10 +402,12 @@ export function validateEnvironment(raw: Record<string, unknown>): AppConfig {
       "REFRESH_TOKEN_ABSOLUTE_DAYS must be at least REFRESH_TOKEN_IDLE_DAYS",
     );
   }
+  // @feature:auth:end
   const origins = parseOrigins(input.CORS_ORIGINS);
   if (input.NODE_ENV === "production" && origins.length === 0) {
     throw new Error("CORS_ORIGINS is required in production");
   }
+  // @feature:auth:start
   if (
     input.REFRESH_COOKIE_SAMESITE === "none" &&
     input.REFRESH_COOKIE_SECURE !== "true"
@@ -369,6 +420,8 @@ export function validateEnvironment(raw: Record<string, unknown>): AppConfig {
   ) {
     throw new Error("REFRESH_COOKIE_SECURE must be true in production");
   }
+  // @feature:auth:end
+  // @feature:redis:start
   if (input.APP_INSTANCE_COUNT > 1 && input.RATE_LIMIT_STORE !== "redis") {
     throw new Error(
       "RATE_LIMIT_STORE=redis is required for multiple instances",
@@ -385,6 +438,8 @@ export function validateEnvironment(raw: Record<string, unknown>): AppConfig {
       "REDIS_NAMESPACE must use lowercase letters, numbers, underscores or hyphens",
     );
   }
+  // @feature:redis:end
+  // @feature:uploads:start
   if (
     input.UPLOAD_ENABLED === "true" &&
     input.UPLOAD_STORAGE === "s3" &&
@@ -395,6 +450,8 @@ export function validateEnvironment(raw: Record<string, unknown>): AppConfig {
   ) {
     throw new Error("S3 region, bucket and credentials are required");
   }
+  // @feature:uploads:end
+  // @feature:email-worker:start
   if (
     input.SMTP_PORT > 65535 ||
     (input.SMTP_ENABLED === "true" &&
@@ -407,35 +464,42 @@ export function validateEnvironment(raw: Record<string, unknown>): AppConfig {
       "SMTP requires a valid port, host, sender and matching username/password",
     );
   }
+  // @feature:email-worker:end
   return {
     DB_PROVIDER: input.DB_PROVIDER,
     NODE_ENV: input.NODE_ENV,
     PORT: input.PORT,
     CORS_ORIGINS: origins,
     DATABASE_URL: input.DATABASE_URL,
+    // @feature:auth:start
     JWT_SECRET: input.JWT_SECRET,
     JWT_ISSUER: input.JWT_ISSUER,
     JWT_AUDIENCE: input.JWT_AUDIENCE,
     REFRESH_TOKEN_IDLE_DAYS: input.REFRESH_TOKEN_IDLE_DAYS,
     REFRESH_TOKEN_ABSOLUTE_DAYS: input.REFRESH_TOKEN_ABSOLUTE_DAYS,
+    // @feature:auth:end
     ENDPOINT_POLICIES_JSON: input.ENDPOINT_POLICIES_JSON,
     APP_INSTANCE_COUNT: input.APP_INSTANCE_COUNT,
     TRUST_PROXY_HOPS: input.TRUST_PROXY_HOPS,
+    // @feature:redis:start
     RATE_LIMIT_STORE: input.RATE_LIMIT_STORE,
     ...(input.REDIS_URL ? { REDIS_URL: input.REDIS_URL } : {}),
     REDIS_NAMESPACE: input.REDIS_NAMESPACE,
     CACHE_ENABLED: input.CACHE_ENABLED === "true",
+    // @feature:redis:end
+    // @feature:auth:start
     RATE_LIMIT_AUTH_WINDOW_MS: input.RATE_LIMIT_AUTH_WINDOW_MS,
     RATE_LIMIT_AUTH_MAX: input.RATE_LIMIT_AUTH_MAX,
+    // @feature:auth:end
     RATE_LIMIT_PUBLIC_WINDOW_MS: input.RATE_LIMIT_PUBLIC_WINDOW_MS,
     RATE_LIMIT_PUBLIC_MAX: input.RATE_LIMIT_PUBLIC_MAX,
     RATE_LIMIT_INTERNAL_WINDOW_MS: input.RATE_LIMIT_INTERNAL_WINDOW_MS,
     RATE_LIMIT_INTERNAL_MAX: input.RATE_LIMIT_INTERNAL_MAX,
-    UPLOAD_ENABLED: input.UPLOAD_ENABLED === "true",
     DOCS_ENABLED:
       input.DOCS_ENABLED === undefined
         ? input.NODE_ENV !== "production"
         : input.DOCS_ENABLED === "true",
+    // @feature:auth:start
     REFRESH_TOKEN_TRANSPORT: input.REFRESH_TOKEN_TRANSPORT,
     REFRESH_COOKIE_NAME: input.REFRESH_COOKIE_NAME,
     REFRESH_COOKIE_SAMESITE: input.REFRESH_COOKIE_SAMESITE,
@@ -443,6 +507,9 @@ export function validateEnvironment(raw: Record<string, unknown>): AppConfig {
       ? { REFRESH_COOKIE_DOMAIN: input.REFRESH_COOKIE_DOMAIN }
       : {}),
     REFRESH_COOKIE_SECURE: input.REFRESH_COOKIE_SECURE === "true",
+    // @feature:auth:end
+    // @feature:uploads:start
+    UPLOAD_ENABLED: input.UPLOAD_ENABLED === "true",
     UPLOAD_STORAGE: input.UPLOAD_STORAGE,
     UPLOAD_LOCAL_DIR: input.UPLOAD_LOCAL_DIR,
     UPLOAD_MAX_BYTES: input.UPLOAD_MAX_BYTES,
@@ -460,6 +527,8 @@ export function validateEnvironment(raw: Record<string, unknown>): AppConfig {
       ? { S3_SECRET_ACCESS_KEY: input.S3_SECRET_ACCESS_KEY }
       : {}),
     S3_FORCE_PATH_STYLE: input.S3_FORCE_PATH_STYLE === "true",
+    // @feature:uploads:end
+    // @feature:email-worker:start
     SMTP_ENABLED: input.SMTP_ENABLED === "true",
     SMTP_SECURE: input.SMTP_SECURE === "true",
     SMTP_PORT: input.SMTP_PORT,
@@ -471,5 +540,6 @@ export function validateEnvironment(raw: Record<string, unknown>): AppConfig {
       .split(",")
       .map((entry) => entry.trim().toLowerCase())
       .filter(Boolean),
+    // @feature:email-worker:end
   };
 }

@@ -5,7 +5,12 @@ from redis.asyncio.retry import Retry
 from redis.backoff import NoBackoff
 
 from app.core.settings import Settings
+
+# isort: off
+# @feature:otel:start
 from app.platform.telemetry import instrument
+# @feature:otel:end
+# isort: on
 
 
 def redis_client(settings: Settings) -> Redis:
@@ -29,7 +34,9 @@ def redis_client(settings: Settings) -> Redis:
     )
 
 
+# @feature:otel:start
 @instrument("redis")
+# @feature:otel:end
 async def execute(redis: Redis, *arguments: str | int) -> str | int:
     # redis-py 7.4.1 execute_command has no return annotation. This is the SDK
     # boundary; callers must narrow the response, never propagate an unknown type.

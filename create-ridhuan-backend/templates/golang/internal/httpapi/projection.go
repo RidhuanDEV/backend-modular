@@ -7,18 +7,24 @@ import (
 )
 
 type UserResponse struct {
-	ID        string    `json:"id"`
-	Email     string    `json:"email" format:"email"`
-	RoleID    string    `json:"roleId" format:"uuid"`
+	ID    string `json:"id"`
+	Email string `json:"email" format:"email"`
+	// @feature:rbac:start
+	RoleID string `json:"roleId" format:"uuid"`
+	// @feature:rbac:end
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
-	Role      *UserRole `json:"role,omitempty"`
+	// @feature:rbac:start
+	Role *UserRole `json:"role,omitempty"`
+	// @feature:rbac:end
 }
 
 type AuthUserResponse struct {
-	ID        string    `json:"id" format:"uuid"`
-	Email     string    `json:"email" format:"email"`
-	RoleID    string    `json:"roleId" format:"uuid"`
+	ID    string `json:"id" format:"uuid"`
+	Email string `json:"email" format:"email"`
+	// @feature:rbac:start
+	RoleID string `json:"roleId" format:"uuid"`
+	// @feature:rbac:end
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
 }
@@ -31,11 +37,30 @@ type TokenResponse struct {
 }
 
 func publicUser(value model.User) UserResponse {
-	return UserResponse{ID: value.ID, Email: value.Email, RoleID: value.RoleID, CreatedAt: value.CreatedAt, UpdatedAt: value.UpdatedAt, Role: value.Role}
+	return UserResponse{
+		ID:    value.ID,
+		Email: value.Email,
+		// @feature:rbac:start
+		RoleID: value.RoleID,
+		// @feature:rbac:end
+		CreatedAt: value.CreatedAt,
+		UpdatedAt: value.UpdatedAt,
+		// @feature:rbac:start
+		Role: value.Role,
+		// @feature:rbac:end
+	}
 }
 
 func publicAuthUser(value model.AuthUser) AuthUserResponse {
-	return AuthUserResponse{ID: value.ID, Email: value.Email, RoleID: value.RoleID, CreatedAt: value.CreatedAt, UpdatedAt: value.UpdatedAt}
+	return AuthUserResponse{
+		ID:    value.ID,
+		Email: value.Email,
+		// @feature:rbac:start
+		RoleID: value.RoleID,
+		// @feature:rbac:end
+		CreatedAt: value.CreatedAt,
+		UpdatedAt: value.UpdatedAt,
+	}
 }
 
 func tokenResponse(value model.TokenPair) TokenResponse {
@@ -43,26 +68,45 @@ func tokenResponse(value model.TokenPair) TokenResponse {
 }
 
 type UserProjection struct {
-	ID        *string    `json:"id,omitempty"`
-	Email     *string    `json:"email,omitempty" format:"email"`
-	RoleID    *string    `json:"roleId,omitempty"`
+	ID    *string `json:"id,omitempty"`
+	Email *string `json:"email,omitempty" format:"email"`
+	// @feature:rbac:start
+	RoleID *string `json:"roleId,omitempty"`
+	// @feature:rbac:end
 	CreatedAt *time.Time `json:"createdAt,omitempty"`
 	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
-	Role      *UserRole  `json:"role,omitempty"`
+	// @feature:rbac:start
+	Role *UserRole `json:"role,omitempty"`
+	// @feature:rbac:end
 }
 
 func projectUsers(users []User, fields string) ([]UserProjection, error) {
 	selected := map[string]bool{}
 	if fields == "" {
-		for _, name := range []string{"id", "email", "roleId", "createdAt", "updatedAt", "role"} {
+		for _, name := range []string{
+			"id",
+			"email",
+			// @feature:rbac:start
+			"roleId",
+			// @feature:rbac:end
+			"createdAt",
+			"updatedAt",
+			// @feature:rbac:start
+			"role",
+			// @feature:rbac:end
+		} {
 			selected[name] = true
 		}
 	} else {
 		for _, name := range strings.Split(fields, ",") {
 			name = strings.TrimSpace(name)
 			switch name {
-			case "id", "email", "roleId", "createdAt", "updatedAt", "role":
+			case "id", "email", "createdAt", "updatedAt":
 				selected[name] = true
+			// @feature:rbac:start
+			case "roleId", "role":
+				selected[name] = true
+			// @feature:rbac:end
 			default:
 				return nil, badRequest("Invalid fields")
 			}
@@ -77,23 +121,28 @@ func projectUsers(users []User, fields string) ([]UserProjection, error) {
 		if selected["email"] {
 			row.Email = &value.Email
 		}
+		// @feature:rbac:start
 		if selected["roleId"] {
 			row.RoleID = &value.RoleID
 		}
+		// @feature:rbac:end
 		if selected["createdAt"] {
 			row.CreatedAt = &value.CreatedAt
 		}
 		if selected["updatedAt"] {
 			row.UpdatedAt = &value.UpdatedAt
 		}
+		// @feature:rbac:start
 		if selected["role"] {
 			row.Role = value.Role
 		}
+		// @feature:rbac:end
 		out = append(out, row)
 	}
 	return out, nil
 }
 
+// @feature:rbac:start
 type BaseRole struct {
 	ID        string    `json:"id"`
 	Name      string    `json:"name"`
@@ -104,3 +153,5 @@ type BaseRole struct {
 func baseRole(value Role) BaseRole {
 	return BaseRole{value.ID, value.Name, value.CreatedAt, value.UpdatedAt}
 }
+
+// @feature:rbac:end

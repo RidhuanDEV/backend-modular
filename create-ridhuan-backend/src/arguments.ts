@@ -1,4 +1,5 @@
 import { parseArgs } from "node:util";
+import { isFeaturePreset, parseFeaturesFlag } from "./features.js";
 import type { CliArguments, TemplateId, DatabaseProvider } from "./types.js";
 
 const aliases: Readonly<Record<string, TemplateId>> = {
@@ -12,7 +13,7 @@ export function parsePort(value: string, name: string): number {
 }
 export function parseCliArgs(args: readonly string[]): CliArguments {
   const { values, positionals } = parseArgs({ args: [...args], strict: true, allowPositionals: true, options: {
-    template: { type: "string", short: "t" }, database: { type: "string" }, yes: { type: "boolean", short: "y" },
+    template: { type: "string", short: "t" }, database: { type: "string" }, preset: { type: "string" }, features: { type: "string" }, yes: { type: "boolean", short: "y" },
     "no-install": { type: "boolean" }, help: { type: "boolean", short: "h" }, version: { type: "boolean", short: "v" },
     port: { type: "string" }, mode: { type: "string" }, "db-host": { type: "string" }, "db-port": { type: "string" },
     "db-name": { type: "string" }, "db-user": { type: "string" }, redis: { type: "boolean" }, "no-redis": { type: "boolean" },
@@ -30,10 +31,23 @@ export function parseCliArgs(args: readonly string[]): CliArguments {
   if (mode !== undefined && mode !== "manual" && mode !== "docker") throw new Error("Mode must be manual or docker");
   if (storage !== undefined && storage !== "local" && storage !== "s3") throw new Error("Storage must be local or s3");
   if (values.redis && values["no-redis"]) throw new Error("Use either --redis or --no-redis");
+  if (values.preset !== undefined && values.features !== undefined)
+    throw new Error("Use either --preset or --features, not both");
+  let preset: CliArguments["preset"];
+  if (values.preset !== undefined) {
+    if (!isFeaturePreset(values.preset))
+      throw new Error("Preset must be minimal, auth-rbac, or full");
+    preset = values.preset;
+  }
+  const features =
+    values.features === undefined ? undefined : parseFeaturesFlag(values.features);
   return {
     ...(database === undefined ? {} : { database }),
     ...(positionals[0] === undefined ? {} : { projectName: positionals[0] }),
-    ...(template === undefined ? {} : { template }), ...(mode === undefined ? {} : { mode }),
+    ...(template === undefined ? {} : { template }),
+    ...(preset === undefined ? {} : { preset }),
+    ...(features === undefined ? {} : { features }),
+    ...(mode === undefined ? {} : { mode }),
     ...(storage === undefined ? {} : { storage }),
     ...(values.port === undefined ? {} : { port: parsePort(values.port, "HTTP port") }),
     ...(values["db-port"] === undefined ? {} : { dbPort: parsePort(values["db-port"], "Database port") }),
@@ -60,6 +74,8 @@ export function validateGoModule(module: string): void {
 }
 export const helpText = `Usage: create-ridhuan-backend [project-name] [options]
   --template, -t <express-typescript|nestjs|golang|dotnet|fastapi|springboot|laravel>
+  --preset <minimal|auth-rbac|full>  Feature preset (modular templates)
+  --features <csv>          Custom features: auth,rbac,audit,redis,uploads,notifications,email-worker,otel
   --java-package <package>  Java namespace (Spring Boot only)
   --database <postgresql|mysql>  Default: postgresql
   --yes, -y                 Use defaults without prompting

@@ -32,12 +32,20 @@ public sealed class DocsController(IServiceProvider services) : ControllerBase
     // One list for the index page and the allowlist, matching the OpenAPI documents registered at startup.
     private static readonly string[] Modules =
     [
+        // @feature:auth:start
         "auth",
         "user",
+        // @feature:auth:end
+        // @feature:rbac:start
         "roles",
         "permissions",
+        // @feature:rbac:end
+        // @feature:uploads:start
         "upload",
+        // @feature:uploads:end
+        // @feature:notifications:start
         "notifications",
+        // @feature:notifications:end
         "system",
         "docs",
     ];

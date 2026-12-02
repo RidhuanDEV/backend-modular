@@ -16,8 +16,11 @@ public class UserEntity {
   @Column(nullable = false, length = 255)
   public String password = "";
 
+  // @feature:rbac:start
   @Column(nullable = false)
   public UUID roleId = new UUID(0, 0);
+
+  // @feature:rbac:end
 
   @Column() public @Nullable Instant deletedAt;
 

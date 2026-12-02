@@ -7,6 +7,7 @@ import (
 	"github.com/RidhuanDEV/golang-backend/internal/db"
 	"github.com/RidhuanDEV/golang-backend/internal/db/sqlc"
 	"github.com/RidhuanDEV/golang-backend/internal/fault"
+	"github.com/RidhuanDEV/golang-backend/internal/model"
 	"log/slog"
 	"strings"
 	"time"
@@ -20,10 +21,7 @@ const (
 	None     Mode = "none"
 )
 
-type Actor struct {
-	ID, Email, RoleID string
-	ExpiresAt         time.Time
-}
+type Actor = model.Actor
 type Policy struct {
 	ID, Module, RequestID string
 	Mode                  Mode

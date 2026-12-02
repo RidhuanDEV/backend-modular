@@ -7,14 +7,22 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/ModularBackend.ContractTests/ModularBackend.ContractTests.csproj" />
+    <!-- @feature:auth && rbac && audit && redis && uploads && notifications && email-worker && otel:start -->
     <Project Path="tests/ModularBackend.IntegrationTests/ModularBackend.IntegrationTests.csproj" />
+    <!-- @feature:auth && rbac && audit && redis && uploads && notifications && email-worker && otel:end -->
     <Project Path="tests/ModularBackend.UnitTests/ModularBackend.UnitTests.csproj" />
   </Folder>
   <Folder Name="/tools/">
+    <!-- @feature:email-worker:start -->
     <Project Path="tools/ModularBackend.Worker/ModularBackend.Worker.csproj" />
+    <!-- @feature:email-worker:end -->
     <Project Path="tools/ModularBackend.Initializer/ModularBackend.Initializer.csproj" />
     <Project Path="tools/ModularBackend.Migrator/ModularBackend.Migrator.csproj" />
+    <!-- @feature:auth:start -->
     <Project Path="tools/ModularBackend.Seeder/ModularBackend.Seeder.csproj" />
+    <!-- @feature:auth:end -->
+    <!-- @feature:uploads:start -->
     <Project Path="tools/ModularBackend.UploadCleanup/ModularBackend.UploadCleanup.csproj" />
+    <!-- @feature:uploads:end -->
   </Folder>
 </Solution>

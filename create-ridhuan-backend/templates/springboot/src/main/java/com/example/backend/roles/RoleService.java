@@ -1,10 +1,16 @@
 package com.example.backend.roles;
 
 import com.example.backend.permissions.PermissionDto;
+// @feature:audit:start
 import com.example.backend.platform.audit.AuditService;
 import com.example.backend.platform.audit.AuditService.Snapshot;
+// @feature:audit:end
+// @feature:redis:start
 import com.example.backend.platform.cache.UserCache;
+// @feature:redis:end
+// @feature:audit:start
 import com.example.backend.platform.endpoint.EndpointId;
+// @feature:audit:end
 import com.example.backend.platform.http.ApiException;
 import com.example.backend.platform.jobs.Db;
 import com.example.backend.platform.security.Access;
@@ -16,22 +22,37 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class RoleService {
   private final RoleRepository repository;
+  // @feature:audit:start
   private final AuditService audit;
+  // @feature:audit:end
   private final Access access;
   private final Clock clock;
   private final Db db;
+  // @feature:redis:start
   private final UserCache cache;
+
+  // @feature:redis:end
 
   public RoleService(
       RoleRepository repository,
+      // @feature:audit:start
       AuditService audit,
+      // @feature:audit:end
       Access access,
       Clock clock,
-      Db db,
-      UserCache cache) {
+      Db db
+          // @feature:redis:start
+          ,
+      UserCache cache
+      // @feature:redis:end
+      ) {
     this.repository = repository;
+    // @feature:redis:start
     this.cache = cache;
+    // @feature:redis:end
+    // @feature:audit:start
     this.audit = audit;
+    // @feature:audit:end
     this.access = access;
     this.clock = clock;
     this.db = db;
@@ -89,8 +110,12 @@ public class RoleService {
     e.createdAt = clock.instant();
     e.updatedAt = e.createdAt;
     repository.saveAndFlush(e);
+    // @feature:audit:start
     audit.write(EndpointId.ROLE_CREATE, access.actor(), "CREATE", e.id, null, snapshot(e));
+    // @feature:audit:end
+    // @feature:redis:start
     cache.invalidate();
+    // @feature:redis:end
     return base(e);
   }
 
@@ -103,12 +128,18 @@ public class RoleService {
       Access.notSystemName(Access.SYSTEM_ROLES, "role", name);
     }
     access.within(access.actor(), e.id);
+    // @feature:audit:start
     Snapshot before = snapshot(e);
+    // @feature:audit:end
     if (name != null) e.name = name;
     e.updatedAt = clock.instant();
     repository.flush();
+    // @feature:audit:start
     audit.write(EndpointId.ROLE_UPDATE, access.actor(), "UPDATE", e.id, before, snapshot(e));
+    // @feature:audit:end
+    // @feature:redis:start
     cache.invalidate();
+    // @feature:redis:end
     return base(e);
   }
 
@@ -119,8 +150,12 @@ public class RoleService {
     access.within(access.actor(), id);
     repository.delete(e);
     repository.flush();
+    // @feature:audit:start
     audit.write(EndpointId.ROLE_DELETE, access.actor(), "DELETE", id, snapshot(e), null);
+    // @feature:audit:end
+    // @feature:redis:start
     cache.invalidate();
+    // @feature:redis:end
   }
 
   @Transactional
@@ -129,11 +164,14 @@ public class RoleService {
     access.within(access.actor(), id);
     access.grant(access.actor(), input.permissionIds());
     Runnable holders = access.guardSystemPermissionHolders();
+    // @feature:audit:start
     Snapshot before = permissionSnapshot(e);
+    // @feature:audit:end
     db.update("DELETE FROM role_permissions WHERE role_id=?", id);
     for (UUID permission : new HashSet<>(input.permissionIds()))
       db.update("INSERT INTO role_permissions(role_id,permission_id) VALUES(?,?)", id, permission);
     holders.run();
+    // @feature:audit:start
     audit.write(
         EndpointId.ROLE_ASSIGN_PERMISSIONS,
         access.actor(),
@@ -141,7 +179,10 @@ public class RoleService {
         id,
         before,
         permissionSnapshot(e));
+    // @feature:audit:end
+    // @feature:redis:start
     cache.invalidate();
+    // @feature:redis:end
     return dto(e);
   }
 
@@ -163,6 +204,7 @@ public class RoleService {
             e.id));
   }
 
+  // @feature:audit:start
   private Snapshot snapshot(RoleEntity e) {
     return new Snapshot(e.id, null, e.name, null, null);
   }
@@ -175,6 +217,8 @@ public class RoleService {
             entity.id);
     return new Snapshot(entity.id, null, entity.name, null, null, java.util.List.copyOf(ids));
   }
+
+  // @feature:audit:end
 
   private RoleDto.Base base(RoleEntity e) {
     return new RoleDto.Base(e.id, e.name, e.createdAt, e.updatedAt);

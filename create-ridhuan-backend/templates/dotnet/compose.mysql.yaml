@@ -30,15 +30,23 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
       Database__ConnectionString: ${Database__ConnectionString_DOCKER:?Set Database__ConnectionString_DOCKER}
+      # @feature:redis:start
       Redis__ConnectionString: redis:6379
+      # @feature:redis:end
+      # @feature:uploads:start
       Upload__LocalRoot: /app/uploads
       Upload__Endpoint: ${S3_ENDPOINT_DOCKER-http://s3mock:9090}
+      # @feature:uploads:end
       Database__Provider: mysql
+      # @feature:otel:start
       Telemetry__Endpoint: ${Telemetry__Endpoint_DOCKER:-http://otel-collector:4317}
+      # @feature:otel:end
     ports:
     - ${APP_PORT:-5080}:8080
+    # @feature:uploads:start
     volumes:
     - uploads_data:/app/uploads
+    # @feature:uploads:end
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -172,13 +180,21 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
       Database__ConnectionString: ${Database__ConnectionString_DOCKER:?Set Database__ConnectionString_DOCKER}
+      # @feature:redis:start
       Redis__ConnectionString: redis:6379
+      # @feature:redis:end
+      # @feature:uploads:start
       Upload__LocalRoot: /app/uploads
       Upload__Endpoint: ${S3_ENDPOINT_DOCKER-http://s3mock:9090}
+      # @feature:uploads:end
       Database__Provider: mysql
+      # @feature:otel:start
       Telemetry__Endpoint: ${Telemetry__Endpoint_DOCKER:-http://otel-collector:4317}
+      # @feature:otel:end
+    # @feature:uploads:start
     volumes:
     - uploads_data:/app/uploads
+    # @feature:uploads:end
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -206,5 +222,7 @@ services:
     - 127.0.0.1:${OTEL_HTTP_PORT:-4318}:4318
     restart: unless-stopped
 volumes:
+  # @feature:uploads:start
   uploads_data: null
+  # @feature:uploads:end
   mysql_data: null

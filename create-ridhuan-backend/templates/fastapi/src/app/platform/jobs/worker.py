@@ -6,7 +6,7 @@ from datetime import timedelta
 from types import FrameType
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.clock import now
@@ -15,6 +15,10 @@ from app.database.engine import create_database, sessions
 from app.modules.notifications.models import Notification
 from app.platform.jobs.models import EmailJob
 from app.platform.mail.service import send_notification
+
+# isort: off
+# @feature:otel:start
+from sqlalchemy import func
 from app.platform.telemetry import (
     email_attempt,
     instrument,
@@ -22,6 +26,8 @@ from app.platform.telemetry import (
     setup,
     shutdown,
 )
+# @feature:otel:end
+# isort: on
 
 logger = logging.getLogger(__name__)
 RETRY_SECONDS = (5, 30, 120, 600)
@@ -121,7 +127,9 @@ async def renew(
             return
 
 
+# @feature:otel:start
 @instrument("email")
+# @feature:otel:end
 async def deliver(
     factory: async_sessionmaker[AsyncSession], settings: Settings, item: Claim
 ) -> None:
@@ -168,6 +176,7 @@ async def deliver(
             job.available_at = now() + timedelta(
                 seconds=RETRY_SECONDS[item.attempts - 1]
             )
+    # @feature:otel:start
     email_attempt(
         "SENT"
         if success
@@ -175,6 +184,7 @@ async def deliver(
         if item.attempts >= settings.worker_max_attempts
         else "RETRY"
     )
+    # @feature:otel:end
 
 
 async def worker(settings: Settings) -> None:
@@ -198,7 +208,9 @@ async def worker(settings: Settings) -> None:
             for signum, handler in previous.items():
                 signal.signal(signum, handler)
         return
+    # @feature:otel:start
     setup(settings)
+    # @feature:otel:end
     engine = create_database(settings)
     factory = sessions(engine)
     stop = asyncio.Event()
@@ -216,6 +228,7 @@ async def worker(settings: Settings) -> None:
     async def consume() -> None:
         while not stop.is_set():
             try:
+                # @feature:otel:start
                 async with factory() as session:
                     count = await session.scalar(
                         select(func.count())
@@ -231,6 +244,7 @@ async def worker(settings: Settings) -> None:
                         count or 0,
                         (now() - oldest).total_seconds() if oldest is not None else 0,
                     )
+                # @feature:otel:end
                 item = await claim(factory, settings)
                 if item is not None:
                     await deliver(factory, settings, item)
@@ -250,4 +264,6 @@ async def worker(settings: Settings) -> None:
         for signum, handler in previous.items():
             signal.signal(signum, handler)
         await engine.dispose()
+        # @feature:otel:start
         await asyncio.to_thread(shutdown)
+        # @feature:otel:end

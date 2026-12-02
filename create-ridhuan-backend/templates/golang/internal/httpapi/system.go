@@ -18,11 +18,13 @@ func (s *Server) mountSystem() {
 		if err := s.DB.Ping(ctx); err != nil {
 			return Success[Status]{}, &APIError{Status: 503, Message: "Service unavailable", Errors: []string{}}
 		}
+		// @feature:redis:start
 		if s.Config.RateStore == "redis" {
 			if s.Redis == nil || s.Redis.Ping(ctx).Err() != nil {
 				return Success[Status]{}, &APIError{Status: 503, Message: "Service unavailable", Errors: []string{}}
 			}
 		}
+		// @feature:redis:end
 		return ok(Status{Status: "ok"}), nil
 	})
 	raw[Empty](s, "docs.ui", func(context.Context, *Empty) (*rawOutput, error) {

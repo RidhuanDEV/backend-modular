@@ -16,7 +16,9 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/RidhuanDEV/golang-backend/internal/storage"
+	// @feature:otel:start
 	"github.com/RidhuanDEV/golang-backend/internal/telemetry"
+	// @feature:otel:end
 )
 
 func main() {
@@ -40,6 +42,7 @@ func run() error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
+	// @feature:otel:start
 	shutdown, err := telemetry.Setup(ctx, c)
 	if err != nil {
 		return err
@@ -49,6 +52,7 @@ func run() error {
 		defer stop()
 		_ = shutdown(end)
 	}()
+	// @feature:otel:end
 	pool, err := db.ConnectProvider(ctx, c.DatabaseProvider, c.DatabaseURL)
 	if err != nil {
 		return err
@@ -128,10 +132,14 @@ func run() error {
 			if err = store.Delete(ctx, key); err != nil {
 				return err
 			}
+			// @feature:otel:start
 			telemetry.Cleanup(ctx, "upload", 1, true)
+			// @feature:otel:end
 		}
 		if !*apply {
+			// @feature:otel:start
 			telemetry.Cleanup(ctx, "upload", 1, false)
+			// @feature:otel:end
 		}
 	}
 	return nil

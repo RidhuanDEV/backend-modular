@@ -3,7 +3,9 @@ import { env } from "../config/env.js";
 import { storageService } from "../modules/upload/storage.service.js";
 import { logger } from "../core/logger/logger.js";
 import { cleanupRows, operationsConfig } from "../core/jobs/operations.js";
+// @feature:otel:start
 import { cleanupItems } from "../core/observability/telemetry.js";
+// @feature:otel:end
 
 const uuidKey =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -43,7 +45,9 @@ try {
     }
   }
   logger.info({ candidates, deleted, apply }, "Upload cleanup complete");
+  // @feature:otel:start
   cleanupItems("uploads", apply ? deleted : candidates, apply);
+  // @feature:otel:end
 } finally {
   await disconnectPrisma();
 }

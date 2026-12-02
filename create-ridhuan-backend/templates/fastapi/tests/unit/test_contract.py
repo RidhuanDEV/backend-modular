@@ -1,6 +1,5 @@
 import asyncio
 import json
-import time
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
@@ -8,19 +7,29 @@ from typing import Literal
 import httpx
 import pytest
 from pydantic import SecretStr, ValidationError
-from starlette.types import Message, Receive, Scope, Send
 
-from app.api.middleware import PolicyMiddleware
 from app.api.registry import REGISTRY, EndpointId
 from app.core.clock import in_zone
 from app.core.event_loop import run
-from app.core.runtime import Runtime
 from app.core.settings import Settings
 from app.main import create_app
 
+# isort: off
+# @feature:notifications:start
+import time
+from starlette.types import Message, Receive, Scope, Send
+from app.api.middleware import PolicyMiddleware
+from app.core.runtime import Runtime
+# @feature:notifications:end
+# isort: on
+
 
 def settings() -> Settings:
-    return Settings(jwt_secret=SecretStr("fixture-only-secret-000000000000000000"))
+    return Settings(
+        # @feature:auth:start
+        jwt_secret=SecretStr("fixture-only-secret-000000000000000000"),
+        # @feature:auth:end
+    )
 
 
 @pytest.mark.parametrize("provider", ["mysql", "postgresql"])
@@ -40,7 +49,9 @@ def test_provider_identifier_limits(
             database_url=SecretStr(
                 f"{provider}://{'u' * user}:fixture@localhost:5432/{'d' * database}"
             ),
+            # @feature:auth:start
             jwt_secret=SecretStr("identifier_fixture_secret_0123456789abcdef"),
+            # @feature:auth:end
         )
 
     configuration(user_limit, database_limit)
@@ -60,6 +71,7 @@ def test_registry_and_openapi() -> None:
     ]
     assert set(ids) == {id.value for id in EndpointId}
     assert len(ids) == len(REGISTRY)
+    # @feature:auth && rbac && audit && redis && uploads && notifications:start
     inventory = json.loads(Path("contracts/endpoints.json").read_text(encoding="utf-8"))
     assert isinstance(inventory, list)
     assert inventory == [
@@ -77,34 +89,52 @@ def test_registry_and_openapi() -> None:
         }
         for policy in REGISTRY.values()
     ]
+    # @feature:auth && rbac && audit && redis && uploads && notifications:end
+    # @feature:auth:start
     assert (
         document["paths"]["/api/auth/login"]["post"]["x-policy"]["rateLimit"] == "auth"
     )
+    # @feature:auth:end
+    # @feature:notifications && rbac:start
     assert (
         document["paths"]["/api/notifications"]["post"]["x-policy"]["permission"]
         == "manage_notifications"
     )
+    # @feature:notifications && rbac:end
 
 
 def test_configuration_rejects_unsafe_deployment() -> None:
     with pytest.raises(ValidationError):
         Settings(
-            jwt_secret=SecretStr("x" * 40), environment="production", cors_origins=""
+            # @feature:auth:start
+            jwt_secret=SecretStr("x" * 40),
+            # @feature:auth:end
+            environment="production",
+            cors_origins="",
         )
     with pytest.raises(ValidationError):
-        Settings(jwt_secret=SecretStr("x" * 40), app_instance_count=2)
+        Settings(
+            # @feature:auth:start
+            jwt_secret=SecretStr("x" * 40),
+            # @feature:auth:end
+            app_instance_count=2,
+        )
     with pytest.raises(ValueError):
         create_app(
             Settings(
+                # @feature:auth:start
                 jwt_secret=SecretStr("x" * 40),
+                # @feature:auth:end
                 endpoint_policies_json='{"unknown.route":{}}',
             )
         )
     with pytest.raises(ValueError):
         create_app(
             Settings(
+                # @feature:auth:start
                 jwt_secret=SecretStr("x" * 40),
-                endpoint_policies_json='{"user.get":{"audit":"required"}}',
+                # @feature:auth:end
+                endpoint_policies_json='{"live.get":{"audit":"required"}}',
             )
         )
 
@@ -125,7 +155,9 @@ def test_live_cors_validation_and_login_limiter() -> None:
     async def check() -> None:
         config = settings().model_copy(
             update={
+                # @feature:auth:start
                 "rate_limit_auth_max": 1,
+                # @feature:auth:end
                 "database_url": SecretStr(
                     f"{settings().db_provider}://backend:backend@127.0.0.1:1/unavailable"
                 ),
@@ -147,12 +179,15 @@ def test_live_cors_validation_and_login_limiter() -> None:
                 response = await client.get("/live", headers={"Origin": origin})
                 assert ("access-control-allow-origin" in response.headers) == allowed
             assert (await client.get("/live")).status_code == 200
+            # @feature:auth:start
             assert (await client.post("/api/auth/login", json={})).status_code == 400
             assert (await client.post("/api/auth/login", json={})).status_code == 429
+            # @feature:auth:end
 
     run(check())
 
 
+# @feature:notifications:start
 def test_sse_expiry_completes_response_and_cancels_producer() -> None:
     async def check() -> None:
         app = create_app(settings())
@@ -198,6 +233,10 @@ def test_sse_expiry_completes_response_and_cancels_producer() -> None:
     run(check())
 
 
+# @feature:notifications:end
+
+
+# @feature:auth:start
 def test_openapi_documents_refresh_cookie_transport() -> None:
     document = create_app(settings()).openapi()
     for path, status in (
@@ -219,6 +258,9 @@ def test_openapi_documents_refresh_cookie_transport() -> None:
             assert headers[0]["in"] == "header"
             assert headers[0]["required"] is False
             assert {"400", "403"} <= operation["responses"].keys()
+
+
+# @feature:auth:end
 
 
 def test_swagger_ui_assets_are_pinned_with_integrity() -> None:
@@ -257,10 +299,18 @@ def test_openapi_documents_the_error_envelope_per_pipeline() -> None:
                     )
     assert errors("/ready") == ["500", "503"]
     assert errors("/live") == ["500"]
-    assert errors("/api/users") == ["400", "401", "403", "429", "500", "503"]
+    # @feature:auth:start
+    # @feature:!rbac:start
+    expected_user_errors = ["400", "401", "429", "500", "503"]
+    # @feature:!rbac:end
+    # @feature:rbac:start
+    expected_user_errors = ["400", "401", "403", "429", "500", "503"]
+    # @feature:rbac:end
+    assert errors("/api/users") == expected_user_errors
     assert "404" in errors("/api/users/{id}")
     assert "403" not in errors("/api/auth/login", "post")
     assert "401" in errors("/api/auth/login", "post")
+    # @feature:auth:end
 
 
 def test_unexpected_errors_keep_the_envelope(
@@ -300,6 +350,7 @@ def test_unexpected_errors_keep_the_envelope(
     )
 
 
+# @feature:auth:start
 def test_access_token_requires_token_use_access() -> None:
     from datetime import timedelta
     from uuid import uuid4
@@ -370,6 +421,9 @@ def test_login_per_account_rate_limit_across_ips() -> None:
     run(check())
 
 
+# @feature:auth:end
+
+
 def test_security_headers_and_production_settings_hardening() -> None:
     async def check() -> None:
         app = create_app(settings())
@@ -389,6 +443,7 @@ def test_security_headers_and_production_settings_hardening() -> None:
             assert "https://cdn.jsdelivr.net" in docs_csp
 
     run(check())
+    # @feature:auth:start
     with pytest.raises(ValidationError):
         Settings(
             jwt_secret=SecretStr("replace_me_with_a_32_byte_secret_string"),
@@ -402,5 +457,13 @@ def test_security_headers_and_production_settings_hardening() -> None:
             cors_origins="https://app.example.com",
             refresh_cookie_secure=False,
         )
+    # @feature:auth:end
+    # @feature:uploads:start
     with pytest.raises(ValidationError):
-        Settings(jwt_secret=SecretStr("x" * 40), upload_max_bytes=104857601)
+        Settings(
+            # @feature:auth:start
+            jwt_secret=SecretStr("x" * 40),
+            # @feature:auth:end
+            upload_max_bytes=104857601,
+        )
+    # @feature:uploads:end

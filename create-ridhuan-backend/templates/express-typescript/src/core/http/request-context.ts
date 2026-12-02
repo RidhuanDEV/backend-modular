@@ -1,5 +1,6 @@
 import type { Request } from "express";
 import { HttpError } from "../errors/http-error.js";
+// @feature:auth:start
 import type { JwtUserPayload } from "../../types/index.js";
 
 export function requireAuthenticatedUser(req: Request): JwtUserPayload {
@@ -11,6 +12,7 @@ export function requireAuthenticatedUser(req: Request): JwtUserPayload {
 
   return user;
 }
+// @feature:auth:end
 
 export function requireRouteParam(req: Request, key: string): string {
   const value = req.params[key];

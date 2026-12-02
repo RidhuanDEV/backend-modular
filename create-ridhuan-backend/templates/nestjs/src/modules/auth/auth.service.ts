@@ -10,8 +10,10 @@ import bcrypt from "bcrypt";
 import type { Prisma } from "../../generated/prisma/client";
 import type { AppConfig } from "../../config/env.validation";
 import { PrismaService } from "../../platform/database/prisma.service";
+// @feature:audit:start
 import { AuditService } from "../../common/audit/audit.service";
 import { EndpointPolicyService } from "../../common/endpoint/endpoint.registry";
+// @feature:audit:end
 import type { Actor } from "../../common/http/request-context";
 import type {
   IssuedTokens,
@@ -40,8 +42,10 @@ function dummyPasswordHash(): Promise<string> {
 export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
+    // @feature:audit:start
     private readonly audit: AuditService,
     private readonly policy: EndpointPolicyService,
+    // @feature:audit:end
     private readonly jwt: JwtService,
     private readonly config: ConfigService<AppConfig, true>,
   ) {}
@@ -49,14 +53,18 @@ export class AuthService {
   private toUser(user: {
     id: string;
     email: string;
+    // @feature:rbac:start
     roleId: string;
+    // @feature:rbac:end
     createdAt: Date;
     updatedAt: Date;
   }): AuthUserResponseDto {
     return {
       id: user.id,
       email: user.email,
+      // @feature:rbac:start
       roleId: user.roleId,
+      // @feature:rbac:end
       createdAt: user.createdAt.toISOString(),
       updatedAt: user.updatedAt.toISOString(),
     };
@@ -114,38 +122,59 @@ export class AuthService {
       select: { id: true },
     });
     if (existing) throw new ConflictException("Email already registered");
+    // @feature:rbac:start
     const role = await this.prisma.role.findUnique({ where: { name: "user" } });
     if (!role) throw new Error("Default user role has not been seeded");
+    // @feature:rbac:end
     const password = await bcrypt.hash(input.password, 12);
-    const user = await this.audit.transact(async (tx) => {
-      const created = await tx.user.create({
-        data: { email, password, roleId: role.id },
-        include: { role: true },
-      });
-      return [
-        created,
-        {
-          endpointId: "auth.register",
-          policy: this.policy.for("auth.register"),
-          behavior: "created",
-          module: "auth",
-          entityId: created.id,
-          after: {
-            id: created.id,
-            email: created.email,
-            role: created.role.name,
-          },
-          ...(requestId ? { requestId } : {}),
+    const create = (tx: Prisma.TransactionClient) =>
+      tx.user.create({
+        data: {
+          email,
+          password,
+          // @feature:rbac:start
+          roleId: role.id,
+          // @feature:rbac:end
         },
-      ] as const;
-    });
-    return this.toUser(user);
+        // @feature:rbac:start
+        include: { role: true },
+        // @feature:rbac:end
+      });
+    // @feature:audit:start
+    return this.toUser(
+      await this.audit.transact(async (tx) => {
+        const created = await create(tx);
+        return [
+          created,
+          {
+            endpointId: "auth.register",
+            policy: this.policy.for("auth.register"),
+            behavior: "created",
+            module: "auth",
+            entityId: created.id,
+            after: {
+              id: created.id,
+              email: created.email,
+              // @feature:rbac:start
+              role: created.role.name,
+              // @feature:rbac:end
+            },
+            ...(requestId ? { requestId } : {}),
+          },
+        ] as const;
+      }),
+    );
+    // @feature:audit:else
+    return this.toUser(await this.prisma.$transaction(create));
+    // @feature:audit:end
   }
 
   async login(input: LoginDto, requestId?: string): Promise<IssuedTokens> {
     const user = await this.prisma.user.findUnique({
       where: { email: normalizeEmail(input.email) },
+      // @feature:rbac:start
       include: { role: true },
+      // @feature:rbac:end
     });
     const matches = await bcrypt.compare(
       input.password,
@@ -153,6 +182,7 @@ export class AuthService {
     );
     if (!user || user.deletedAt || !matches)
       throw new UnauthorizedException("Invalid credentials");
+    // @feature:audit:start
     const policy = this.policy.for("auth.login");
     const change = {
       endpointId: "auth.login" as const,
@@ -160,9 +190,16 @@ export class AuthService {
       behavior: "login",
       module: "auth",
       entityId: user.id,
-      actor: { id: user.id, email: user.email, roleId: user.roleId },
+      actor: {
+        id: user.id,
+        email: user.email,
+        // @feature:rbac:start
+        roleId: user.roleId,
+        // @feature:rbac:end
+      },
       ...(requestId ? { requestId } : {}),
     };
+    // @feature:audit:end
     const result = await this.prisma.$transaction(async (tx) => {
       // Active families retain their consumed hashes for replay detection.
       const tokens = await this.issue(
@@ -175,10 +212,14 @@ export class AuthService {
         ),
         tx,
       );
+      // @feature:audit:start
       if (policy.audit === "required") await this.audit.write(change, tx);
+      // @feature:audit:end
       return tokens;
     });
+    // @feature:audit:start
     if (policy.audit === "optional") await this.audit.write(change);
+    // @feature:audit:end
     return result;
   }
 
@@ -188,9 +229,16 @@ export class AuthService {
     });
     if (!existing) throw new UnauthorizedException("Invalid refresh token");
     const raw = randomBytes(48).toString("base64url");
+    // @feature:audit:start
     const actor = await this.prisma.user.findUnique({
       where: { id: existing.userId },
-      select: { id: true, email: true, roleId: true },
+      select: {
+        id: true,
+        email: true,
+        // @feature:rbac:start
+        roleId: true,
+        // @feature:rbac:end
+      },
     });
     const change = {
       endpointId: "auth.refresh" as const,
@@ -208,6 +256,7 @@ export class AuthService {
           after: { expiresAt: string; revoked: boolean };
         }
       | undefined;
+    // @feature:audit:end
     const user = await this.prisma.$transaction(async (tx) => {
       const family = await lockRefreshFamily(tx, existing.familyId);
       const stored = await tx.refreshToken.findUnique({
@@ -216,10 +265,12 @@ export class AuthService {
       });
       if (!family || !stored) return undefined;
       const now = new Date();
+      // @feature:audit:start
       const before = {
         expiresAt: family.expiresAt.toISOString(),
         revoked: Boolean(family.revokedAt),
       };
+      // @feature:audit:end
       if (
         family.revokedAt ||
         family.expiresAt <= now ||
@@ -235,6 +286,7 @@ export class AuthService {
           where: { familyId: family.id, revokedAt: null },
           data: { revokedAt: now },
         });
+        // @feature:audit:start
         mutated = true;
         state = {
           before,
@@ -245,6 +297,7 @@ export class AuthService {
             { ...change, ...state, behavior: "refresh_replay" },
             tx,
           );
+        // @feature:audit:end
         return undefined;
       }
       // Rotation never extends the family: its expiry is the absolute lifetime.
@@ -260,6 +313,7 @@ export class AuthService {
           expiresAt: this.idleExpiry(now, family.expiresAt),
         },
       });
+      // @feature:audit:start
       mutated = true;
       state = {
         before,
@@ -267,14 +321,17 @@ export class AuthService {
       };
       if (change.policy.audit === "required")
         await this.audit.write({ ...change, ...state }, tx);
+      // @feature:audit:end
       return stored.user;
     });
+    // @feature:audit:start
     if (mutated && change.policy.audit === "optional")
       await this.audit.write({
         ...change,
         ...state,
         ...(!user ? { behavior: "refresh_replay" } : {}),
       });
+    // @feature:audit:end
     if (!user)
       throw new UnauthorizedException("Invalid or expired refresh token");
     const token = await this.jwt.signAsync(
@@ -293,7 +350,9 @@ export class AuthService {
   async me(actor: Actor): Promise<AuthUserResponseDto> {
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: actor.id },
+      // @feature:rbac:start
       include: { role: true },
+      // @feature:rbac:end
     });
     return this.toUser(user);
   }
@@ -303,9 +362,16 @@ export class AuthService {
       where: { tokenHash: hashToken(value) },
     });
     if (!existing) return;
+    // @feature:audit:start
     const actor = await this.prisma.user.findUnique({
       where: { id: existing.userId },
-      select: { id: true, email: true, roleId: true },
+      select: {
+        id: true,
+        email: true,
+        // @feature:rbac:start
+        roleId: true,
+        // @feature:rbac:end
+      },
     });
     const change = {
       endpointId: "auth.logout" as const,
@@ -322,14 +388,17 @@ export class AuthService {
           after: { expiresAt: string; revoked: boolean };
         }
       | undefined;
+    // @feature:audit:end
     const changed = await this.prisma.$transaction(async (tx) => {
       const family = await lockRefreshFamily(tx, existing.familyId);
       if (!family || family.revokedAt) return false;
       const revokedAt = new Date();
+      // @feature:audit:start
       state = {
         before: { expiresAt: family.expiresAt.toISOString(), revoked: false },
         after: { expiresAt: family.expiresAt.toISOString(), revoked: true },
       };
+      // @feature:audit:end
       await tx.refreshFamily.update({
         where: { id: family.id },
         data: { revokedAt },
@@ -338,11 +407,15 @@ export class AuthService {
         where: { familyId: family.id, revokedAt: null },
         data: { revokedAt },
       });
+      // @feature:audit:start
       if (change.policy.audit === "required")
         await this.audit.write({ ...change, ...state }, tx);
+      // @feature:audit:end
       return true;
     });
+    // @feature:audit:start
     if (changed && change.policy.audit === "optional")
       await this.audit.write({ ...change, ...state });
+    // @feature:audit:end
   }
 }

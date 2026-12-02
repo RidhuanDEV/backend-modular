@@ -1,10 +1,13 @@
 import bcrypt from "bcrypt";
 import { prisma, disconnectPrisma } from "../config/prisma.js";
+// @feature:rbac:start
 import { PERMISSION_GROUPS } from "../constants/permissions.constants.js";
 
 const ROLE_NAMES = ["admin", "user"] as const;
+// @feature:rbac:end
 const SALT_ROUNDS = 12;
 
+// @feature:rbac:start
 function getPermissionNames(): string[] {
   return Object.values(PERMISSION_GROUPS).flatMap((group) =>
     Object.values(group),
@@ -55,11 +58,15 @@ async function seedAdminRolePermissions(): Promise<void> {
     });
   }
 }
+// @feature:rbac:end
 
 interface BootstrapUserConfig {
+  label: string;
   emailEnvKey: string;
   passwordEnvKey: string;
+  // @feature:rbac:start
   roleName: (typeof ROLE_NAMES)[number];
+  // @feature:rbac:end
 }
 
 async function seedBootstrapUser(config: BootstrapUserConfig): Promise<void> {
@@ -68,7 +75,7 @@ async function seedBootstrapUser(config: BootstrapUserConfig): Promise<void> {
 
   if (!email || !password) {
     console.log(
-      `Skipping bootstrap ${config.roleName} seed; ${config.emailEnvKey} or ${config.passwordEnvKey} is missing`,
+      `Skipping bootstrap ${config.label} seed; ${config.emailEnvKey} or ${config.passwordEnvKey} is missing`,
     );
     return;
   }
@@ -83,16 +90,20 @@ async function seedBootstrapUser(config: BootstrapUserConfig): Promise<void> {
     );
   }
 
+  // @feature:rbac:start
   const role = await prisma.role.findUniqueOrThrow({
     where: { name: config.roleName },
   });
+  // @feature:rbac:end
   const existingUser = await prisma.user.findUnique({ where: { email } });
 
   if (existingUser) {
     await prisma.user.update({
       where: { id: existingUser.id },
       data: {
+        // @feature:rbac:start
         roleId: role.id,
+        // @feature:rbac:end
         deletedAt: null,
       },
     });
@@ -105,24 +116,34 @@ async function seedBootstrapUser(config: BootstrapUserConfig): Promise<void> {
     data: {
       email,
       password: hashedPassword,
+      // @feature:rbac:start
       roleId: role.id,
+      // @feature:rbac:end
     },
   });
 }
 
 async function main(): Promise<void> {
+  // @feature:rbac:start
   await seedRoles();
   await seedPermissions();
   await seedAdminRolePermissions();
+  // @feature:rbac:end
   await seedBootstrapUser({
+    label: "admin",
     emailEnvKey: "ADMIN_EMAIL",
     passwordEnvKey: "ADMIN_PASSWORD",
+    // @feature:rbac:start
     roleName: "admin",
+    // @feature:rbac:end
   });
   await seedBootstrapUser({
+    label: "user",
     emailEnvKey: "USER_EMAIL",
     passwordEnvKey: "USER_PASSWORD",
+    // @feature:rbac:start
     roleName: "user",
+    // @feature:rbac:end
   });
 }
 

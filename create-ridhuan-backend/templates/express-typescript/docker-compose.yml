@@ -13,13 +13,21 @@ services:
     environment:
       PORT: '3000'
       DATABASE_URL: ${DATABASE_URL_DOCKER:?Set DATABASE_URL_DOCKER}
+      # @feature:redis:start
       REDIS_URL: redis://redis:6379
+      # @feature:redis:end
+      # @feature:uploads:start
       S3_ENDPOINT: ${S3_ENDPOINT_DOCKER:-http://minio:9000}
       UPLOAD_LOCAL_DIR: /app/uploads
+      # @feature:uploads:end
       NODE_ENV: production
+      # @feature:otel:start
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT_DOCKER:-http://otel-collector:4318}
+      # @feature:otel:end
+    # @feature:uploads:start
     volumes:
     - uploads_data:/app/uploads
+    # @feature:uploads:end
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -155,13 +163,21 @@ services:
     environment:
       PORT: '3000'
       DATABASE_URL: ${DATABASE_URL_DOCKER:?Set DATABASE_URL_DOCKER}
+      # @feature:redis:start
       REDIS_URL: redis://redis:6379
+      # @feature:redis:end
+      # @feature:uploads:start
       S3_ENDPOINT: ${S3_ENDPOINT_DOCKER:-http://minio:9000}
       UPLOAD_LOCAL_DIR: /app/uploads
+      # @feature:uploads:end
       NODE_ENV: production
+      # @feature:otel:start
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT_DOCKER:-http://otel-collector:4318}
+      # @feature:otel:end
+    # @feature:uploads:start
     volumes:
     - uploads_data:/app/uploads
+    # @feature:uploads:end
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -186,6 +202,10 @@ services:
     restart: unless-stopped
 volumes:
   postgres_data: null
+  # @feature:redis:start
   redis_data: null
+  # @feature:redis:end
+  # @feature:uploads:start
   minio_data: null
   uploads_data: null
+  # @feature:uploads:end

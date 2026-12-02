@@ -1,19 +1,33 @@
+// @feature:audit:start
 using System.Text.Json;
+// @feature:audit:end
 using Microsoft.EntityFrameworkCore;
+// @feature:audit:start
 using Microsoft.Extensions.Logging;
+// @feature:audit:end
+// @feature:email-worker:start
 using Microsoft.Extensions.Options;
+// @feature:email-worker:end
 using ModularBackend.Application;
 using ModularBackend.Domain;
+// @feature:email-worker:start
 using ModularBackend.Infrastructure.Configuration;
+// @feature:email-worker:end
 using MySql.EntityFrameworkCore.Extensions;
 
 namespace ModularBackend.Infrastructure.Persistence;
 
 public sealed class NotificationStore(
     BackendDbContext db,
-    TimeProvider clock,
-    ILogger<NotificationStore> logger,
+    TimeProvider clock
+    // @feature:audit:start
+    ,
+    ILogger<NotificationStore> logger
+    // @feature:audit:end
+    // @feature:email-worker:start
+    ,
     IOptions<SmtpOptions> smtp
+// @feature:email-worker:end
 ) : INotificationStore
 {
     public Task<string?> RecipientEmailAsync(Guid id, CancellationToken ct) =>
@@ -72,6 +86,10 @@ public sealed class NotificationStore(
             db.NotificationCounters.Add(counter);
         }
         counter.Sequence = checked(counter.Sequence + 1);
+        var smtpEnabled = false;
+        // @feature:email-worker:start
+        smtpEnabled = smtp.Value.Enabled;
+        // @feature:email-worker:end
         var value = new Notification
         {
             RecipientId = recipientId,
@@ -80,14 +98,15 @@ public sealed class NotificationStore(
             Body = body,
             Sequence = counter.Sequence,
             EmailStatus = sendEmail
-                ? smtp.Value.Enabled
+                ? smtpEnabled
                     ? "PENDING"
                     : "FAILED"
                 : "NOT_REQUESTED",
             CreatedAt = clock.GetUtcNow(),
         };
         db.Notifications.Add(value);
-        if (sendEmail && smtp.Value.Enabled)
+        // @feature:email-worker:start
+        if (sendEmail && smtpEnabled)
             db.EmailJobs.Add(
                 new()
                 {
@@ -99,6 +118,8 @@ public sealed class NotificationStore(
                     CreatedAt = clock.GetUtcNow(),
                 }
             );
+        // @feature:email-worker:end
+        // @feature:audit:start
         if (context.Audit == AuditMode.Required)
             db.ActivityLogs.Add(
                 Log(
@@ -117,8 +138,10 @@ public sealed class NotificationStore(
                     )
                 )
             );
+        // @feature:audit:end
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+        // @feature:audit:start
         if (context.Audit == AuditMode.Optional)
             await OptionalAuditAsync(
                 context,
@@ -136,6 +159,7 @@ public sealed class NotificationStore(
                 ),
                 ct
             );
+        // @feature:audit:end
         return value;
     }
 
@@ -152,15 +176,21 @@ public sealed class NotificationStore(
                 x => x.Id == id && x.RecipientId == actor.Id,
                 ct
             ) ?? throw new ApiException(404, "Notification not found");
+        // @feature:audit:start
         var before = JsonSerializer.Serialize(new { value.ReadAt });
+        // @feature:audit:end
         value.ReadAt ??= clock.GetUtcNow();
+        // @feature:audit:start
         var after = JsonSerializer.Serialize(new { value.ReadAt });
         if (context.Audit == AuditMode.Required)
             db.ActivityLogs.Add(Log(context, id, "UPDATE", before, after));
+        // @feature:audit:end
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+        // @feature:audit:start
         if (context.Audit == AuditMode.Optional)
             await OptionalAuditAsync(context, id, "UPDATE", before, after, ct);
+        // @feature:audit:end
         return value;
     }
 
@@ -221,6 +251,7 @@ public sealed class NotificationStore(
             .ToArrayAsync(ct);
     }
 
+    // @feature:audit:start
     private ActivityLog Log(
         OperationContext context,
         Guid id,
@@ -268,4 +299,5 @@ public sealed class NotificationStore(
             );
         }
     }
+    // @feature:audit:end
 }

@@ -21,24 +21,41 @@ func (q *Queries) CountUsers(ctx context.Context, search string) (int64, error) 
 	return count, err
 }
 
-const createUser = `-- name: CreateUser :one
+var createUser = `-- name: CreateUser :one
+INSERT INTO users(email,password) VALUES(lower($1),$2) RETURNING id, email, password, deleted_at, created_at, updated_at
+`
+
+// @feature:rbac:start
+func init() {
+	createUser = `-- name: CreateUser :one
 INSERT INTO users(email,password,role_id) VALUES(lower($1),$2,$3) RETURNING id, email, password, role_id, deleted_at, created_at, updated_at
 `
+}
+
+// @feature:rbac:end
 
 type CreateUserParams struct {
 	Lower    string `json:"lower"`
 	Password string `json:"password"`
-	RoleID   string `json:"role_id"`
+	// @feature:rbac:start
+	RoleID string `json:"role_id"`
+	// @feature:rbac:end
 }
 
 func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, error) {
-	row := q.db.QueryRow(ctx, createUser, arg.Lower, arg.Password, arg.RoleID)
+	args := []any{arg.Lower, arg.Password}
+	// @feature:rbac:start
+	args = append(args, arg.RoleID)
+	// @feature:rbac:end
+	row := q.db.QueryRow(ctx, createUser, args...)
 	var i User
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
 		&i.Password,
+		// @feature:rbac:start
 		&i.RoleID,
+		// @feature:rbac:end
 		&i.DeletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -46,9 +63,18 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 	return i, err
 }
 
-const findUser = `-- name: FindUser :one
+var findUser = `-- name: FindUser :one
+SELECT id, email, password, deleted_at, created_at, updated_at FROM users WHERE id=$1 AND deleted_at IS NULL
+`
+
+// @feature:rbac:start
+func init() {
+	findUser = `-- name: FindUser :one
 SELECT id, email, password, role_id, deleted_at, created_at, updated_at FROM users WHERE id=$1 AND deleted_at IS NULL
 `
+}
+
+// @feature:rbac:end
 
 func (q *Queries) FindUser(ctx context.Context, id string) (User, error) {
 	row := q.db.QueryRow(ctx, findUser, id)
@@ -57,7 +83,9 @@ func (q *Queries) FindUser(ctx context.Context, id string) (User, error) {
 		&i.ID,
 		&i.Email,
 		&i.Password,
+		// @feature:rbac:start
 		&i.RoleID,
+		// @feature:rbac:end
 		&i.DeletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -65,7 +93,21 @@ func (q *Queries) FindUser(ctx context.Context, id string) (User, error) {
 	return i, err
 }
 
-const listUsers = `-- name: ListUsers :many
+var listUsers = `-- name: ListUsers :many
+SELECT id, email, password, deleted_at, created_at, updated_at FROM users WHERE deleted_at IS NULL AND ($1::text='' OR email ILIKE '%'||$1::text||'%')
+ORDER BY
+ CASE WHEN $2::text='email' AND $3::text='asc' THEN email END ASC,
+ CASE WHEN $2::text='email' AND $3::text='desc' THEN email END DESC,
+ CASE WHEN $2::text='createdAt' AND $3::text='asc' THEN created_at END ASC,
+ CASE WHEN $2::text='createdAt' AND $3::text='desc' THEN created_at END DESC,
+ CASE WHEN $2::text='updatedAt' AND $3::text='asc' THEN updated_at END ASC,
+ CASE WHEN $2::text='updatedAt' AND $3::text='desc' THEN updated_at END DESC,
+ id ASC LIMIT $5 OFFSET $4
+`
+
+// @feature:rbac:start
+func init() {
+	listUsers = `-- name: ListUsers :many
 SELECT id, email, password, role_id, deleted_at, created_at, updated_at FROM users WHERE deleted_at IS NULL AND ($1::text='' OR email ILIKE '%'||$1::text||'%')
 ORDER BY
  CASE WHEN $2::text='email' AND $3::text='asc' THEN email END ASC,
@@ -76,6 +118,9 @@ ORDER BY
  CASE WHEN $2::text='updatedAt' AND $3::text='desc' THEN updated_at END DESC,
  id ASC LIMIT $5 OFFSET $4
 `
+}
+
+// @feature:rbac:end
 
 type ListUsersParams struct {
 	Search     string `json:"search"`
@@ -104,7 +149,9 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]User, e
 			&i.ID,
 			&i.Email,
 			&i.Password,
+			// @feature:rbac:start
 			&i.RoleID,
+			// @feature:rbac:end
 			&i.DeletedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -119,9 +166,18 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]User, e
 	return items, nil
 }
 
-const lockUser = `-- name: LockUser :one
+var lockUser = `-- name: LockUser :one
+SELECT id, email, password, deleted_at, created_at, updated_at FROM users WHERE id=$1 AND deleted_at IS NULL FOR UPDATE
+`
+
+// @feature:rbac:start
+func init() {
+	lockUser = `-- name: LockUser :one
 SELECT id, email, password, role_id, deleted_at, created_at, updated_at FROM users WHERE id=$1 AND deleted_at IS NULL FOR UPDATE
 `
+}
+
+// @feature:rbac:end
 
 func (q *Queries) LockUser(ctx context.Context, id string) (User, error) {
 	row := q.db.QueryRow(ctx, lockUser, id)
@@ -130,7 +186,9 @@ func (q *Queries) LockUser(ctx context.Context, id string) (User, error) {
 		&i.ID,
 		&i.Email,
 		&i.Password,
+		// @feature:rbac:start
 		&i.RoleID,
+		// @feature:rbac:end
 		&i.DeletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -147,24 +205,42 @@ func (q *Queries) SoftDeleteUser(ctx context.Context, id string) error {
 	return err
 }
 
-const updateUser = `-- name: UpdateUser :one
-UPDATE users SET email=coalesce(lower($1::text),email),role_id=coalesce($2::uuid,role_id),updated_at=now() WHERE id=$3 RETURNING id, email, password, role_id, deleted_at, created_at, updated_at
+var updateUser = `-- name: UpdateUser :one
+UPDATE users SET email=coalesce(lower($1::text),email),updated_at=now() WHERE id=$2 RETURNING id, email, password, deleted_at, created_at, updated_at
 `
 
+// @feature:rbac:start
+func init() {
+	updateUser = `-- name: UpdateUser :one
+UPDATE users SET email=coalesce(lower($1::text),email),role_id=coalesce($2::uuid,role_id),updated_at=now() WHERE id=$3 RETURNING id, email, password, role_id, deleted_at, created_at, updated_at
+`
+}
+
+// @feature:rbac:end
+
 type UpdateUserParams struct {
-	Email  sql.NullString `json:"email"`
-	RoleID *string        `json:"role_id"`
-	ID     string         `json:"id"`
+	Email sql.NullString `json:"email"`
+	// @feature:rbac:start
+	RoleID *string `json:"role_id"`
+	// @feature:rbac:end
+	ID string `json:"id"`
 }
 
 func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (User, error) {
-	row := q.db.QueryRow(ctx, updateUser, arg.Email, arg.RoleID, arg.ID)
+	args := []any{arg.Email}
+	// @feature:rbac:start
+	args = append(args, arg.RoleID)
+	// @feature:rbac:end
+	args = append(args, arg.ID)
+	row := q.db.QueryRow(ctx, updateUser, args...)
 	var i User
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
 		&i.Password,
+		// @feature:rbac:start
 		&i.RoleID,
+		// @feature:rbac:end
 		&i.DeletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,

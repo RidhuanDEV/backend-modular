@@ -14,3 +14,19 @@ export async function lockRefreshFamily(
   );
   return rows[0];
 }
+
+/** Access changed: every refresh session must re-authenticate under the new rules. */
+export async function revokeUserSessions(
+  client: Prisma.TransactionClient,
+  userId: string,
+): Promise<void> {
+  const now = new Date();
+  await client.refreshFamily.updateMany({
+    where: { userId, revokedAt: null },
+    data: { revokedAt: now },
+  });
+  await client.refreshToken.updateMany({
+    where: { userId, revokedAt: null },
+    data: { revokedAt: now },
+  });
+}

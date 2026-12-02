@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace App\Infrastructure\Database;
 
 use Illuminate\Support\Facades\DB;
+// @feature:auth:start
 use RuntimeException;
+// @feature:auth:end
 
 final class HardeningBackfill
 {
     public static function run(): void
     {
         DB::transaction(function (): void {
+            // @feature:auth:start
             $families = DB::table('refresh_tokens')
                 ->select('family_id')
                 ->distinct()
@@ -47,6 +50,8 @@ final class HardeningBackfill
                     'updated_at' => $latest->updated_at,
                 ]);
             }
+            // @feature:auth:end
+            // @feature:notifications:start
             foreach (
                 DB::table('notifications')
                     ->select('recipient_id')
@@ -81,6 +86,7 @@ final class HardeningBackfill
                     'updated_at' => now('UTC'),
                 ]);
             }
+            // @feature:notifications:end
         });
     }
 }

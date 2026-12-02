@@ -53,6 +53,7 @@ final class Settings
         throw new InvalidArgumentException("Invalid setting: {$key}");
     }
 
+    // @feature:auth:start
     private static function validateRefreshCookie(): void
     {
         if (
@@ -97,10 +98,13 @@ final class Settings
             );
         }
     }
+    // @feature:auth:end
 
     public static function validate(): void
     {
+        // @feature:auth:start
         self::validateRefreshCookie();
+        // @feature:auth:end
         if (
             PHP_INT_SIZE !== 8 ||
             !in_array(
@@ -132,6 +136,8 @@ final class Settings
                 throw new InvalidArgumentException("Invalid database {$field}");
             }
         }
+        $secret = '';
+        // @feature:auth:start
         $secret = self::string('backend.jwt.secret');
         if (strlen($secret) < 32 || $secret === self::string('app.key')) {
             throw new InvalidArgumentException('Invalid JWT_SECRET');
@@ -144,6 +150,7 @@ final class Settings
                 'REFRESH_TOKEN_ABSOLUTE_DAYS must be at least REFRESH_TOKEN_IDLE_DAYS',
             );
         }
+        // @feature:auth:end
         $key = self::string('app.key');
         if (
             !str_starts_with($key, 'base64:') ||
@@ -284,7 +291,7 @@ final class Settings
                     ['changeme', 'password', 'backend'],
                     true,
                 ) ||
-                preg_match('/placeholder|change-me/i', $secret)
+                preg_match('/placeholder|change-me/i', $secret) === 1
             ) {
                 throw new InvalidArgumentException(
                     'Production credentials required',

@@ -1,4 +1,3 @@
-import asyncio
 import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -21,18 +20,39 @@ from app.core.runtime import Runtime
 from app.core.settings import Settings
 from app.database.engine import create_database, sessions
 from app.database.errors import database_status
-from app.modules.auth.router import router as auth
-from app.modules.notifications.router import router as notifications
-from app.modules.permissions.router import router as permissions
 from app.modules.probes.router import router as probes
-from app.modules.roles.router import router as roles
-from app.modules.uploads.router import router as uploads
-from app.modules.users.router import router as users
-from app.platform.cache.service import Cache
 from app.platform.rate_limit.service import Limiter
-from app.platform.redis import redis_client
-from app.platform.storage.service import Storage
+
+# isort: off
+# @feature:otel:start
+import asyncio
 from app.platform.telemetry import setup, shutdown
+
+# @feature:otel:end
+# @feature:auth:start
+from app.modules.auth.router import router as auth
+from app.modules.users.router import router as users
+
+# @feature:auth:end
+# @feature:rbac:start
+from app.modules.permissions.router import router as permissions
+from app.modules.roles.router import router as roles
+
+# @feature:rbac:end
+# @feature:uploads:start
+from app.modules.uploads.router import router as uploads
+from app.platform.storage.service import Storage
+
+# @feature:uploads:end
+# @feature:notifications:start
+from app.modules.notifications.router import router as notifications
+
+# @feature:notifications:end
+# @feature:redis:start
+from app.platform.cache.service import Cache
+from app.platform.redis import redis_client
+# @feature:redis:end
+# isort: on
 
 logger = logging.getLogger(__name__)
 
@@ -65,6 +85,7 @@ SwaggerUIBundle({{
 </html>
 """
 
+# @feature:auth:start
 REFRESH_COOKIE_OPERATIONS = {
     EndpointId.LOGIN.value,
     EndpointId.REFRESH.value,
@@ -114,6 +135,9 @@ def document_refresh_cookie(operation: dict[str, JsonValue]) -> None:
     ]
 
 
+# @feature:auth:end
+
+
 def error_statuses(
     policy: Policy, operation: dict[str, JsonValue], path: str
 ) -> dict[int, str]:
@@ -125,11 +149,35 @@ def error_statuses(
     codes: dict[int, str] = {}
     if body or write or operation.get("parameters"):
         codes[400] = "Validation failed or malformed request"
-    if policy.authenticated or endpoint in {EndpointId.LOGIN, EndpointId.REFRESH}:
+    # @feature:!auth:start
+    auth_401 = policy.authenticated
+    # @feature:!auth:end
+    # @feature:auth:start
+    auth_401 = policy.authenticated or endpoint in {
+        EndpointId.LOGIN,
+        EndpointId.REFRESH,
+    }
+    # @feature:auth:end
+    if auth_401:
         codes[401] = "Missing, invalid or expired credentials"
-    if policy.permission or endpoint in {EndpointId.REFRESH, EndpointId.LOGOUT}:
+    # @feature:!auth:start
+    auth_403 = bool(policy.permission)
+    # @feature:!auth:end
+    # @feature:auth:start
+    auth_403 = bool(policy.permission) or endpoint in {
+        EndpointId.REFRESH,
+        EndpointId.LOGOUT,
+    }
+    # @feature:auth:end
+    if auth_403:
         codes[403] = "Missing permission, or refresh cookie without X-Requested-With"
-    if "{" in path or endpoint == EndpointId.NOTIFICATION_CREATE:
+    # @feature:!notifications:start
+    has_404 = "{" in path
+    # @feature:!notifications:end
+    # @feature:notifications:start
+    has_404 = "{" in path or endpoint == EndpointId.NOTIFICATION_CREATE
+    # @feature:notifications:end
+    if has_404:
         codes[404] = "Resource not found"
     if write:
         codes[409] = "Conflicting or still-referenced resource"
@@ -146,19 +194,35 @@ def error_statuses(
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
     configure_logging()
+    # @feature:otel:start
     setup(settings)
+    # @feature:otel:end
     engine = create_database(settings)
+    # @feature:redis:start
     redis = redis_client(settings)
-    run = Runtime(
+    # @feature:redis:end
+    limiter = Limiter(
         settings,
-        engine,
-        sessions(engine),
+        # @feature:redis:start
         redis,
-        policies(settings),
-        Limiter(settings, redis),
-        Cache(settings, redis),
-        Storage(settings),
-        BlockingPool(),
+        # @feature:redis:end
+    )
+    run = Runtime(
+        settings=settings,
+        engine=engine,
+        sessions=sessions(engine),
+        # @feature:redis:start
+        redis=redis,
+        # @feature:redis:end
+        policies=policies(settings),
+        limiter=limiter,
+        # @feature:redis:start
+        cache=Cache(settings, redis),
+        # @feature:redis:end
+        # @feature:uploads:start
+        storage=Storage(settings),
+        # @feature:uploads:end
+        work=BlockingPool(),
     )
 
     @asynccontextmanager
@@ -168,10 +232,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             yield
         finally:
             await run.work.close()
+            # @feature:redis:start
             await redis.aclose()
+            # @feature:redis:end
             await engine.dispose()
+            # @feature:uploads:start
             await run.storage.close()
+            # @feature:uploads:end
+            # @feature:otel:start
             await asyncio.to_thread(shutdown)
+            # @feature:otel:end
 
     app = FastAPI(
         title="Modular FastAPI",
@@ -183,12 +253,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.runtime = run
     app.add_middleware(PolicyMiddleware, runtime=run)
+    # @feature:!auth:start
+    allow_credentials = False
+    # @feature:!auth:end
+    # @feature:auth:start
+    # Cookie mode sends the refresh cookie cross-origin, which needs credentialed CORS
+    # with the exact origin allowlist (never a wildcard).
+    allow_credentials = settings.refresh_token_transport == "cookie"
+    # @feature:auth:end
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.origins,
-        # Cookie mode sends the refresh cookie cross-origin, which needs credentialed CORS
-        # with the exact origin allowlist (never a wildcard).
-        allow_credentials=settings.refresh_token_transport == "cookie",
+        allow_credentials=allow_credentials,
         allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=[
             "Authorization",
@@ -199,7 +275,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ],
         expose_headers=["X-Request-ID", "X-Next-Cursor"],
     )
-    feature_routers = (auth, users, roles, permissions, uploads, notifications, probes)
+    feature_routers = (
+        # @feature:auth:start
+        auth,
+        users,
+        # @feature:auth:end
+        # @feature:rbac:start
+        roles,
+        permissions,
+        # @feature:rbac:end
+        # @feature:uploads:start
+        uploads,
+        # @feature:uploads:end
+        # @feature:notifications:start
+        notifications,
+        # @feature:notifications:end
+        probes,
+    )
     for router in feature_routers:
         app.include_router(router)
 
@@ -326,6 +418,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if policy.authenticated:
             route.openapi_extra["security"] = [{"BearerAuth": []}]
     document = app.openapi()
+    # @feature:auth:start
     document.setdefault("components", {}).setdefault("securitySchemes", {})[
         "BearerAuth"
     ] = {
@@ -333,6 +426,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         "scheme": "bearer",
         "bearerFormat": "JWT",
     }
+    # @feature:auth:end
     # Errors use the template envelope (validation is 400, not FastAPI's 422).
     openapi_paths = TypeAdapter[dict[str, dict[str, dict[str, JsonValue]]]](
         dict[str, dict[str, dict[str, JsonValue]]]
@@ -356,10 +450,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         }
                     },
                 }
+            # @feature:auth:start
             if operation_id in REFRESH_COOKIE_OPERATIONS:
                 document_refresh_cookie(operation)
+            # @feature:auth:end
     document["paths"] = openapi_paths
-    schemas = document["components"].setdefault("schemas", {})
+    schemas = document.setdefault("components", {}).setdefault("schemas", {})
     schemas.pop("HTTPValidationError", None)
     schemas.pop("ValidationError", None)
     schemas["ErrorResponse"] = {

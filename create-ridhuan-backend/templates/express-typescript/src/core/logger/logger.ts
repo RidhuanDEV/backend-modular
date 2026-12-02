@@ -1,6 +1,8 @@
 import pino, { type LoggerOptions } from "pino";
 import { env } from "../../config/env.js";
+// @feature:otel:start
 import { traceFields } from "../observability/telemetry.js";
+// @feature:otel:end
 
 const options: LoggerOptions = {
   level: env.NODE_ENV === "production" ? "info" : "debug",
@@ -10,7 +12,9 @@ const options: LoggerOptions = {
     },
   },
   timestamp: pino.stdTimeFunctions.isoTime,
+  // @feature:otel:start
   mixin: traceFields,
+  // @feature:otel:end
   redact: [
     "req.headers.authorization",
     "req.headers.cookie",

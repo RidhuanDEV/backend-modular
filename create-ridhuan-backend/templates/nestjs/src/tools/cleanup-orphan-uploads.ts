@@ -13,11 +13,13 @@ import {
 import { PrismaClient } from "../generated/prisma/client";
 
 import { cleanupRows, operationsConfig } from "../platform/jobs/operations";
+// @feature:otel:start
 import {
   shutdownTelemetry,
   cleanupItems,
   observed,
 } from "../common/observability/telemetry";
+// @feature:otel:end
 const KEY = /^[0-9a-f-]{36}$/;
 async function main(): Promise<void> {
   const url = process.env.DATABASE_URL;
@@ -89,11 +91,25 @@ async function main(): Promise<void> {
           candidates++;
           process.stdout.write(`${apply ? "DELETE" : "ORPHAN"} s3 ${key}\n`);
           if (apply && !(await referenced(key))) {
-            await observed("storage", () =>
-              s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: key })),
-            );
+            await (async () => {
+              // @feature:otel:start
+              return observed("storage", () =>
+                s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: key })),
+              );
+              // @feature:otel:else
+              return s3.send(
+                new DeleteObjectCommand({ Bucket: bucket, Key: key }),
+              );
+              // @feature:otel:end
+            })();
+            // @feature:otel:start
             cleanupItems("uploads", 1, true);
-          } else if (!apply) cleanupItems("uploads", 1, false);
+            // @feature:otel:end
+          } else if (!apply) {
+            // @feature:otel:start
+            cleanupItems("uploads", 1, false);
+            // @feature:otel:end
+          }
         }
         continuationToken = page.NextContinuationToken;
       } while (continuationToken && candidates < operationsConfig().batchSize);
@@ -139,7 +155,7 @@ async function main(): Promise<void> {
           `${apply ? "DELETE" : "ORPHAN"} local ${join(root, name)}\n`,
         );
         if (apply && !(await referenced(name))) {
-          const deleted = await observed("storage", async () => {
+          const removeLocal = async (): Promise<boolean> => {
             try {
               await unlink(path);
               return true;
@@ -152,14 +168,31 @@ async function main(): Promise<void> {
                 return false;
               throw error;
             }
-          });
+          };
+          const deleted = await (async (): Promise<boolean> => {
+            // @feature:otel:start
+            return observed("storage", removeLocal);
+            // @feature:otel:else
+            return removeLocal();
+            // @feature:otel:end
+          })();
+          // @feature:otel:start
           if (deleted) cleanupItems("uploads", 1, true);
-        } else if (!apply) cleanupItems("uploads", 1, false);
+          // @feature:otel:else
+          void deleted;
+          // @feature:otel:end
+        } else if (!apply) {
+          // @feature:otel:start
+          cleanupItems("uploads", 1, false);
+          // @feature:otel:end
+        }
       }
     }
   } finally {
     await prisma.$disconnect();
+    // @feature:otel:start
     await shutdownTelemetry();
+    // @feature:otel:end
   }
 }
 main().catch(() => {

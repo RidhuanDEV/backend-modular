@@ -4,87 +4,188 @@
 
 package mysqlsqlc
 
+// @feature:auth || rbac || audit || uploads || notifications || email-worker:start
 import (
 	"context"
+	// @feature:email-worker:start
 	"database/sql"
+	// @feature:email-worker:end
 )
 
+// @feature:auth || rbac || audit || uploads || notifications || email-worker:end
+
 type Querier interface {
+	// @feature:rbac:start
 	AssignRolePermission(ctx context.Context, arg AssignRolePermissionParams) error
+	// @feature:rbac:end
+	// @feature:email-worker:start
 	ClaimEmail(ctx context.Context, arg ClaimEmailParams) error
 	ClaimableEmail(ctx context.Context, arg ClaimableEmailParams) (EmailJob, error)
+	// @feature:email-worker:end
+	// @feature:audit:start
 	CleanupAudit(ctx context.Context, arg CleanupAuditParams) ([]string, error)
+	// @feature:audit:end
+	// @feature:email-worker:start
 	CleanupEmail(ctx context.Context, arg CleanupEmailParams) ([]string, error)
+	// @feature:email-worker:end
+	// @feature:auth:start
 	CleanupFamilies(ctx context.Context, arg CleanupFamiliesParams) ([]string, error)
+	// @feature:auth:end
+	// @feature:rbac:start
 	ClearRolePermissions(ctx context.Context, roleID string) error
+	// @feature:rbac:end
+	// @feature:email-worker:start
 	CompleteEmail(ctx context.Context, arg CompleteEmailParams) error
+	// @feature:email-worker:end
+	// @feature:rbac:start
 	CountActivePermissionHolders(ctx context.Context, name string) (int64, error)
+	// @feature:rbac:end
+	// @feature:auth:start
 	CountUsers(ctx context.Context, arg CountUsersParams) (int64, error)
 	CreateAuthRefreshToken(ctx context.Context, arg CreateAuthRefreshTokenParams) error
+	// @feature:auth:end
+	// @feature:uploads:start
 	CreateFile(ctx context.Context, arg CreateFileParams) error
+	// @feature:uploads:end
+	// @feature:notifications:start
 	CreateNotification(ctx context.Context, arg CreateNotificationParams) error
+	// @feature:notifications:end
+	// @feature:rbac:start
 	CreatePermission(ctx context.Context, arg CreatePermissionParams) error
+	// @feature:rbac:end
+	// @feature:auth:start
 	CreateRefreshFamily(ctx context.Context, arg CreateRefreshFamilyParams) error
+	// @feature:auth:end
+	// @feature:rbac:start
 	CreateRole(ctx context.Context, arg CreateRoleParams) error
+	// @feature:rbac:end
+	// @feature:auth:start
 	CreateUser(ctx context.Context, arg CreateUserParams) error
+	// @feature:auth:end
+	// @feature:audit:start
 	DeleteAudit(ctx context.Context, id string) error
+	// @feature:audit:end
+	// @feature:email-worker:start
 	DeleteEmail(ctx context.Context, id string) error
+	// @feature:email-worker:end
+	// @feature:auth:start
 	DeleteExpiredAuthRefreshTokens(ctx context.Context, userID string) error
 	DeleteFamily(ctx context.Context, id string) error
+	// @feature:auth:end
+	// @feature:rbac:start
 	DeletePermission(ctx context.Context, id string) error
 	DeleteRole(ctx context.Context, id string) error
+	// @feature:rbac:end
+	// @feature:email-worker:start
 	EmailBacklogCount(ctx context.Context) (int64, error)
 	EmailBacklogOldest(ctx context.Context) (sql.NullTime, error)
 	EnqueueEmail(ctx context.Context, arg EnqueueEmailParams) error
+	// @feature:email-worker:end
+	// @feature:notifications:start
 	EnsureNotificationCounter(ctx context.Context, recipientID string) error
+	// @feature:notifications:end
+	// @feature:uploads:start
 	FileReferenced(ctx context.Context, arg FileReferencedParams) (bool, error)
+	// @feature:uploads:end
+	// @feature:auth:start
 	FindActiveUserByEmail(ctx context.Context, email string) (User, error)
 	FindActiveUserByID(ctx context.Context, id string) (User, error)
 	FindAuthRefreshTokenByHash(ctx context.Context, tokenHash []byte) (AuthRefreshToken, error)
+	// @feature:auth:end
+	// @feature:uploads:start
 	FindFile(ctx context.Context, id string) (StoredFile, error)
+	// @feature:uploads:end
+	// @feature:notifications:start
 	FindNotification(ctx context.Context, id string) (Notification, error)
+	// @feature:notifications:end
+	// @feature:rbac:start
 	FindPermission(ctx context.Context, id string) (Permission, error)
 	FindRole(ctx context.Context, id string) (Role, error)
 	FindRoleByName(ctx context.Context, name string) (Role, error)
+	// @feature:rbac:end
+	// @feature:auth:start
 	FindUser(ctx context.Context, id string) (User, error)
+	// @feature:auth:end
+	// @feature:notifications:start
 	IncrementNotificationCounter(ctx context.Context, recipientID string) error
+	// @feature:notifications:end
+	// @feature:audit:start
 	InsertAudit(ctx context.Context, arg InsertAuditParams) error
+	// @feature:audit:end
+	// @feature:notifications:start
 	ListOwnNotifications(ctx context.Context, arg ListOwnNotificationsParams) ([]Notification, error)
+	// @feature:notifications:end
+	// @feature:rbac:start
 	ListPermissions(ctx context.Context) ([]Permission, error)
 	ListRoleIDsWithPermissionName(ctx context.Context, name string) ([]string, error)
 	ListRolePermissionIDs(ctx context.Context, roleID string) ([]string, error)
 	ListRolePermissions(ctx context.Context, roleID string) ([]ListRolePermissionsRow, error)
 	ListRoles(ctx context.Context) ([]Role, error)
+	// @feature:rbac:end
+	// @feature:auth:start
 	ListUsers(ctx context.Context, arg ListUsersParams) ([]User, error)
+	// @feature:auth:end
+	// @feature:email-worker:start
 	LockEmail(ctx context.Context, id string) (EmailJob, error)
+	// @feature:email-worker:end
+	// @feature:notifications:start
 	LockOwnNotification(ctx context.Context, arg LockOwnNotificationParams) (Notification, error)
+	// @feature:notifications:end
+	// @feature:rbac:start
 	LockPermission(ctx context.Context, id string) (Permission, error)
 	LockPermissionByName(ctx context.Context, name string) ([]string, error)
+	// @feature:rbac:end
+	// @feature:auth:start
 	LockRefreshFamily(ctx context.Context, id string) (RefreshFamily, error)
+	// @feature:auth:end
+	// @feature:rbac:start
 	LockRole(ctx context.Context, id string) (Role, error)
+	// @feature:rbac:end
+	// @feature:auth:start
 	LockUser(ctx context.Context, id string) (User, error)
 	LookupAuthRefreshToken(ctx context.Context, tokenHash []byte) (AuthRefreshToken, error)
+	// @feature:auth:end
+	// @feature:notifications:start
 	NotificationBacklog(ctx context.Context, arg NotificationBacklogParams) ([]Notification, error)
 	NotificationCursor(ctx context.Context, arg NotificationCursorParams) (int64, error)
 	NotificationPage(ctx context.Context, arg NotificationPageParams) ([]Notification, error)
 	NotificationSequence(ctx context.Context, recipientID string) (int64, error)
 	ReadNotification(ctx context.Context, id string) error
+	// @feature:notifications:end
+	// @feature:email-worker:start
 	RenewEmail(ctx context.Context, arg RenewEmailParams) (int64, error)
+	// @feature:email-worker:end
+	// @feature:auth:start
 	RevokeAuthRefreshFamily(ctx context.Context, familyID string) error
 	RevokeAuthRefreshToken(ctx context.Context, id string) (int64, error)
 	RevokeRefreshFamilyRecord(ctx context.Context, id string) error
 	RevokeUserAuthRefreshTokens(ctx context.Context, userID string) error
 	RevokeUserRefreshFamilies(ctx context.Context, userID string) error
+	// @feature:auth:end
+	// @feature:rbac:start
 	SeedAdminPermissions(ctx context.Context) error
 	SeedPermission(ctx context.Context, name string) error
 	SeedRole(ctx context.Context, name string) error
+	// @feature:rbac:end
+	// @feature:auth:start
 	SeedUser(ctx context.Context, arg SeedUserParams) error
+	// @feature:auth:end
+	// @feature:notifications:start
 	SetNotificationEmailStatus(ctx context.Context, arg SetNotificationEmailStatusParams) error
+	// @feature:notifications:end
+	// @feature:auth:start
 	SoftDeleteUser(ctx context.Context, id string) error
+	// @feature:auth:end
+	// @feature:rbac:start
 	UpdatePermission(ctx context.Context, arg UpdatePermissionParams) error
 	UpdateRole(ctx context.Context, arg UpdateRoleParams) error
+	// @feature:rbac:end
+	// @feature:auth:start
 	UpdateUser(ctx context.Context, arg UpdateUserParams) error
+	// @feature:auth:end
+	// @feature:rbac:start
 	UserHasPermission(ctx context.Context, arg UserHasPermissionParams) (bool, error)
+	// @feature:rbac:end
 }
 
 var _ Querier = (*Queries)(nil)

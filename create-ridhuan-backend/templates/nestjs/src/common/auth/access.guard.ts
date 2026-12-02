@@ -1,23 +1,37 @@
 import {
   CanActivate,
   ExecutionContext,
+  // @feature:rbac:start
   ForbiddenException,
+  // @feature:rbac:end
   Injectable,
+  // @feature:auth:start
   UnauthorizedException,
+  // @feature:auth:end
 } from "@nestjs/common";
+// @feature:auth:start
 import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
+// @feature:auth:end
 import { Reflector } from "@nestjs/core";
+// @feature:auth:start
 import type { AppConfig } from "../../config/env.validation";
 import { PrismaService } from "../../platform/database/prisma.service";
+// @feature:auth:end
 import {
   ENDPOINT_ID_METADATA,
   EndpointPolicyService,
   type EndpointId,
 } from "../endpoint/endpoint.registry";
-import type { Actor, ApiRequest } from "../http/request-context";
+import type {
+  // @feature:auth:start
+  Actor,
+  // @feature:auth:end
+  ApiRequest,
+} from "../http/request-context";
 import { RateLimitService } from "../rate-limit/rate-limit.service";
 
+// @feature:auth:start
 interface AccessClaims {
   sub: string;
   tokenUse: string;
@@ -25,6 +39,7 @@ interface AccessClaims {
   aud: string | string[];
   exp: number;
 }
+// @feature:auth:end
 
 @Injectable()
 export class PreAuthRateGuard implements CanActivate {
@@ -57,6 +72,7 @@ export class PreAuthRateGuard implements CanActivate {
   }
 }
 
+// @feature:auth:start
 @Injectable()
 export class AccessGuard implements CanActivate {
   constructor(
@@ -106,16 +122,25 @@ export class AccessGuard implements CanActivate {
       );
     const user = await this.prisma.user.findFirst({
       where: { id: claims.sub, deletedAt: null },
-      select: { id: true, email: true, roleId: true },
+      select: {
+        id: true,
+        email: true,
+        // @feature:rbac:start
+        roleId: true,
+        // @feature:rbac:end
+      },
     });
     if (!user) throw new UnauthorizedException("User no longer active");
     const actor: Actor = {
       id: user.id,
       email: user.email,
+      // @feature:rbac:start
       roleId: user.roleId,
+      // @feature:rbac:end
     };
     request.actor = actor;
     request.accessExpiresAt = claims.exp * 1000;
+    // @feature:rbac:start
     if (policy.permission) {
       const granted = await this.prisma.rolePermission.count({
         where: {
@@ -125,6 +150,8 @@ export class AccessGuard implements CanActivate {
       });
       if (granted === 0) throw new ForbiddenException("Permission denied");
     }
+    // @feature:rbac:end
     return true;
   }
 }
+// @feature:auth:end

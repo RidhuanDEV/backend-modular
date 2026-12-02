@@ -9,6 +9,7 @@ import (
 	"context"
 )
 
+// @feature:rbac:start
 const seedAdminPermissions = `-- name: SeedAdminPermissions :exec
 INSERT INTO role_permissions(role_id,permission_id) SELECT r.id,p.id FROM roles r CROSS JOIN permissions p WHERE r.name='admin' ON DUPLICATE KEY UPDATE permission_id=permission_id
 `
@@ -36,17 +37,34 @@ func (q *Queries) SeedRole(ctx context.Context, name string) error {
 	return err
 }
 
-const seedUser = `-- name: SeedUser :exec
+// @feature:rbac:end
+
+var seedUser = `-- name: SeedUser :exec
+INSERT INTO users(email,password) VALUES(lower(?),?) ON DUPLICATE KEY UPDATE deleted_at=NULL,updated_at=CURRENT_TIMESTAMP(3)
+`
+
+// @feature:rbac:start
+func init() {
+	seedUser = `-- name: SeedUser :exec
 INSERT INTO users(email,password,role_id) SELECT lower(?),?,id FROM roles WHERE name=? ON DUPLICATE KEY UPDATE role_id=VALUES(role_id),deleted_at=NULL,updated_at=CURRENT_TIMESTAMP(3)
 `
+}
+
+// @feature:rbac:end
 
 type SeedUserParams struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
-	Name     string `json:"name"`
+	// @feature:rbac:start
+	Name string `json:"name"`
+	// @feature:rbac:end
 }
 
 func (q *Queries) SeedUser(ctx context.Context, arg SeedUserParams) error {
-	_, err := q.db.ExecContext(ctx, seedUser, arg.Email, arg.Password, arg.Name)
+	args := []any{arg.Email, arg.Password}
+	// @feature:rbac:start
+	args = append(args, arg.Name)
+	// @feature:rbac:end
+	_, err := q.db.ExecContext(ctx, seedUser, args...)
 	return err
 }

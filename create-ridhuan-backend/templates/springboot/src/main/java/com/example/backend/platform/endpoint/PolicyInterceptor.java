@@ -3,7 +3,9 @@ package com.example.backend.platform.endpoint;
 import com.example.backend.config.Settings;
 import com.example.backend.platform.http.*;
 import com.example.backend.platform.ratelimit.Quota;
+// @feature:auth:start
 import com.example.backend.platform.security.Access;
+// @feature:auth:end
 import jakarta.servlet.http.*;
 import java.util.UUID;
 import org.slf4j.MDC;
@@ -14,21 +16,27 @@ import org.springframework.web.servlet.AsyncHandlerInterceptor;
 @Component
 public class PolicyInterceptor implements AsyncHandlerInterceptor {
   private final EndpointRegistry registry;
+  // @feature:auth:start
   private final Access access;
+  // @feature:auth:end
   private final Quota quota;
   private final io.micrometer.core.instrument.MeterRegistry metrics;
   private final Settings settings;
 
   public PolicyInterceptor(
       EndpointRegistry registry,
+      // @feature:auth:start
       Access access,
+      // @feature:auth:end
       Quota quota,
       io.micrometer.core.instrument.MeterRegistry metrics,
       Settings settings) {
     this.metrics = metrics;
     this.settings = settings;
     this.registry = registry;
+    // @feature:auth:start
     this.access = access;
+    // @feature:auth:end
     this.quota = quota;
   }
 
@@ -68,10 +76,14 @@ public class PolicyInterceptor implements AsyncHandlerInterceptor {
               || id == EndpointId.DOCS_UI)
           && !docsEnabled()) throw new ApiException(404, "Resource not found");
       // Authenticated routes are charged per user (the verified JWT subject), anonymous per IP.
-      quota.consume(
-          policy.rateLimit(),
-          policy.internal() ? "user:" + access.actor() : request.getRemoteAddr());
+      String identity = request.getRemoteAddr();
+      // @feature:auth:start
+      if (policy.internal()) identity = "user:" + access.actor();
+      // @feature:auth:end
+      quota.consume(policy.rateLimit(), identity);
+      // @feature:auth:start
       if (policy.internal()) access.require(policy.permission());
+      // @feature:auth:end
       return true;
     } catch (RuntimeException failure) {
       int status =

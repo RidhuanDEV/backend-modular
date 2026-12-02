@@ -2,6 +2,32 @@ export type TemplateId = "express-typescript" | "nestjs" | "golang" | "dotnet" |
 export type DatabaseProvider = "postgresql" | "mysql";
 export type UploadStorageType = "local" | "s3";
 export type SetupMode = "manual" | "docker";
+export type FeatureId =
+  | "auth"
+  | "rbac"
+  | "audit"
+  | "redis"
+  | "uploads"
+  | "notifications"
+  | "email-worker"
+  | "otel";
+export type FeaturePreset = "minimal" | "auth-rbac" | "full";
+
+export interface FeatureSpec {
+  readonly requires: readonly FeatureId[];
+  readonly files: readonly string[];
+  readonly migrations: Partial<Record<DatabaseProvider, readonly string[]>>;
+  readonly dependencies: readonly string[];
+  readonly devDependencies: readonly string[];
+  readonly scripts: readonly string[];
+  readonly envKeys: readonly string[];
+  readonly composeServices: readonly string[];
+}
+
+export interface TemplateFeatureManifest {
+  readonly schemaVersion: 1;
+  readonly features: Partial<Record<FeatureId, FeatureSpec>>;
+}
 
 export interface PromptOption<T> {
   readonly label: string;
@@ -14,6 +40,8 @@ export interface CliArguments {
   readonly database?: DatabaseProvider;
   readonly projectName?: string;
   readonly template?: TemplateId;
+  readonly preset?: FeaturePreset;
+  readonly features?: readonly FeatureId[];
   readonly port?: number;
   readonly mode?: SetupMode;
   readonly dbHost?: string;
@@ -43,6 +71,7 @@ export interface ProjectAnswers {
   readonly javaPackage: string;
   readonly deploymentName: string;
   readonly templateId: TemplateId;
+  readonly features: readonly FeatureId[];
   readonly mode: SetupMode;
   readonly appPort: number;
   readonly dbHost: string;

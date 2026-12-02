@@ -4,32 +4,56 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
+// @feature:auth:start
+// @feature:redis:start
 use App\Http\Middleware\EndpointMiddleware;
+// @feature:redis:end
+// @feature:auth:end
+// @feature:notifications:start
 use App\Infrastructure\RateLimit\StreamSlots;
+// @feature:notifications:end
+// @feature:auth:start
 use App\Modules\Auth\Data\Tokens;
 use App\Modules\Auth\Http\RefreshCookie;
 use App\Modules\Auth\Services\JwtService;
 use App\Modules\Users\Models\User;
+// @feature:auth:end
 use App\Support\Config\Settings;
 use App\Support\Endpoint\EndpointRegistry;
 use App\Support\Http\ApiException;
 use App\Support\Http\SecurityHeaders;
 use App\Support\Observability\RedactSensitiveProcessor;
+// @feature:auth:start
 use App\Support\Time\Clock;
+// @feature:auth:end
 use Carbon\CarbonImmutable;
+// @feature:auth:start
 use Firebase\JWT\JWT;
+// @feature:auth:end
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
+// @feature:auth:start
+// @feature:redis:start
 use Illuminate\Routing\Route;
+// @feature:redis:end
+// @feature:auth:end
 use Illuminate\Support\Facades\Artisan;
+// @feature:auth:start
+// @feature:redis:start
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
+// @feature:redis:end
+// @feature:auth:end
 use Illuminate\Support\Str;
 use Monolog\Level;
 use Monolog\LogRecord;
+// @feature:auth:start
+// @feature:redis:start
 use Symfony\Component\HttpFoundation\Response;
+// @feature:redis:end
+// @feature:auth:end
 use Tests\TestCase;
 
 final class BoundaryTest extends TestCase
@@ -83,6 +107,7 @@ final class BoundaryTest extends TestCase
         Settings::boolean('backend.cache');
     }
 
+    // @feature:auth:start
     public function test_jwt_claims_have_15_minute_expiry_and_check_audience_and_use(): void
     {
         config([
@@ -93,7 +118,9 @@ final class BoundaryTest extends TestCase
         $user = new User();
         $user->id = Str::uuid()->toString();
         $user->email = 'fixture@example.com';
+        // @feature:rbac:start
         $user->role_id = Str::uuid()->toString();
+        // @feature:rbac:end
         $jwt = new JwtService(new Clock());
         $signed = $jwt->sign($user);
         $claims = $jwt->verify($signed);
@@ -114,16 +141,19 @@ final class BoundaryTest extends TestCase
         $this->expectException(ApiException::class);
         $jwt->verify($bad);
     }
+    // @feature:auth:end
 
     public function test_policy_rejects_required_reads_and_cached_streams_and_unknown_ids(): void
     {
         $registry = new EndpointRegistry();
         foreach (
             [
-                '{"user.get":{"audit":"required"}}',
+                '{"health.get":{"audit":"required"}}',
+                // @feature:notifications:start
                 '{"notification.stream":{"cache":"read"}}',
+                // @feature:notifications:end
                 '{"missing":{"audit":"none"}}',
-                '{"user.get":{"typo":"read"}}',
+                '{"health.get":{"typo":"read"}}',
             ]
             as $policy
         ) {
@@ -142,28 +172,45 @@ final class BoundaryTest extends TestCase
         config(['backend.policies' => '{}']);
         $registry = new EndpointRegistry();
         $registry->verify();
-        self::assertGreaterThanOrEqual(33, count($registry->all()));
+        $all = $registry->all();
+        self::assertGreaterThanOrEqual(6, count($all));
+        // @feature:rbac:start
+        // @feature:audit:start
+        // @feature:uploads:start
+        // @feature:notifications:start
+        self::assertGreaterThanOrEqual(33, count($all));
+        // @feature:notifications:end
+        // @feature:uploads:end
+        // @feature:audit:end
+        // @feature:rbac:end
         $contents = file_get_contents(base_path('contracts/endpoints.json'));
         self::assertIsString($contents);
         $manifest = json_decode($contents, true, flags: JSON_THROW_ON_ERROR);
         self::assertIsArray($manifest);
         self::assertCount(33, $manifest['operations']);
+        $fields = [
+            'method',
+            'path',
+            'status',
+            'authenticated',
+            // @feature:rbac:start
+            'permission',
+            // @feature:rbac:end
+            // @feature:audit:start
+            'audit',
+            // @feature:audit:end
+            'capability',
+            'rate',
+            // @feature:redis:start
+            'cache',
+            // @feature:redis:end
+        ];
         foreach ($manifest['operations'] as $operation) {
+            if (!array_key_exists($operation['id'], $all)) {
+                continue;
+            }
             $definition = $registry->get($operation['id']);
-            foreach (
-                [
-                    'method',
-                    'path',
-                    'status',
-                    'authenticated',
-                    'permission',
-                    'audit',
-                    'capability',
-                    'rate',
-                    'cache',
-                ]
-                as $field
-            ) {
+            foreach ($fields as $field) {
                 self::assertSame(
                     $operation[$field],
                     $definition->{$field},
@@ -196,6 +243,8 @@ final class BoundaryTest extends TestCase
         );
     }
 
+    // @feature:auth:start
+    // @feature:redis:start
     public function test_endpoint_cache_isolates_path_parameters_and_applies_security_headers_on_hit(): void
     {
         $secret = str_repeat('s', 64);
@@ -220,7 +269,9 @@ final class BoundaryTest extends TestCase
         $actor = new User();
         $actor->id = Str::uuid()->toString();
         $actor->email = 'actor@example.com';
+        // @feature:rbac:start
         $actor->role_id = Str::uuid()->toString();
+        // @feature:rbac:end
         $bearer = app(JwtService::class)->sign($actor);
 
         Auth::viaRequest('backend-jwt', static fn(): User => $actor);
@@ -300,6 +351,8 @@ final class BoundaryTest extends TestCase
             );
         }
     }
+    // @feature:redis:end
+    // @feature:auth:end
 
     public function test_exception_responses_include_security_headers(): void
     {
@@ -339,6 +392,7 @@ final class BoundaryTest extends TestCase
             self::assertSame('CORS_ORIGINS is mandatory', $error->getMessage());
         }
 
+        // @feature:auth:start
         config([
             'backend.cors' => 'https://app.example.com',
             'backend.refresh.secure' => false,
@@ -371,10 +425,12 @@ final class BoundaryTest extends TestCase
             $cookie->getExpiresTime(),
             5,
         );
+        // @feature:auth:end
     }
 
     public function test_stream_slots_enforces_per_user_cap_and_redaction_processor_masks_secrets(): void
     {
+        // @feature:notifications:start
         config([
             'backend.sse.connections' => '4',
             'backend.sse.perUser' => '2',
@@ -399,6 +455,7 @@ final class BoundaryTest extends TestCase
                 $slots->release($lease);
             }
         }
+        // @feature:notifications:end
 
         $processor = new RedactSensitiveProcessor();
         $record = $processor(

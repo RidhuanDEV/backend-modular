@@ -1,10 +1,16 @@
+// @feature:auth:start
 using Microsoft.AspNetCore.Identity;
+// @feature:auth:end
 using Microsoft.Extensions.Logging;
 using ModularBackend.Application;
+// @feature:auth:start
 using ModularBackend.Domain;
+
+// @feature:auth:end
 
 namespace ModularBackend.Infrastructure.Security;
 
+// @feature:auth:start
 public sealed class PasswordService : IPasswordService
 {
     private readonly PasswordHasher<User> hasher = new();
@@ -15,6 +21,8 @@ public sealed class PasswordService : IPasswordService
         hasher.VerifyHashedPassword(user, user.PasswordHash, password)
         != PasswordVerificationResult.Failed;
 }
+
+// @feature:auth:end
 
 public sealed class AuditFailureReporter(ILogger<AuditFailureReporter> logger)
     : IAuditFailureReporter
