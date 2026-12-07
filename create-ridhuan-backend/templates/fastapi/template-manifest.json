@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-fastapi.git",
-    "commit": "84ca5f358793cad86f439a3862ebffe4d8e9be6e",
+    "commit": "dd9fe27dc80b72029ce36248b609fb91df7054b4",
     "dirty": false
   },
   "requirements": {

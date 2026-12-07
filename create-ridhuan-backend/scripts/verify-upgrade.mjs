@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import mysql from 'mysql2/promise';
+import { createFixtureMySqlConnection } from './mysql-fixture.mjs';
 import pg from 'pg';
 
 function value(env, key) {
@@ -18,12 +18,12 @@ export async function verifyProviderUpgrade({ project, id, database, env, dbPort
   const rootPassword = isMySQL ? value(env, 'MYSQL_ROOT_PASSWORD') : dbPassword;
   const user = isMySQL ? 'root' : value(env, 'POSTGRES_USER');
   const settings = { host: '127.0.0.1', port: dbPort, user, password: rootPassword };
-  const admin = isMySQL ? await mysql.createConnection({ ...settings, timezone: 'Z', database: 'mysql' }) : new pg.Client({ ...settings, database: 'postgres' });
+  const admin = isMySQL ? await createFixtureMySqlConnection({ ...settings, timezone: 'Z', database: 'mysql' }) : new pg.Client({ ...settings, database: 'postgres' });
   if (!isMySQL) await admin.connect();
   let connection;
   try {
     await admin.query(`CREATE DATABASE ${name}`);
-    connection = isMySQL ? await mysql.createConnection({ ...settings, timezone: 'Z', database: name }) : new pg.Client({ ...settings, timezone: 'Z', database: name });
+    connection = isMySQL ? await createFixtureMySqlConnection({ ...settings, timezone: 'Z', database: name }) : new pg.Client({ ...settings, timezone: 'Z', database: name });
     if (!isMySQL) await connection.connect();
     const url = new URL(value(env, 'DATABASE_URL_DOCKER'));
     url.pathname = '/' + name;

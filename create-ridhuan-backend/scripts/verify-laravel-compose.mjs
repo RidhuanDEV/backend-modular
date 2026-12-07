@@ -8,7 +8,7 @@ import { createServer as tlsServer } from 'node:tls';
 import { createServer as httpServer } from 'node:http';
 import { request as httpRequest } from 'node:http';
 import pg from 'pg';
-import mysql from 'mysql2/promise';
+import { createFixtureMySqlConnection } from './mysql-fixture.mjs';
 import { command } from '../dist/process.js';
 import { replaceEnv } from '../dist/scaffold/env.js';
 import { collectProcessCase } from './hardening-process.mjs';
@@ -174,7 +174,7 @@ try {
   await scenario('smtp-parent-renewal-two-children', async () => {
     await env({ SMTP_ENABLED: 'true' }); await compose('up', '-d', '--wait', '--no-deps', '--force-recreate', 'app', 'worker'); await wait(async () => (await fetch(url + '/ready')).status === 200);
     const connection = provider === 'mysql'
-      ? await mysql.createConnection({ host: '127.0.0.1', port: dbPort, user: 'backend', password: process.env.RIDHUAN_DB_PASSWORD, database, timezone: 'Z', connectTimeout: 5000 })
+      ? await createFixtureMySqlConnection({ host: '127.0.0.1', port: dbPort, user: 'backend', password: process.env.RIDHUAN_DB_PASSWORD, database, timezone: 'Z', connectTimeout: 5000 })
       : new pg.Client({ host: '127.0.0.1', port: dbPort, user: 'backend', password: process.env.RIDHUAN_DB_PASSWORD, database, connectionTimeoutMillis: 5000, query_timeout: 5000 });
     try {
       if (provider === 'postgresql') await connection.connect();

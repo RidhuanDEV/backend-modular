@@ -252,7 +252,6 @@ final class BoundaryTest extends TestCase
         config([
             'app.env' => 'testing',
             'app.key' => $appKey,
-            'backend.provider' => 'postgresql',
             'backend.jwt.secret' => $secret,
             'backend.jwt.issuer' => 'fixture',
             'backend.jwt.audience' => 'fixture',
@@ -262,6 +261,8 @@ final class BoundaryTest extends TestCase
             'backend.upload.mime' => 'image/png, image/jpeg, application/pdf',
             'database.connections.pgsql.database' => 'backend',
             'database.connections.pgsql.username' => 'backend',
+            'database.connections.mysql.database' => 'backend',
+            'database.connections.mysql.username' => 'backend',
             'cache.stores.redis' => ['driver' => 'array'],
         ]);
         Cache::purge('redis');

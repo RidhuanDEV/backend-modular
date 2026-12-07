@@ -10,7 +10,7 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { command } from "../dist/process.js";
 import pg from "pg";
-import mysql from "mysql2/promise";
+import { createFixtureMySqlConnection } from "./mysql-fixture.mjs";
 import { createSmtpFixture } from "./fixtures/spring-smtp.mjs";
 
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -97,7 +97,7 @@ export async function verifySpringbootRuntime(provider,mode="manual"){
   started=true;compose("up","-d","--wait",dbService,"redis");
   // Fault-injection triggers require the fixture database owner's privileges.
   // HTTP, migrations and workers continue to use the generated application account.
-  sql=provider==="mysql"?await mysql.createConnection({host:"127.0.0.1",port:dbPort,user:"root",password:env.MYSQL_ROOT_PASSWORD,database:"runtime_java",dateStrings:true}):new pg.Client({host:"127.0.0.1",port:dbPort,user:"backend",password,database:"runtime_java"});sql.on("error",error=>results.push({id:"fixture-database-connection",status:"FAIL",error:error.code??"Database connection lost"}));if(provider!=="mysql")await sql.connect();
+  sql=provider==="mysql"?await createFixtureMySqlConnection({host:"127.0.0.1",port:dbPort,user:"root",password:env.MYSQL_ROOT_PASSWORD,database:"runtime_java",dateStrings:true}):new pg.Client({host:"127.0.0.1",port:dbPort,user:"backend",password,database:"runtime_java"});sql.on("error",error=>results.push({id:"fixture-database-connection",status:"FAIL",error:error.code??"Database connection lost"}));if(provider!=="mysql")await sql.connect();
   smtp=await createSmtpFixture({port:smtpPort,httpPort:smtpControl});
   if(mode==="compose"){compose("--profile","*","build");compose("up","-d","--no-build","--wait","app","worker");compose("--profile","seed","run","--rm","seeder");}
   else{

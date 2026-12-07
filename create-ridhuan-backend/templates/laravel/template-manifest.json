@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-laravel.git",
-    "commit": "d5be41c65e52928f56f9a59bc0ad0bc9def295cf",
+    "commit": "ae46cdc257a45ead766cfac406cab732c628babc",
     "dirty": false
   },
   "requirements": {
@@ -220,7 +220,7 @@
     "tests/Integration/InfrastructureTest.php": "06fe0097b333a6faff033a1dece68b8a854dbc1c2ab52fc6626d40f3d802fec2",
     "tests/Integration/ProcessTest.php": "f0c1177911681398fc1c53e047e8d29817333ce30d699b8ca6c89e37030919a8",
     "tests/TestCase.php": "1cdd2af8e86d6edbfad0d36d61b9708d208831a30b18b4d02e566fc1bbcb19df",
-    "tests/Unit/BoundaryTest.php": "7ba88aa15fa5b61707fcf7033f5d4f87984e577632afc64ace073d04d452f168",
+    "tests/Unit/BoundaryTest.php": "6236e8dcd1932b796f9f50e8d91bfb3ce6464dc551e79f6be7ddccf09ef9e544",
     "tests/Unit/OpenApiTest.php": "b8589aada29ae6524bd5e2e3a5c47f28894b339b422638ac64e12ab925631a68"
   }
 }

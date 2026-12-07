@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { resolve, join } from "node:path";
 import { command } from "../dist/process.js";
 import pg from "pg";
-import mysql from "mysql2/promise";
+import { createFixtureMySqlConnection } from "./mysql-fixture.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 const argument = (flag) =>
@@ -123,7 +123,7 @@ try {
       try {
         client =
           provider === "mysql"
-            ? await mysql.createConnection(configs[provider])
+            ? await createFixtureMySqlConnection(configs[provider])
             : new pg.Client(configs[provider]);
         if (provider === "postgresql") await client.connect();
         await client.query("SELECT 1");
@@ -156,7 +156,7 @@ try {
   )) {
     const admin =
       provider === "mysql"
-        ? await mysql.createConnection(configs[provider])
+        ? await createFixtureMySqlConnection(configs[provider])
         : new pg.Client(configs[provider]);
     if (provider === "postgresql") await admin.connect();
     try {

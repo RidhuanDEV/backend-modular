@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { command } from '../dist/process.js';
 import { replaceEnv } from '../dist/scaffold/env.js';
 import pg from 'pg';
-import mysql from 'mysql2/promise';
+import { createFixtureMySqlConnection } from './mysql-fixture.mjs';
 
 const pause = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
 async function freePort() {
@@ -52,7 +52,7 @@ export async function verifyManual(project, id, provider = 'postgresql') {
     for (let attempt = 0; attempt < 90; attempt++) {
       if (provider === 'mysql') {
         let probe;
-        try { probe = await mysql.createConnection({host:'127.0.0.1', port:databasePort, user, password, database, connectTimeout:1500}); await probe.query('SELECT 1'); connected=true; break; }
+        try { probe = await createFixtureMySqlConnection({host:'127.0.0.1', port:databasePort, user, password, database, connectTimeout:1500}); await probe.query('SELECT 1'); connected=true; break; }
         catch { await pause(500); } finally { probe?.destroy(); }
         continue;
       }

@@ -127,14 +127,13 @@ jobs:
           php-version: '8.5'
           extensions: ctype,curl,dom,fileinfo,mbstring,openssl,pdo,pdo_mysql,pdo_pgsql,tokenizer,xml
           tools: composer:2.9.8
-      - uses: actions/setup-python@v5
-        if: matrix.template == 'fastapi'
-        with:
-          python-version: '3.13.3'
       - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
         if: matrix.template == 'fastapi'
         with:
-          version: '0.12.21'
+          version: '0.13.13'
+      - run: uv python install
+        if: matrix.template == 'fastapi'
+        working-directory: modular-fastapi
       - uses: actions/download-artifact@v4
         with:
           name: cli-package
@@ -174,10 +173,12 @@ jobs:
           node-version: 24.15.0
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.13.3'
+          python-version: '3.13'
       - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
         with:
-          version: '0.12.21'
+          version: '0.13.13'
+      - run: uv python install
+        working-directory: modular-fastapi
       - uses: actions/download-artifact@v4
         with:
           name: cli-package
@@ -233,7 +234,7 @@ jobs:
       - uses: actions/setup-python@v5
         if: matrix.template == 'springboot'
         with:
-          python-version: '3.13.3'
+          python-version: '3.13'
       - uses: actions/setup-java@v4
         if: matrix.template == 'springboot'
         with:

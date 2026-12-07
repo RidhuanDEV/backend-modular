@@ -5,6 +5,7 @@ import type { DatabaseProvider } from "../types.js";
 export interface DatabaseTlsOptions {
   readonly mode: "disable" | "verify-full";
   readonly ca?: string;
+  readonly mysqlServerPublicKey?: string;
 }
 
 export type PostgresCheckResult =
@@ -35,7 +36,8 @@ export async function verifyDatabaseConnection(provider: DatabaseProvider, host:
   let connection: Connection | undefined;
   try {
     connection = await createConnection({ host, port, user, password, database, connectTimeout: 2500,
-      ...(tls.mode === "verify-full" ? { ssl: { rejectUnauthorized: true, ...(tls.ca ? { ca: tls.ca } : {}) } } : {}) });
+      ...(tls.mysqlServerPublicKey ? { serverPublicKey: tls.mysqlServerPublicKey } : {}),
+      ...(tls.mode === "verify-full" ? { ssl: { rejectUnauthorized: true, verifyIdentity: true, ...(tls.ca ? { ca: tls.ca } : {}) } } : {}) });
     await connection.query({ sql: "SELECT 1", timeout: 2500 });
     return { status: "connected", message: "MySQL credentials and database verified." };
   } catch (error: unknown) {

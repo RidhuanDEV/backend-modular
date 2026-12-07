@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import pg from "pg";
-import mysql from "mysql2/promise";
+import { createFixtureMySqlConnection } from "./mysql-fixture.mjs";
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 export async function verifyWorkerRetention({
@@ -33,7 +33,7 @@ export async function verifyWorkerRetention({
     database: dbName,
   };
   const connection = isMySQL
-    ? await mysql.createConnection({ ...config, timezone: "Z" })
+    ? await createFixtureMySqlConnection({ ...config, timezone: "Z" })
     : new pg.Client(config);
   // Compose stops the database during cleanup; never let that mask the real failure.
   connection.on("error", (error) => console.error("Fixture database connection closed:", error.code ?? error.message));
@@ -127,7 +127,7 @@ export async function verifyWorkerRetention({
     const trigger = q("atomic_" + randomUUID().replaceAll("-", ""));
     const fail = q("fail_" + randomUUID().replaceAll("-", ""));
     const administrator = isMySQL
-      ? await mysql.createConnection({
+      ? await createFixtureMySqlConnection({
           ...config,
           user: "root",
           password: rootPassword,

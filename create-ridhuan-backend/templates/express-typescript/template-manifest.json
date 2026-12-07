@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-express-typescript-starter-postgre.git",
-    "commit": "10a15f2b7e3d75487a44b3b940157f34f654344a",
+    "commit": "e013ed0b450b399bea808c6e5bedee7c591d3a2a",
     "dirty": false
   },
   "requirements": {
@@ -137,7 +137,7 @@
     "src/scripts/email-worker.ts": "94db7eef495898f284e3182fac0e574d5edbad794a9a4c48e9ed8215c341d68e",
     "src/scripts/generate-crud.ts": "a867cdc17401a313a31026f2e15351fc50ec15447660f2675817e65644aa9554",
     "src/scripts/generate-openapi.ts": "07acf2941df3086633dcfc2601592d7da0f8273217e3703ba75698043b779785",
-    "src/scripts/register-crud.ts": "462a8af57884b7473b4652fe780bb827616aa2979e58056a5cf2cf755ccd1080",
+    "src/scripts/register-crud.ts": "c6a327fd2de84a9ceeda2beefc0cc465f9ba7ced1c0d1f9a4bb360b613d84d50",
     "src/scripts/seed.ts": "d73d0e341e75c47cf6dd96fff4b445d52565422ebd37d4c7ea75f557f2ef600e",
     "src/server.ts": "c8bf84badf495780bdf8c60b5ab3b78f8d131eb73ff34414acc6474f6d5958a5",
     "src/types/express.d.ts": "828843f915f3cedf7037db8e0789a73879046a3cae586a8ae0e4c83fa3d222ba",
@@ -152,8 +152,8 @@
     "tests/health-cors.test.mjs": "0dff8610713f506f9fbc11c4c43a1fb7899db5ce740018505bfbfe24e77dad2a",
     "tests/input-errors.test.mjs": "ca8223651a4dd3ba2a523e59b5d2576aa2749751fdd8035d8f102809bc9f8cc4",
     "tests/notifications.integration.mjs": "69700e6f070c35c140a9366110a55c708e7eb192afd461d6a6ae1eb3058a9092",
-    "tests/openapi-contract.test.mjs": "8ad304b328690b11939f7fa05959299d19b776ce3818e5b451f4c3f048dcb736",
-    "tests/postman-collection.test.mjs": "f6e67fa5f1f90d133bdbbacd3cef87262d3299adc7fba5a273d7f8beb9c4779f",
+    "tests/openapi-contract.test.mjs": "ab9d936c0e4282c23d1448a951e5d546f332945b657d5db80ffac4f47d1c16b5",
+    "tests/postman-collection.test.mjs": "60aa7e28d5471c69ed369edde6673c18fca19b92a5c27a3d20456c522fb5d1af",
     "tests/privilege.integration.mjs": "e0f20a17e4f86e28feb64c9f75dbcd1833ed2c74302f1ca432727821e0e7a336",
     "tests/query-fields.test.mjs": "bdd1a3657a464d7556552a2870edb0d6ea076fb30d253e7b04e12e86ba3a9988",
     "tests/rate-limit.test.mjs": "b3efcfc39d2c7877dee5d29fe4d1da588bc459d437d714f165a5fe7609ad1c70",

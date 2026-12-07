@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-nestjs.git",
-    "commit": "1de8e9c4eedc56ab7d57947f18beb7af1b2b6008",
+    "commit": "52286a49d678ccecfc5b5c7e87ac3eb95ffb43fb",
     "dirty": false
   },
   "requirements": {
@@ -87,7 +87,7 @@
     "src/integration/redis.integration.ts": "d29ff1ee58d20551da82b005bd0a042ff610b030a2636c1b7dfe30622648faca",
     "src/integration/refresh-cookie.integration.ts": "f82827d5bb4c76f3354814487eba4e3d110af8afe9ea73191a994b84eeb7084d",
     "src/integration/s3.integration.ts": "bb832ccc2ae122c235ae20a500b37727b3d1cdb7664d35b38e937851f65d1549",
-    "src/integration/template.integration.ts": "e3cc89e6af96ed0362e8fa7cec60284fc3b15c4f4df58e5b0570c33099976c98",
+    "src/integration/template.integration.ts": "f257952cb3c1643fd6fdc03dd11d04ccab45e4175619faeb82624b74a1f89bf2",
     "src/main.ts": "986b5ada8553ed6ae5d07f2489d8ef8e2a88e7f9b2f99e57b0266c1e947834f6",
     "src/modules/auth/auth.controller.ts": "6ac298417c0d9cb54966b2f4439ae868005949e20a5e656b4b02cb66f9416674",
     "src/modules/auth/auth.module.ts": "11e3f143817d1b39731b28a3cb4cba8cd06cc43bf8a6f9e5248200479854e165",

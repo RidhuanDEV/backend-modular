@@ -3,7 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import pg from "pg";
-import mysql from "mysql2/promise";
+import { createFixtureMySqlConnection } from "./mysql-fixture.mjs";
 
 // Upgrade starts at the LAST released schema, with actual session and notification history.
 export async function verifyHardeningUpgrade({
@@ -25,7 +25,7 @@ export async function verifyHardeningUpgrade({
   const config = { host: "127.0.0.1", port: dbPort, user, password };
   const connect = async (databaseName) => {
     if (isMySQL)
-      return mysql.createConnection({
+      return createFixtureMySqlConnection({
         ...config,
         database: databaseName,
         timezone: "Z",

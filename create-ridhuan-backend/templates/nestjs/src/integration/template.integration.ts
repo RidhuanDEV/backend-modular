@@ -21,6 +21,7 @@ function textField(value: unknown, key: string): string {
   return result as string;
 }
 before(async () => {
+  process.env.RATE_LIMIT_AUTH_MAX = "100";
   const { createApp } = await import("../main");
   app = await createApp();
   prisma = app.get(PrismaService);
@@ -706,6 +707,7 @@ test("system RBAC primitives, last root user, session revocation and file owners
   const memberLogin = await request(app.getHttpServer())
     .post("/api/auth/login")
     .send({ email: member.email, password });
+  assert.equal(memberLogin.status, 200);
   const memberAuth = `Bearer ${textField(field(memberLogin.body, "data"), "token")}`;
   assert.equal(
     (await call("get", `/api/upload/${file.id}`, undefined, memberAuth)).status,
