@@ -36,6 +36,7 @@ const descriptors = {
       "prisma.config.ts",
       "tsconfig.json",
       "eslint.config.js",
+      "postman/api.collection.json",
       "README.md",
       "DEVELOPER-GUIDE.md",
       "docs",
@@ -378,13 +379,24 @@ for (const [id, descriptor] of Object.entries(descriptors)) {
         id,
         databaseProviders: ["postgresql", "mysql"],
         source: {
-          repository: git(source, "remote", "get-url", "origin"),
+          repository: git(
+            root,
+            "config",
+            "--file",
+            "../.gitmodules",
+            "--get",
+            `submodule.${descriptor.source}.url`,
+          ),
           commit,
           dirty,
         },
         requirements,
         identity,
-        files: hashes,
+        files: Object.fromEntries(
+          Object.keys(hashes)
+            .sort()
+            .map((path) => [path, hashes[path]]),
+        ),
       },
       null,
       2,

@@ -5,6 +5,7 @@ import com.example.backend.platform.http.RequestContext;
 import com.example.backend.platform.http.StreamTransport;
 import jakarta.annotation.PreDestroy;
 import jakarta.servlet.http.HttpServletRequest;
+import java.io.IOException;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
@@ -81,15 +82,13 @@ public class NotificationStreams {
       executor.submit(
           () -> {
             try {
-              boolean traced = false;
               // @feature:otel:start
-              traced = true;
               try (var scope = traceContext.makeCurrent()) {
+                // @feature:otel:end
                 streamLoop(context, actor, cursor, start, lifetime, done, connection, emitter);
+                // @feature:otel:start
               }
               // @feature:otel:end
-              if (!traced)
-                streamLoop(context, actor, cursor, start, lifetime, done, connection, emitter);
             } catch (InterruptedException e) {
               Thread.currentThread().interrupt();
             } catch (Exception e) {
@@ -111,7 +110,7 @@ public class NotificationStreams {
   }
 
   private void streamLoop(
-      @Nullable RequestContext context,
+      RequestContext.@Nullable Context context,
       UUID actor,
       @Nullable UUID cursor,
       long start,
@@ -119,7 +118,7 @@ public class NotificationStreams {
       AtomicBoolean done,
       com.example.backend.platform.http.StreamConnection connection,
       SseEmitter emitter)
-      throws Exception {
+      throws IOException, InterruptedException {
     if (context != null) {
       MDC.put("requestId", context.requestId());
       MDC.put("endpointId", context.endpoint().wire());

@@ -1,6 +1,6 @@
 # Dependencies
 
-Runtime resolutions are recorded exactly in `uv.lock`; install with `uv sync --locked`. Python is 3.13; the Docker runtime uses the verified 3.13.12 patch. Update pins/locks intentionally and rerun both provider gates.
+Runtime resolutions are recorded exactly in `uv.lock`. Install with `uv sync --locked`. CI and the Docker image use Python 3.13.18.
 
 | Component | Locked version | Publisher / license | Purpose |
 | --- | --- | --- | --- |

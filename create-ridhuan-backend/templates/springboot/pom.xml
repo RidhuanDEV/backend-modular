@@ -4,6 +4,9 @@
  <description>Native modular Spring Boot backend</description><licenses><license><name>MIT</name><url>https://opensource.org/license/mit</url></license></licenses>
  <properties>
   <java.version>25</java.version>
+  <!-- @feature:otel:start -->
+  <opentelemetry.version>1.67.0</opentelemetry.version>
+  <!-- @feature:otel:end -->
   <!-- @feature:uploads:start -->
   <aws.version>2.38.4</aws.version>
   <!-- @feature:uploads:end -->

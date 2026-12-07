@@ -428,7 +428,7 @@ class SystemsTest {
       UUID member =
           auth.register(new AuthDto.Register("uploader@example.com", "member-password")).id();
       var tokens = auth.login(new AuthDto.Login("uploader@example.com", "member-password"));
-      users.update(member, new com.example.backend.users.UserDto.Update(null, uploader));
+      users.update(member, new com.example.backend.users.UserDto.Update(uploader, null));
       assertThrows(
           RuntimeException.class, () -> auth.refresh(new AuthDto.Refresh(tokens.refreshToken())));
       // Files are readable by their uploader and admin users only.
@@ -450,7 +450,7 @@ class SystemsTest {
           status(
               () ->
                   users.update(
-                      admin, new com.example.backend.users.UserDto.Update(null, userRole))));
+                      admin, new com.example.backend.users.UserDto.Update(userRole, null))));
     } finally {
       org.springframework.security.core.context.SecurityContextHolder.clearContext();
     }
