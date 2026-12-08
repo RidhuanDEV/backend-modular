@@ -4,6 +4,18 @@ All notable changes to **`backend-modular`** and **`create-ridhuan-backend`** ar
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and `create-ridhuan-backend` adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.1] - 2026-12-08
+
+### Added
+
+- All seven backend templates support selecting which optional features to include in a generated project.
+
+### Fixed
+
+- Synchronized the Express, NestJS, Go, ASP.NET Core, FastAPI, Spring Boot, and Laravel snapshots with their updated dependencies and provider fixes.
+- Updated generated FastAPI projects to format stripped feature sections and corrected MySQL connection verification for the updated driver.
+- Fixed Compose acceptance coverage for worker retry timing, SSE admission, SMTP TLS recovery, and fixture port collisions.
+
 ## [1.8.0] - 2026-12-01
 
 ### Security
