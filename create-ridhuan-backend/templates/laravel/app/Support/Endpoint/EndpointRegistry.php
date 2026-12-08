@@ -680,7 +680,7 @@ final class EndpointRegistry
                 $route->whereUuid('id');
             }
             if (str_contains($d->path, '{module}')) {
-                $route->where('module', '[a-z]+');
+                $route->where('module', '[a-z][a-z0-9]*(?:_[a-z][a-z0-9]*)*');
             }
         }
     }

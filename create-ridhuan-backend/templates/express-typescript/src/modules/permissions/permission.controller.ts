@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
+import { validatedInput } from "../../core/middleware/validate.middleware.js";
 import { PermissionService } from "./permission.service.js";
 import {
   requireAuthenticatedUser,
@@ -57,7 +58,11 @@ export class PermissionController {
       const user = requireAuthenticatedUser(req);
       const reqIdStr = req.requestId;
 
-      const data: CreatePermissionDto = createPermissionSchema.parse(req.body);
+      const data: CreatePermissionDto = validatedInput(
+        req,
+        "body",
+        createPermissionSchema,
+      );
       const result = await service.create(data, user, reqIdStr);
       sendCreated(res, result);
     } catch (error) {
@@ -75,7 +80,11 @@ export class PermissionController {
       const user = requireAuthenticatedUser(req);
       const reqIdStr = req.requestId;
 
-      const data: UpdatePermissionDto = updatePermissionSchema.parse(req.body);
+      const data: UpdatePermissionDto = validatedInput(
+        req,
+        "body",
+        updatePermissionSchema,
+      );
       const result = await service.update(id, data, user, reqIdStr);
       sendSuccess(res, { data: result });
     } catch (error) {

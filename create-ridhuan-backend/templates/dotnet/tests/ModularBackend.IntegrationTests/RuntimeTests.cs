@@ -990,10 +990,18 @@ public sealed class RuntimeTests
             b.CheckAsync(RateLimitGroup.Auth, identity, default),
             a.CheckAsync(RateLimitGroup.Auth, identity, default)
         );
-        Assert.AreEqual(2, results.Count(r => r == 200));
-        Assert.AreEqual(1, results.Count(r => r == 429));
+        Assert.AreEqual(2, results.Count(r => r.StatusCode == 200));
+        var limited = results.Single(r => r.StatusCode == 429);
+        Assert.IsTrue(
+            limited.RetryAfter is { } delay
+                && delay > TimeSpan.Zero
+                && delay <= TimeSpan.FromMilliseconds(250)
+        );
         await Task.Delay(300);
-        Assert.AreEqual(200, await b.CheckAsync(RateLimitGroup.Auth, identity, default));
+        Assert.AreEqual(
+            200,
+            (await b.CheckAsync(RateLimitGroup.Auth, identity, default)).StatusCode
+        );
         using var unavailable = new RedisConnection(
             Options.Create(new RedisOptions { ConnectionString = "localhost:1" })
         );
@@ -1002,9 +1010,18 @@ public sealed class RuntimeTests
             unavailable,
             NullLogger<EndpointLimiter>.Instance
         );
-        Assert.AreEqual(503, await down.CheckAsync(RateLimitGroup.Auth, identity, default));
-        Assert.AreEqual(200, await down.CheckAsync(RateLimitGroup.Public, identity, default));
-        Assert.AreEqual(200, await down.CheckAsync(RateLimitGroup.Internal, identity, default));
+        Assert.AreEqual(
+            503,
+            (await down.CheckAsync(RateLimitGroup.Auth, identity, default)).StatusCode
+        );
+        Assert.AreEqual(
+            200,
+            (await down.CheckAsync(RateLimitGroup.Public, identity, default)).StatusCode
+        );
+        Assert.AreEqual(
+            200,
+            (await down.CheckAsync(RateLimitGroup.Internal, identity, default)).StatusCode
+        );
     }
 
     [TestMethod]

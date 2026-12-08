@@ -33,22 +33,29 @@ $application = Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->report(function (Throwable $error): bool {
-            $request = app()->bound('request') ? app('request') : null;
-            $requestId =
-                $request instanceof Request
-                    ? $request->attributes->get('requestId')
-                    : null;
-            $traceId =
-                $request instanceof Request
-                    ? $request->attributes->get('traceId')
-                    : null;
-            // The full exception (message and stack) stays in server logs only.
-            Log::error('request_failed', [
-                'type' => $error::class,
-                'exception' => $error,
-                ...is_string($requestId) ? ['requestId' => $requestId] : [],
-                ...is_string($traceId) ? ['traceId' => $traceId] : [],
-            ]);
+            try {
+                $request = app()->bound('request') ? app('request') : null;
+                $requestId =
+                    $request instanceof Request
+                        ? $request->attributes->get('requestId')
+                        : null;
+                $traceId =
+                    $request instanceof Request
+                        ? $request->attributes->get('traceId')
+                        : null;
+                Log::error('request_failed', [
+                    'type' => $error::class,
+                    'exception' => $error,
+                    ...is_string($requestId) ? ['requestId' => $requestId] : [],
+                    ...is_string($traceId) ? ['traceId' => $traceId] : [],
+                ]);
+            } catch (Throwable) {
+                try {
+                    error_log('request_failed (structured logger unavailable)');
+                } catch (Throwable) {
+                    // The reporting path must preserve the original error.
+                }
+            }
 
             return false;
         });

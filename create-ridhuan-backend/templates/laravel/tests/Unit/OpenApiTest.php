@@ -6,10 +6,43 @@ namespace Tests\Unit;
 
 use App\Modules\System\Http\DocsController;
 use App\Support\Observability\OpenApi;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\TestCase;
 
 final class OpenApiTest extends TestCase
 {
+    public function test_documentation_route_accepts_generated_module_slugs(): void
+    {
+        $routes = Route::getRoutes();
+        foreach (['invoice', 'payment_history', 'report2_f_a'] as $slug) {
+            $route = $routes->match(
+                Request::create('/docs/specs/' . $slug . '.json'),
+            );
+            self::assertSame($slug, $route->parameter('module'));
+        }
+        foreach (
+            [
+                'Payment_history',
+                'payment-history',
+                'payment__history',
+                '2payment',
+                'payment_',
+            ]
+            as $slug
+        ) {
+            try {
+                $routes->match(
+                    Request::create('/docs/specs/' . $slug . '.json'),
+                );
+                self::fail('Invalid documentation route slug: ' . $slug);
+            } catch (NotFoundHttpException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
     public function test_operations_document_only_errors_their_pipeline_returns(): void
     {
         $paths = app(OpenApi::class)->generate()['paths'];

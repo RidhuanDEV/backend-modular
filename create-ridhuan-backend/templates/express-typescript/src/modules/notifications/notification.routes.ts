@@ -1,4 +1,5 @@
 import type { Express, Request, Response, NextFunction } from "express";
+import { validatedInput } from "../../core/middleware/validate.middleware.js";
 import { mountEndpoint } from "../../core/http/mount-endpoint.js";
 import {
   requireAuthenticatedUser,
@@ -21,7 +22,7 @@ async function create(
     sendCreated(
       res,
       await service.create(
-        createNotification.parse(req.body),
+        validatedInput(req, "body", createNotification),
         requireAuthenticatedUser(req).id,
         req.requestId,
       ),

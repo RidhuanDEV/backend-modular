@@ -4,6 +4,17 @@ All notable changes to **`backend-modular`** and **`create-ridhuan-backend`** ar
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and `create-ridhuan-backend` adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.3] - 2026-12-08
+
+### Fixed
+
+- Apply current uploader or root authorization on each Go and ASP.NET Core upload metadata request.
+- Validate JSON media types in Go and report retry timing from the active rate limiter in ASP.NET Core.
+- Validate Express request input once, keep cache failures free of request data, apply retry jitter in both Node.js workers, and reject invalid calendar dates in NestJS.
+- Apply FastAPI security headers to disabled documentation and rate-limit responses.
+- Create private dotenv files in the native Spring Boot and Laravel initializers and roll back generated module files after handled write failures.
+- Serve Laravel OpenAPI documents for generated multiword module names and retain a safe fallback log during bootstrap failures.
+
 ## [1.8.2] - 2026-12-08
 
 ### Changed

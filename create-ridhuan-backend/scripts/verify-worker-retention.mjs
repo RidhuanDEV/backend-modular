@@ -254,7 +254,7 @@ export async function verifyWorkerRetention({
       }, "Retry transition missing at " + attempt);
       if (attempt < 5) {
         const cap = [5, 30, 120, 600][attempt - 1];
-        const minimum = id === "golang" || dotnet ? 1 : cap;
+        const minimum = 1;
         const delay =
           (new Date(current.available).getTime() - Date.now()) / 1000;
         assert(

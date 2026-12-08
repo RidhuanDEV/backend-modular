@@ -159,6 +159,26 @@ test("UTC and IANA time zones represent the same instant", () => {
     /08:00:00/,
   );
   assert.throws(() => time.parseInstant("2026-09-29T00:00:00"));
+  for (const value of [
+    "2025-02-29T12:00:00Z",
+    "2024-02-30T12:00:00+07:00",
+    "2024-04-31T12:00:00-03:00",
+    "2024-01-01T24:00:00Z",
+    "2024-13-01T00:00:00Z",
+    "2024-01-01T00:00:00+07:60",
+  ]) {
+    assert.throws(() => time.parseInstant(value), {
+      message: "Invalid instant",
+    });
+  }
+  for (const [value, expected] of [
+    ["2024-02-29T02:00:00+07:00", "2024-02-28T19:00:00.000Z"],
+    ["2000-02-29T23:30:00-03:00", "2000-03-01T02:30:00.000Z"],
+    ["0004-02-29T00:00:00Z", "0004-02-29T00:00:00.000Z"],
+  ]) {
+    if (value === undefined) throw new Error("Missing test input");
+    assert.equal(time.isoUtc(time.parseInstant(value)), expected);
+  }
   assert.throws(() => time.formatInZone(instant, "Mars/Olympus"));
 });
 

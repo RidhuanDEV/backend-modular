@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-laravel.git",
-    "commit": "725939004668b20076694e66a5bbf8767a7844bf",
+    "commit": "adabeba81b3deb6ce16787dbdde38b9dbf64de5e",
     "dirty": false
   },
   "requirements": {
@@ -41,11 +41,12 @@
     "README.md": "b683b74f3386a7bba42437ea03ad186991628a697de41f4d23fdb698dd9c333f",
     "SECURITY.md": "7f49ca56f3938da7a241a5784b1ab698ebc9927c5c20b8fe9908ca3eaf2a4b31",
     "app/Console/Commands/BackendCleanup.php": "d599e2c80d46f2d7cc526688e44921c29d4b2b08172dd71949f1e74bab8b3c7b",
-    "app/Console/Commands/BackendInitialize.php": "ac936f061029cb47b63ade23f1e75f0e0236b482d4417075d71810778b96ce82",
+    "app/Console/Commands/BackendInitialize.php": "af59cc781bc48d2bf9b6d21805baebc039c0ff6a70bb11634955e9b1b2bb185e",
     "app/Console/Commands/BackendMigrate.php": "b49d2c928bd346937fc8a27a5e0ca648d9b4eaef1dbd4c82b6d0ddb4546d8123",
     "app/Console/Commands/BackendReady.php": "405779bfad15015ed58caccf0540f38c7d8ada49b9b4c438d767e74508faf822",
     "app/Console/Commands/BackendSeed.php": "32bdd55aec979c861de28b5582763fbf65d18fc01619c9d04e3499302eca80f8",
-    "app/Console/Commands/MakeBackendModule.php": "5bde6a2fc2987018969913739ac5b8370ee39a552933e567f8614dc2ff74ccb5",
+    "app/Console/Commands/MakeBackendModule.php": "19ed3b0bb98a4ed91d8021e013d544b415bbaf41b9c2893052873a829eaea25b",
+    "app/Console/Commands/ModuleFiles.php": "8ad0149cc36d4284a8ad7e486344f10d249522173ec7fd8f80b344996f6ee8a8",
     "app/Console/Commands/NotificationDeliver.php": "005de2d5a9e3cb3b35ddf2e252baff07f01ebd42b1bec97d36e2bcaaf8409820",
     "app/Console/Commands/NotificationsWork.php": "28043382be7e90fb37923afffaaed82135d8dcd81104250537fcb9d6932d6800",
     "app/Console/Commands/OpenApiExport.php": "cdfa00ce5ac473eb114796eb84efd5b93ddc96f7ae332f9b629fa32599c25c31",
@@ -124,7 +125,8 @@
     "app/Support/Config/Settings.php": "375ca4b990a932b9226503224c1d053b8cd881df4445a7b3c9f247831e8056a0",
     "app/Support/Endpoint/EndpointDefinition.php": "837b19e077c5fdc9f64950b6f6d2b6617b740e2b8dbf1c4ff4a4c2fb08c8dbee",
     "app/Support/Endpoint/EndpointId.php": "a0058b46487508e54a93ac699d3e5ee71c7fd912f1fe346eaa98c7f7b84b5225",
-    "app/Support/Endpoint/EndpointRegistry.php": "4b5bc6b076b1563507b339fc686ff01ea2d58e4d30d6bbc439c5491b17ae9f5c",
+    "app/Support/Endpoint/EndpointRegistry.php": "6111b381f14167c078abc04e4a3758b1241175e04a91f46704ef6d907a430790",
+    "app/Support/Filesystem/NewFile.php": "6433a9d3a9abf5d752ee917b70ba608162a1af65ffe9ca2239298d1d14532230",
     "app/Support/Http/Api.php": "faa9ef31ce0300e06411aedba06c8d55f8a11d4a2a28367dec82d9c251e7b819",
     "app/Support/Http/ApiException.php": "621fc5e5311b4acea3dae906a6852131bf1efa487c2e51425bb93c7e5fdfcca7",
     "app/Support/Http/BackendRequest.php": "be6a3733eba86988efebd34aeccbdb6c65f65a05e9ee6499dca97916b2c5d40b",
@@ -140,7 +142,7 @@
     "app/Support/Observability/TelemetryScope.php": "541b184f9d4dc42c049c7d98b884f3dd8d557c51b766593d4b912f0b6fa933d4",
     "app/Support/Time/Clock.php": "9dfe405c2c86ee8c105a605faffb471dccf9fc2c09597e080912e7378a6d37a5",
     "artisan": "cd03ebc50cd3df4462f0f984d1a601817b80d0abdabb5f15f13326d54e33aece",
-    "bootstrap/app.php": "490aca3d98f1e03e75771f40df4381360f59078df1acd1772f9642cdf5cd3088",
+    "bootstrap/app.php": "e4fa2832a1a5c2288652d729c5da83c1f7f7294e24daa2a7e87fedb12760aadb",
     "bootstrap/cache/gitignore.template": "240a3e0d37d2e86b614063f5347eb02d4f99ca6c254de6b82871ff8d95532a7d",
     "bootstrap/providers.php": "e9fd2ee19d831898deea3d46fab5e35369f8cca140f7809aee30ef6080c7f852",
     "compose.mysql.yaml": "f5996f14c94014ec74ddd72253bb6fe4c0767bef79538df0c21bdd2763f8032d",
@@ -220,7 +222,8 @@
     "tests/Integration/InfrastructureTest.php": "06fe0097b333a6faff033a1dece68b8a854dbc1c2ab52fc6626d40f3d802fec2",
     "tests/Integration/ProcessTest.php": "f0c1177911681398fc1c53e047e8d29817333ce30d699b8ca6c89e37030919a8",
     "tests/TestCase.php": "1cdd2af8e86d6edbfad0d36d61b9708d208831a30b18b4d02e566fc1bbcb19df",
-    "tests/Unit/BoundaryTest.php": "6236e8dcd1932b796f9f50e8d91bfb3ce6464dc551e79f6be7ddccf09ef9e544",
-    "tests/Unit/OpenApiTest.php": "b8589aada29ae6524bd5e2e3a5c47f28894b339b422638ac64e12ab925631a68"
+    "tests/Unit/BoundaryTest.php": "b39ecc9e1242e47ec5c98e08bfef36f429b554b5d6f27045db863fdaee02ac5e",
+    "tests/Unit/ModuleFilesTest.php": "0bc9f1a93c0bcc05ceb98c6a23fa116c686854928509977834489784ded3bfd4",
+    "tests/Unit/OpenApiTest.php": "11e714ed831dc0418bf81b72d96c22154ef3f5564c34daa0c9abb34972a177ab"
   }
 }

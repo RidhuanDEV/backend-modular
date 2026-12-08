@@ -181,7 +181,11 @@ def test_live_cors_validation_and_login_limiter() -> None:
             assert (await client.get("/live")).status_code == 200
             # @feature:auth:start
             assert (await client.post("/api/auth/login", json={})).status_code == 400
-            assert (await client.post("/api/auth/login", json={})).status_code == 429
+            limited = await client.post("/api/auth/login", json={})
+            assert limited.status_code == 429
+            assert limited.headers["x-content-type-options"] == "nosniff"
+            assert limited.headers["x-frame-options"] == "DENY"
+            assert limited.headers["x-request-id"]
             # @feature:auth:end
 
     run(check())
@@ -443,6 +447,25 @@ def test_security_headers_and_production_settings_hardening() -> None:
             assert "https://cdn.jsdelivr.net" in docs_csp
 
     run(check())
+
+    async def check_disabled_docs() -> None:
+        app = create_app(settings().model_copy(update={"docs_enabled": False}))
+        request_id = "11111111-1111-4111-8111-111111111111"
+        async with (
+            app.router.lifespan_context(app),
+            httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://fixture"
+            ) as client,
+        ):
+            docs = await client.get("/docs", headers={"X-Request-ID": request_id})
+            assert docs.status_code == 404
+            assert docs.headers["x-request-id"] == request_id
+            assert docs.headers["x-frame-options"] == "DENY"
+            assert docs.headers["content-security-policy"].startswith(
+                "default-src 'none'"
+            )
+
+    run(check_disabled_docs())
     # @feature:auth:start
     with pytest.raises(ValidationError):
         Settings(

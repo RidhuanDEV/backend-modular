@@ -24,11 +24,7 @@ public sealed class BackendService(
     // @feature:audit:start
     ,
     IAuditFailureReporter auditFailures
-    // @feature:audit:end
-    // @feature:auth && redis:start
-    ,
-    ICacheInvalidation invalidation
-// @feature:auth && redis:end
+// @feature:audit:end
 )
 {
     // @feature:auth:start
@@ -166,10 +162,6 @@ public sealed class BackendService(
             await store.RollbackAsync(CancellationToken.None);
             throw;
         }
-        // @feature:redis:start
-        if (invalidateCache)
-            await invalidation.InvalidateAsync(CancellationToken.None);
-        // @feature:redis:end
         // @feature:audit:start
         if (ctx.Audit == AuditMode.Optional)
             await OptionalAuditAsync(Audit(ctx, behavior, result.Id, result.Before, result.After));
@@ -1055,12 +1047,14 @@ public sealed class BackendService(
     // Only the uploader and root users may read a file; others get 404 so existence is not revealed.
     public async Task<FileResult> FileAsync(Guid id, OperationContext ctx, CancellationToken ct)
     {
+        if (ctx.Actor is null)
+            throw new ApiException(404, "File not found");
         var file = await store.FileAsync(id, ct);
         var isRoot = false;
         // @feature:rbac:start
         isRoot = await IsRootAsync(ctx.Actor, ct);
         // @feature:rbac:end
-        if (file is null || (file.UploaderId != ctx.Actor?.Id && !isRoot))
+        if (file is null || (file.UploaderId != ctx.Actor.Id && !isRoot))
             throw new ApiException(404, "File not found");
         return MapFile(file);
     }

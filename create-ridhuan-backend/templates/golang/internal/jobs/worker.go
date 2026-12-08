@@ -7,6 +7,7 @@ import (
 	"github.com/RidhuanDEV/golang-backend/internal/config"
 	"github.com/RidhuanDEV/golang-backend/internal/db"
 	"github.com/RidhuanDEV/golang-backend/internal/db/sqlc"
+	"github.com/RidhuanDEV/golang-backend/internal/timeutil"
 	// @feature:otel:start
 	"github.com/RidhuanDEV/golang-backend/internal/telemetry"
 	// @feature:otel:end
@@ -47,7 +48,7 @@ type Worker struct {
 func (w *Worker) claim(ctx context.Context) (*sqlc.EmailJob, error) {
 	var out *sqlc.EmailJob
 	err := w.Pool.Transaction(ctx, func(q sqlc.Querier) error {
-		now := time.Now().UTC()
+		now := timeutil.Now()
 		job, err := q.ClaimableEmail(ctx, instant(now))
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil
@@ -121,7 +122,7 @@ func (w *Worker) deliver(ctx context.Context, job sqlc.EmailJob) error {
 		if err != nil {
 			return err
 		}
-		now := time.Now().UTC()
+		now := timeutil.Now()
 		if current.Status != "PROCESSING" || current.LeaseID == nil || job.LeaseID == nil || *current.LeaseID != *job.LeaseID || !current.LeaseUntil.Time.After(now) {
 			return nil
 		}

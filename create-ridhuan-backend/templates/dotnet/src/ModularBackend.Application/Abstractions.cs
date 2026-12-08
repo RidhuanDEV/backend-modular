@@ -113,14 +113,6 @@ public interface IObjectStorage
 
 // @feature:uploads:end
 
-// @feature:redis:start
-public interface ICacheInvalidation
-{
-    Task InvalidateAsync(CancellationToken ct);
-}
-
-// @feature:redis:end
-
 // @feature:notifications:start
 public interface INotificationStore
 {

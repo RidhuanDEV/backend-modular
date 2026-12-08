@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using ModularBackend.Api.Endpoints;
+using ModularBackend.Application;
 using ModularBackend.Tests;
 
 namespace ModularBackend.ContractTests;
@@ -10,6 +11,47 @@ namespace ModularBackend.ContractTests;
 [TestClass]
 public sealed class HttpContractTests
 {
+    [TestMethod]
+    public async Task RateLimitedResponseUsesConfiguredWindow()
+    {
+        await using var host = new TestHost(
+            new Dictionary<string, string?>
+            {
+                ["Rate:Store"] = "memory",
+                ["Rate:Public:Max"] = "1",
+                ["Rate:Public:WindowMs"] = "7000",
+            }
+        );
+        using var client = host.CreateClient();
+        using var initial = await client.GetAsync("/docs/openapi.json");
+        Assert.AreEqual(HttpStatusCode.OK, initial.StatusCode);
+        using var limited = await client.GetAsync("/docs/openapi.json");
+        Assert.AreEqual(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        Assert.IsTrue(
+            limited.Headers.RetryAfter?.Delta is { } delay
+                && delay >= TimeSpan.FromSeconds(1)
+                && delay <= TimeSpan.FromSeconds(7)
+        );
+    }
+
+    // @feature:uploads:start
+    [TestMethod]
+    public void UploadMetadataCannotEnableCache()
+    {
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["ENDPOINT_POLICIES_JSON"] = """{"upload.get":{"cache":"read"}}""",
+                }
+            )
+            .Build();
+        var registry = new EndpointRegistry(config);
+        Assert.AreEqual(CacheMode.Off, registry.Policies[EndpointId.UploadGet].Cache);
+    }
+
+    // @feature:uploads:end
+
     // @feature:auth:start
     [TestMethod]
     public async Task DocumentsUserListQueryAsWireNamesWithDefaults()
@@ -314,7 +356,10 @@ public sealed class HttpContractTests
             // @feature:audit:end
             Assert.AreEqual(row[7].GetString(), expected.RateLimit.ToString().ToLowerInvariant());
             // @feature:redis:start
-            Assert.AreEqual(row[8].GetString(), expected.Cache.ToString().ToLowerInvariant());
+            Assert.AreEqual(
+                wireId == "upload.get" ? "off" : row[8].GetString(),
+                expected.Cache.ToString().ToLowerInvariant()
+            );
             // @feature:redis:end
             Assert.AreEqual(row[9].GetInt32(), expected.Status);
         }

@@ -2,7 +2,6 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using ModularBackend.Application;
 using ModularBackend.Infrastructure.Configuration;
 // @feature:otel:start
 using ModularBackend.Infrastructure.Observability;
@@ -37,7 +36,7 @@ public sealed class ResponseCache(
     BackendDbContext db,
     IOptions<CacheOptions> options,
     ILogger<ResponseCache> logger
-) : ICacheInvalidation
+)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -105,6 +104,4 @@ public sealed class ResponseCache(
             }
         return fresh;
     }
-
-    public Task InvalidateAsync(CancellationToken ct) => Task.CompletedTask;
 }

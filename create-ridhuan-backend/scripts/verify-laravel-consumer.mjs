@@ -14,7 +14,7 @@ const results = [];
 const cancellation = new AbortController();
 const runtime = process.argv.includes('--runtime') || process.env.CLI_RUNTIME_TEST === 'true';
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => cancellation.abort());
-const inventory = ['artifact-install', 'generation', 'locked-install', 'build', 'larastan', 'unit', 'generator', 'generated-build', 'generated-analysis', 'generated-unit', 'archive-provenance', ...(runtime ? ['native-runtime', 'native-manual-generated-http'] : [])];
+const inventory = ['artifact-install', 'generation', 'locked-install', 'build', 'larastan', 'unit', 'generator', 'generator-multiword', 'generated-module-spec', 'generated-build', 'generated-analysis', 'generated-unit', 'archive-provenance', ...(runtime ? ['native-runtime', 'native-manual-generated-http'] : [])];
 await writeFile(join(logs, 'inventory.json'), JSON.stringify({ provider, cases: inventory, timeoutMs: 1200000, cleanup: 'owned temp project only; no global Docker resources' }, null, 2));
 async function gate(id, name, args, cwd = project) {
   if (cancellation.signal.aborted) throw new Error('Consumer interrupted');
@@ -43,6 +43,21 @@ try {
   assert(await gate('locked-install', 'composer', ['install', '--no-interaction', '--prefer-dist']), 'Install prerequisite failed');
   await gate('build', 'composer', ['build']); await gate('larastan', 'composer', ['analyse']); await gate('unit', 'php', ['vendor/bin/phpunit', '--testsuite', 'Unit']);
   if (await gate('generator', 'php', ['artisan', 'make:backend-module', 'Invoice'])) {
+    if (await gate('generator-multiword', 'php', ['artisan', 'make:backend-module', 'PaymentHistory'])) {
+      await gate('generated-module-spec', 'php', ['-r', String.raw`
+        require 'vendor/autoload.php';
+        $app = require 'bootstrap/app.php';
+        $kernel = $app->make(\Illuminate\Contracts\Http\Kernel::class);
+        $request = \Illuminate\Http\Request::create('/docs/specs/payment_history.json');
+        $response = $kernel->handle($request);
+        $kernel->terminate($request, $response);
+        $spec = json_decode((string) $response->getContent(), true);
+        if ($response->getStatusCode() !== 200 || !isset($spec['paths']['/api/payment_histories']['get'])) {
+            fwrite(STDERR, 'Generated multiword module spec HTTP status: ' . $response->getStatusCode() . PHP_EOL);
+            exit(1);
+        }
+      `]);
+    }
     await gate('generated-build', 'composer', ['build']); await gate('generated-analysis', 'composer', ['analyse']); await gate('generated-unit', 'php', ['vendor/bin/phpunit', '--testsuite', 'Unit']);
     const spec = JSON.parse(await readFile(join(project, 'storage/app/openapi.json'), 'utf8')); assert(spec.paths['/api/invoices'], 'Generated native route absent from OpenAPI');
   }

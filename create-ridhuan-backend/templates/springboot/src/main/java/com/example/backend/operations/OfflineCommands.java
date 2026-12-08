@@ -1,6 +1,7 @@
 package com.example.backend.operations;
 
 import com.example.backend.BackendApplication;
+import java.io.IOException;
 import java.nio.file.*;
 import java.security.SecureRandom;
 import java.util.*;
@@ -28,24 +29,29 @@ public final class OfflineCommands {
   public static boolean run(String[] args) throws Exception {
     String mode = mode(args);
     if (mode.equals("initialize")) {
-      initialize(args);
+      initialize(Path.of("."), args);
       return true;
     }
     if (mode.equals("generate-module")) {
-      generate(args);
+      Path root = Path.of(".").toRealPath();
+      var files = new ModuleFiles(root);
+      try (var lock = files.lock()) {
+        generate(root, args, files);
+      }
       return true;
     }
     return false;
   }
 
-  private static void initialize(String[] args) throws Exception {
+  static void initialize(Path root, String[] args) throws IOException {
     String provider = option(args, "db.provider", "postgresql");
     if (!Set.of("postgresql", "mysql").contains(provider))
       throw new IllegalArgumentException("Invalid DB_PROVIDER");
     int port = Integer.parseInt(option(args, "port", "8080"));
     if (port < 1 || port > 65535) throw new IllegalArgumentException("Invalid PORT");
     String source =
-        Files.readString(Path.of(provider.equals("mysql") ? ".env.mysql.example" : ".env.example"));
+        Files.readString(
+            root.resolve(provider.equals("mysql") ? ".env.mysql.example" : ".env.example"));
     String dbPassword = secret(24);
     Map<String, String> values =
         Map.of(
@@ -69,7 +75,7 @@ public final class OfflineCommands {
       source =
           source.replaceAll(
               "(?m)^" + entry.getKey() + "=.*$", entry.getKey() + "=" + entry.getValue());
-    Files.writeString(Path.of(".env"), source, StandardOpenOption.CREATE_NEW);
+    ModuleFiles.createPrivate(root.resolve(".env"), source);
     System.out.println(
         "Created .env; inspect it locally before migration. No database changes performed.");
   }
@@ -80,7 +86,7 @@ public final class OfflineCommands {
     return Base64.getUrlEncoder().withoutPadding().encodeToString(value);
   }
 
-  private static void generate(String[] args) throws Exception {
+  static void generate(Path root, String[] args, ModuleFiles files) throws IOException {
     String name = option(args, "module.name", "");
     if (!name.matches("[A-Z][A-Za-z0-9]{0,48}")
         || Set.of(
@@ -100,14 +106,16 @@ public final class OfflineCommands {
     String route = feature + "s";
     String enumeration = name.replaceAll("([a-z])([A-Z])", "$1_$2").toUpperCase(Locale.ROOT);
     String base = BackendApplication.class.getPackageName();
-    Path root = Path.of("").toAbsolutePath().normalize();
     String packagePath = base.replace('.', '/');
     Path source = root.resolve("src/main/java/" + packagePath + "/" + feature);
     Path enumFile =
         root.resolve("src/main/java/" + packagePath + "/platform/endpoint/EndpointId.java");
     Path registryFile = root.resolve("src/main/resources/contracts/endpoints.json");
+    Path publicRegistryFile = root.resolve("contracts/endpoints.json");
     var mapper = JsonMapper.builder().build();
-    ObjectNode manifest = (ObjectNode) mapper.readTree(Files.readString(registryFile));
+    String registryText = files.read(registryFile);
+    String publicRegistryText = files.read(publicRegistryFile);
+    ObjectNode manifest = (ObjectNode) mapper.readTree(registryText);
     ArrayNode operations = (ArrayNode) manifest.get("operations");
     for (var operation : operations)
       if (operation.get("module").asText().equals(feature))
@@ -132,7 +140,7 @@ public final class OfflineCommands {
               .replace("__ROUTE__", route)
               .replace("__ENUM__", enumeration));
     }
-    String enumText = Files.readString(enumFile);
+    String enumText = files.read(enumFile);
     int enumEnd = enumText.indexOf("private final String wire;");
     int separator = enumText.lastIndexOf(';', enumEnd);
     List<String> constants = new ArrayList<>();
@@ -176,7 +184,7 @@ public final class OfflineCommands {
     for (String provider : List.of("postgresql", "mysql")) {
       Path migrations = root.resolve("src/main/resources/db/migration/" + provider);
       int next;
-      try (var list = Files.list(migrations)) {
+      try (var list = Files.list(files.checked(migrations))) {
         next =
             list.map(p -> p.getFileName().toString())
                     .filter(p -> p.matches("V[0-9]+__.*"))
@@ -207,18 +215,13 @@ public final class OfflineCommands {
               + route
               + "',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);\n");
     }
-    for (Path path : output.keySet()) {
-      if (!path.normalize().startsWith(root) || Files.exists(path))
-        throw new IllegalArgumentException("Generator refuses overwrite");
-    }
-    for (var entry : output.entrySet()) {
-      Files.createDirectories(entry.getKey().getParent());
-      Files.writeString(entry.getKey(), entry.getValue(), StandardOpenOption.CREATE_NEW);
-    }
-    Files.writeString(enumFile, newEnum);
     String json = mapper.writerWithDefaultPrettyPrinter().writeValueAsString(manifest) + "\n";
-    Files.writeString(registryFile, json);
-    Files.writeString(root.resolve("contracts/endpoints.json"), json);
+    files.commit(
+        output,
+        List.of(
+            new ModuleFiles.Replacement(enumFile, enumText, newEnum),
+            new ModuleFiles.Replacement(registryFile, registryText, json),
+            new ModuleFiles.Replacement(publicRegistryFile, publicRegistryText, json)));
     System.out.println(
         "Generated "
             + name

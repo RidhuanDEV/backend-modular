@@ -4,6 +4,7 @@ import (
 	"context"
 	// @feature:auth || email-worker || audit:start
 	"database/sql"
+	"github.com/RidhuanDEV/golang-backend/internal/timeutil"
 	// @feature:auth || email-worker || audit:end
 	"fmt"
 	"github.com/RidhuanDEV/golang-backend/internal/config"
@@ -29,7 +30,7 @@ func Cleanup(ctx context.Context, pool db.Connection, c config.Operations, apply
 	// @feature:otel:end
 	var familyCount, emailCount, logCount int64
 	// @feature:auth || email-worker || audit:start
-	now := time.Now().UTC()
+	now := timeutil.Now()
 	// @feature:auth || email-worker || audit:end
 	err := pool.Transaction(ctx, func(q sqlc.Querier) error {
 		_ = q

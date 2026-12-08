@@ -12,8 +12,22 @@ export class TimeService {
   parseInstant(value: string): Date {
     if (!/(?:Z|[+-]\d{2}:\d{2})$/.test(value))
       throw new BadRequestException("Instant must include a time zone offset");
+    const calendar = /^([+-]\d{6}|\d{4})-(\d{2})-(\d{2})T(\d{2}):/i.exec(value);
+    if (!calendar) throw new BadRequestException("Invalid instant");
+    const [, yearText, monthText, dayText, hourText] = calendar;
+    const year = Number(yearText);
+    const month = Number(monthText);
+    const day = Number(dayText);
+    const localDate = new Date(0);
+    localDate.setUTCFullYear(year, month - 1, day);
     const parsed = new Date(value);
-    if (Number.isNaN(parsed.getTime()))
+    if (
+      localDate.getUTCFullYear() !== year ||
+      localDate.getUTCMonth() !== month - 1 ||
+      localDate.getUTCDate() !== day ||
+      Number(hourText) > 23 ||
+      Number.isNaN(parsed.getTime())
+    )
       throw new BadRequestException("Invalid instant");
     return parsed;
   }

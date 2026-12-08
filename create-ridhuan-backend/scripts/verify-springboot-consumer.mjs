@@ -31,7 +31,7 @@ try{
  const registry=JSON.parse(await readFile(join(project,"contracts/endpoints.json"),"utf8"));assert.equal(registry.operations.length,38);
  const invalid=run("invalid-java-package","node",[join(scratch,"node_modules/create-ridhuan-backend/dist/bin/index.js"),"invalid","--template","springboot","--java-package","com.class.bad","--yes","--no-install"],scratch);assert.notEqual(invalid.status,0);results.pop();
  // Independent unit and formatting checks collect even when another fails.
- run("native-unit","mvnw",["-B","-Dtest=CoreTest,StorageScopeTest,StreamConnectionTest","test"]);
+ run("native-unit","mvnw",["-B","-Dtest=CoreTest,StorageScopeTest,StreamConnectionTest,OfflineCommandsTest","test"]);
  requirePass(run("format-generated","mvnw",["-B","spotless:apply"]));run("format-check","mvnw",["-B","spotless:check"]);
  if(process.env.CLI_RUNTIME_TEST==="true"){
   const previous=process.env.SPRING_SCENARIOS;

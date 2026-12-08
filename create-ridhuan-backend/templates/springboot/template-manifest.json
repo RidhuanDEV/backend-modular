@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-springboot.git",
-    "commit": "45badde2a332a9631e7dca2afa8e3ac5a3ec2976",
+    "commit": "49796c49b409b1a9439bd61c16184800461d44d0",
     "dirty": false
   },
   "requirements": {
@@ -26,7 +26,7 @@
     "DEPENDENCIES.md": "1c7b85cd7c5de8bdc7f4e5783564af91ce8e420a674a7ba4c84c2f9bea594751",
     "Dockerfile": "dc5bf46ced385c994f2d056ac1bc362e0b2d185a0ee0ac230cd2fb485f6187c5",
     "LICENSE": "ddfe898146ca7cb8acb2caf6f202b555e911cd4be97d76078f817687b8850fc4",
-    "README.md": "35822a24b89631cd6445027be64124f91cb1c5c51d4a1033eb4a18a0f9537b92",
+    "README.md": "1ff1fa390163be9f2f0aa1827b8811b6ba9ff89b08b5df599e5fb49fe21b5da4",
     "SECURITY.md": "9d95c1c0c8e02f452d5c3a382ebdd8430e5bcc0bbb5e39a4963b93e01ffed75c",
     "compose.mysql.yaml": "ebd5d08d203f0d8ae63b6185da89af51e74dbbfce26639f31182d4aab98d4935",
     "compose.override.yaml.example": "cf7df28b07783b9ecb5279ce365b01edd55bbad82476685b9787bab2fdf62072",
@@ -76,7 +76,8 @@
     "src/main/java/com/example/backend/operations/CleanupService.java": "e82dda2f71bafcef8085b000eaccf80e1dd5d7363caf711f80d331f97d36039e",
     "src/main/java/com/example/backend/operations/Commands.java": "e19b2e22743b33d61d56e479c4109ce74bd88ee2ca8aac9c77a83d37191dd99b",
     "src/main/java/com/example/backend/operations/DocsController.java": "a838ec9e3d5e850bface7228a475e5c8e0e4fda4f0544fbc24ed1794374c4b47",
-    "src/main/java/com/example/backend/operations/OfflineCommands.java": "98234c0fa15ecc40d663df07f95a198ebacd56940b40569e33f39366c987ad1a",
+    "src/main/java/com/example/backend/operations/ModuleFiles.java": "1d09530cb1066b742e0bf931a0fccaea83dd81f9dab8fc2aed5c32b462d25f7d",
+    "src/main/java/com/example/backend/operations/OfflineCommands.java": "470f7426265c879cece47d280a80f4171bc36cdf4da789ab9d948c7074f4b6ea",
     "src/main/java/com/example/backend/operations/SeedService.java": "a23f53fe24d35dc202d8d9152690e930ccf0e7ad62e52181234e72dcc2e73d97",
     "src/main/java/com/example/backend/operations/SystemController.java": "8f15023fb79e0caca4abe490bb87e9f343f20b8f47fe5f70692b3056cefc91f7",
     "src/main/java/com/example/backend/operations/package-info.java": "206e9d35d4d3fbbf6e78cb504678e3236738d9a360022ae11a54ecff5ffe4f21",
@@ -167,6 +168,7 @@
     "src/test/java/com/example/backend/SchemaTest.java": "2e7a982dc663cc6c0cf09e348651d3f44c47307ab42053b1d1c3a3830a5161bb",
     "src/test/java/com/example/backend/SystemsTest.java": "b895bbec9c42fc8dbdadab5cd18f7d7580b1daf7214d12220be097db43ee2478",
     "src/test/java/com/example/backend/config/OpenApiConfigurationTest.java": "eecab0fd1d928c7e0d6606215bf059784bf3257be1f7578d145944f9b59cdc15",
+    "src/test/java/com/example/backend/operations/OfflineCommandsTest.java": "699c1cac1aaa65ec290aa8588ef906253fec9789e3eedb6e49441a3ae026cb13",
     "src/test/java/com/example/backend/platform/http/StreamConnectionTest.java": "bb1aeed69b8c855c8599430ee2483d7f09dd5e9f65b212a1aeb9c41779e1b707",
     "src/test/java/com/example/backend/platform/storage/StorageScopeTest.java": "e58f40c5cdf0dc6a9b807837ea67c68d862c1e31c0bd1947f83a735fc16f980d",
     "template-features.json": "3c8220041ff8e4f8ae7c397223759b5395f7601887e34115b85f754b713511e1"

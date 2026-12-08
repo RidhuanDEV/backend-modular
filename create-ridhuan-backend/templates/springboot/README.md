@@ -65,7 +65,7 @@ Provider selection does not convert existing data. Never apply one framework's m
 
 ## Docker quick start
 
-For a fresh source checkout, copy `.env.example` (or `.env.mysql.example` for MySQL) to `.env` and fill in the secrets described above. If the CLI already created `.env`, keep it. Laravel needs an independent APP_KEY and JWT_SECRET; the native initializer or CLI can generate them.
+For a fresh source checkout, run `java -jar target/app.jar --app.mode=initialize` after packaging (add `--db.provider=mysql` for MySQL). The initializer generates an independent `JWT_SECRET` and the other credentials described above. You can also fill in a copy of the selected environment example. If the CLI already created `.env`, keep it.
 
 ### PostgreSQL
 

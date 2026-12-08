@@ -84,6 +84,9 @@ func TestExpressEndpointParity(t *testing.T) {
 		read(7, &rate)
 		read(8, &cache)
 		read(9, &status)
+		if id == "upload.get" {
+			cache = string(CacheOff)
+		}
 		actual, ok := goEndpoints[EndpointID(id)]
 		if !ok {
 			t.Fatalf("Express endpoint %q missing in Go", id)

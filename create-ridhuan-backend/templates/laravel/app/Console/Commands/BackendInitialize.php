@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Support\Filesystem\NewFile;
 use Illuminate\Console\Command;
+use RuntimeException;
 
 final class BackendInitialize extends Command
 {
@@ -61,22 +63,19 @@ final class BackendInitialize extends Command
         ];
         foreach ($replacements as $key => $value) {
             $template =
-                preg_replace(
+                preg_replace_callback(
                     '/^' . $key . '=.*$/m',
-                    $key . '=' . $value,
+                    static fn(): string => $key . '=' . $value,
                     $template,
-                ) ?? throw new \RuntimeException('Env rendering failed');
-        }
-        $handle = fopen(base_path('.env'), 'x');
-        if ($handle === false) {
-            return self::FAILURE;
+                ) ?? throw new RuntimeException('Env rendering failed');
         }
         try {
-            fwrite($handle, $template);
-        } finally {
-            fclose($handle);
+            NewFile::write(base_path('.env'), $template, private: true);
+        } catch (RuntimeException $error) {
+            $this->error($error->getMessage());
+
+            return self::FAILURE;
         }
-        chmod(base_path('.env'), 0600);
         $this->info('Environment created; install/migrate/seed stay explicit');
 
         return self::SUCCESS;

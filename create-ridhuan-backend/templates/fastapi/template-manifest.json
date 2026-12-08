@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-fastapi.git",
-    "commit": "f78b31373feb874309526c5bd8597be502360c27",
+    "commit": "d86a1dd0e40cd9a2d2fa0f7381fa375dc8284b39",
     "dirty": false
   },
   "requirements": {
@@ -58,7 +58,7 @@
     "scripts/verify.py": "260cb74d75d62bfecfab8e02135b58deadb775d5a7c22702a82a64e1cd68b5e1",
     "src/app/__init__.py": "6473dcd204176e537dedf5f7b2b6881b2910584531de7d6f72e446cf897198c1",
     "src/app/api/dependencies.py": "aae0e4091af2f55837ff5ea6c0f5fd997dddcb01c090c27f5a27a63b6d99769f",
-    "src/app/api/middleware.py": "e65df1fa69fe849ffc971c908d5cceff0bf9e96b88efd89a01a7e14595595f43",
+    "src/app/api/middleware.py": "6634234e510457d505159c6d994c7468cd6255637d1d2351d484af16d88c28b9",
     "src/app/api/registry.py": "ba26ca9fd48a578108fd6b3cd6c42378e94bfdd7a722e6ccce76811991729b05",
     "src/app/api/schemas.py": "b1d7d0b3bd6bd7f5db2e6688a8033e2a0ed0f9b7eacf43f874d129cad1411079",
     "src/app/cli/generate.py": "aa149704ced19ac9249b9f0539c0651fec44f684d9b52fd5f56e8cda89970450",
@@ -124,7 +124,7 @@
     "template-features.json": "2154770f42add0792a8f65c18b817474961a512ea88e3b1c113f00fd7895687e",
     "tests/integration/test_database.py": "53a2f75c8325f973e3f5c0b15c2169a99f6e293c68c1889af7a5a3eaa71b3513",
     "tests/unit/test_blocking.py": "8bcaa8d8d12e1dc287c26e1867cd878f76e23085e980fb36c640b82c3c081a13",
-    "tests/unit/test_contract.py": "82ea25d8374610b063cd2dda4aad4fbbd1e2462453e5e8b6efec15d3356b4c28",
+    "tests/unit/test_contract.py": "1866ddf1909e95e83787648d10168c5485683b88fff93b60a7edc505a2d5c4dc",
     "tests/unit/test_mail.py": "f69e6ef304744f356d2d88c509ccbc78e6ab5898ddc9758d5c3da78f3f3481bb",
     "tests/unit/test_session.py": "2d37520696c241008f30260a5778926a114053dd2f81065524b5abccea01306c",
     "uv.lock": "4088509a2aab125362158a955e0ba1399a4ae9e6df0f600a3569f3c093f7d7dd"

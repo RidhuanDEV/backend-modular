@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
+	"github.com/RidhuanDEV/golang-backend/internal/timeutil"
 	"strings"
 	"sync"
 	"time"
@@ -151,7 +152,7 @@ func (s *Service) Login(
 	// @feature:audit:end
 	run := func(q sqlc.Querier) (model.TokenPair, error) {
 		// Keep consumed hashes until the family is retained by cleanup.
-		now := time.Now().UTC()
+		now := timeutil.Now()
 		familyExpires := now.Add(s.RefreshAbsolute)
 		pair, tokenHash, familyID, err := s.issueTokenPair(row.ID, row.Email, roleID, "", s.idleExpiry(now, familyExpires))
 		if err != nil {
@@ -193,7 +194,7 @@ func (s *Service) issueTokenPair(userID, email, roleID, familyID string, refresh
 	}
 	refreshToken := base64.RawURLEncoding.EncodeToString(refreshBytes)
 	hash := sha256.Sum256([]byte(refreshToken))
-	now := time.Now().UTC()
+	now := timeutil.Now()
 	claims := Claims{
 		ID:    userID,
 		Email: email,
@@ -285,7 +286,7 @@ func (s *Service) Refresh(
 			}
 		}
 		// @feature:audit:end
-		now := time.Now().UTC()
+		now := timeutil.Now()
 		// @feature:audit:start
 		before := sessionSnapshot{family.ExpiresAt.Time.UTC(), family.RevokedAt.Valid}
 		after := before

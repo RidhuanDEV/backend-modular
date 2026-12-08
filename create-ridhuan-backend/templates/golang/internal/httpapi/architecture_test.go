@@ -294,3 +294,44 @@ func TestHumaRuntimeValidationAndRegistryGuards(t *testing.T) {
 		t.Fatal("invalid cache DTO accepted")
 	}
 }
+
+func TestJSONMediaType(t *testing.T) {
+	s, err := testBareServer(testConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		contentType string
+		rejected    bool
+	}{
+		{"application/json", false},
+		{"application/json; charset=UTF-8", false},
+		{"Application/JSON", false},
+		{"text/plain", true},
+		{"application/jsonp", true},
+		{"application/problem+json", true},
+		{"application/json; charset", true},
+		{"", true},
+	} {
+		req := httptest.NewRequest("POST", "/api/auth/login", strings.NewReader(`{}`))
+		req.Header.Set("Content-Type", test.contentType)
+		response := httptest.NewRecorder()
+		s.Router.ServeHTTP(response, req)
+		rejected := strings.Contains(response.Body.String(), "Content-Type must be application/json")
+		if response.Code != 400 || rejected != test.rejected {
+			t.Errorf("Content-Type %q: got %d %s", test.contentType, response.Code, response.Body)
+		}
+	}
+}
+
+func TestUploadMetadataCannotEnableCache(t *testing.T) {
+	c := testConfig()
+	c.Policies["upload.get"] = config.PolicyOverride{Cache: "read"}
+	policies, err := Resolve(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := policies["upload.get"].Cache; got != CacheOff {
+		t.Fatalf("object authorization must run for every metadata read, cache = %q", got)
+	}
+}

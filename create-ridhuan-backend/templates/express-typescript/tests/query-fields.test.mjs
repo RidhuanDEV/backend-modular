@@ -7,7 +7,10 @@ import {
   projectFields,
   selectedFields,
 } from "../dist/core/http/fields.js";
-import { validate } from "../dist/core/middleware/validate.middleware.js";
+import {
+  validate,
+  validatedInput,
+} from "../dist/core/middleware/validate.middleware.js";
 
 const allowed = ["id", "email", "roleId"];
 
@@ -53,16 +56,22 @@ test("projectFields returns only the selected keys", () => {
 
 test("validated query survives Express 5's re-parsing req.query getter", async () => {
   const app = express();
-  app.get(
-    "/q",
-    validate({
-      query: z.object({
-        page: z.coerce.number().int().min(1).default(1),
-        limit: z.coerce.number().int().max(100).default(10),
-      }),
-    }),
-    (req, res) => res.json(req.query),
-  );
+  let parses = 0;
+  const query = z
+    .object({
+      page: z.coerce.number().int().min(1).default(1),
+      limit: z.coerce.number().int().max(100).default(10),
+    })
+    .transform(async (value) => {
+      parses++;
+      return value;
+    });
+  app.get("/q", validate({ query }), (req, res) => {
+    const input = validatedInput(req, "query", query);
+    assert.equal(input, req.query);
+    assert.throws(() => validatedInput(req, "query", z.unknown()));
+    res.json(input);
+  });
   const server = app.listen(0);
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
@@ -75,6 +84,7 @@ test("validated query survives Express 5's re-parsing req.query getter", async (
       limit: 5,
     });
     assert.equal((await fetch(`${base}/q?limit=500`)).status, 400);
+    assert.equal(parses, 2);
   } finally {
     server.close();
   }

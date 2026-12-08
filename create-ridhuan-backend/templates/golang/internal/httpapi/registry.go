@@ -85,7 +85,7 @@ var Definitions = []Endpoint{
 	// @feature:rbac:end
 	// @feature:uploads:start
 	{"upload.create", "POST", "/api/upload", "upload", "Upload file", "manage_uploads", false, AuditRequired, CacheOff, RateInternal, 201, AuditTransaction},
-	{"upload.get", "GET", "/api/upload/{id}", "upload", "Get file metadata", "manage_uploads", false, AuditNone, CacheRead, RateInternal, 200, AuditRead},
+	{"upload.get", "GET", "/api/upload/{id}", "upload", "Get file metadata", "manage_uploads", false, AuditNone, CacheOff, RateInternal, 200, AuditRead},
 	// @feature:uploads:end
 	// @feature:notifications:start
 	{"notification.create", "POST", "/api/notifications", "notifications", "Create notification", "manage_notifications", false, AuditRequired, CacheOff, RateInternal, 201, AuditTransaction},
@@ -139,7 +139,10 @@ func Resolve(c config.Config) (map[EndpointID]Endpoint, error) {
 				if base.Method != http.MethodGet && mode == CacheRead {
 					return nil, errors.New("cache read only allowed for GET")
 				}
-				base.Cache = mode
+				// File metadata needs a fresh uploader or root authorization check.
+				if base.ID != "upload.get" {
+					base.Cache = mode
+				}
 			}
 		}
 		result[base.ID] = base

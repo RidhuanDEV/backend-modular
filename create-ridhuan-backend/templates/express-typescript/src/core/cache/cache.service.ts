@@ -42,8 +42,8 @@ export class CacheService {
         const value: unknown = JSON.parse(raw);
         const parsed = schema.safeParse(value);
         return parsed.success ? parsed.data : null;
-      } catch (err) {
-        logger.warn({ err, key }, "Cache read failed; using database");
+      } catch {
+        logger.warn("Cache read failed; using database");
         return null;
       }
     });
@@ -54,8 +54,8 @@ export class CacheService {
       if (!env.CACHE_ENABLED || !redis || !this.allowed()) return;
       try {
         await redis.set(this.key(key), JSON.stringify(value), "EX", ttl);
-      } catch (err) {
-        logger.warn({ err, key }, "Cache write failed");
+      } catch {
+        logger.warn("Cache write failed");
       }
     });
   }
@@ -65,8 +65,8 @@ export class CacheService {
       if (!env.CACHE_ENABLED || !redis) return;
       try {
         await redis.del(this.key(key));
-      } catch (err) {
-        logger.warn({ err, key }, "Cache delete failed");
+      } catch {
+        logger.warn("Cache delete failed");
       }
     });
   }
@@ -87,8 +87,8 @@ export class CacheService {
           if (keys.length > 0) await redis.del(...keys);
           cursor = next;
         } while (cursor !== "0");
-      } catch (err) {
-        logger.warn({ err, pattern }, "Cache invalidation failed");
+      } catch {
+        logger.warn("Cache invalidation failed");
       }
     });
   }

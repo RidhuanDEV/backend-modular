@@ -50,12 +50,21 @@ final class MakeBackendModule extends GeneratorCommand
         ) {
             $this->fail('Choose an unused PascalCase concern name');
         }
+        $writer = new ModuleFiles(base_path());
+        $writer->withLock(fn() => $this->generate($input, $writer));
+
+        return null;
+    }
+
+    private function generate(string $input, ModuleFiles $writer): void
+    {
         if (is_dir(app_path('Modules/' . $input))) {
             $this->fail('Existing module is preserved');
         }
         $this->moduleName = $input;
         $slug = Str::snake($input);
         $table = Str::plural($slug);
+        $model = $this->qualifyClass($input);
         $files = [
             'backend-data' => 'Data/' . $input . 'Data.php',
             'backend-request' => 'Http/Requests/' . $input . 'Request.php',
@@ -64,7 +73,11 @@ final class MakeBackendModule extends GeneratorCommand
             'backend-service' => 'Services/' . $input . 'Service.php',
             'backend-controller' => 'Http/' . $input . 'Controller.php',
         ];
-        $outputs = [];
+        $outputs = [
+            $this->getPath($model) => $this->sortImports(
+                $this->buildClass($model),
+            ),
+        ];
         foreach ($files as $stub => $relative) {
             $outputs[
                 app_path('Modules/' . $input . '/' . $relative)
@@ -104,7 +117,7 @@ final class MakeBackendModule extends GeneratorCommand
             );
         }
         $enumPath = app_path('Support/Endpoint/EndpointId.php');
-        $enum = $this->files->get($enumPath);
+        $enum = $writer->read($enumPath);
         $definitions =
             "<?php\n\ndeclare(strict_types=1);\n\nuse App\\Support\\Endpoint\\{EndpointDefinition, EndpointId};\n\nreturn [\n";
         $cases = '';
@@ -130,27 +143,20 @@ final class MakeBackendModule extends GeneratorCommand
         }
         $outputs[app_path('Modules/' . $input . '/endpoints.php')] =
             $definitions . "];\n";
-        foreach (array_keys($outputs) as $path) {
-            if ($this->files->exists($path)) {
-                $this->fail('Existing output is preserved');
-            }
-        }
-        $enum =
-            preg_replace('/}\s*$/', $cases . "}\n", $enum) ??
+        $updatedEnum = preg_replace(
+            '/}\s*$/',
+            $cases . "}\n",
+            $enum,
+            1,
+            $count,
+        );
+        if ($updatedEnum === null || $count !== 1) {
             throw new \RuntimeException('Enum update failed');
-        if (parent::handle() === false) {
-            $this->fail('Native model generation failed');
         }
-        foreach ($outputs as $path => $content) {
-            $this->files->ensureDirectoryExists(dirname($path));
-            $this->files->put($path, $content);
-        }
-        $this->files->put($enumPath, $enum);
+        $writer->commit($outputs, $enumPath, $enum, $updatedEnum);
         $this->info(
             'Review migration/permission grant, migrate explicitly, rebuild docs/routes',
         );
-
-        return null;
     }
 
     private function render(

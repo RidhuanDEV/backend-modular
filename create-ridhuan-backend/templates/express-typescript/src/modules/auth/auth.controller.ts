@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
+import { validatedInput } from "../../core/middleware/validate.middleware.js";
 import { AuthService } from "./auth.service.js";
 import { requireAuthenticatedUser } from "../../core/http/request-context.js";
 import {
@@ -28,7 +29,7 @@ export class AuthController {
   ): Promise<void> => {
     try {
       const user = await service.register(
-        registerSchema.parse(req.body),
+        validatedInput(req, "body", registerSchema),
         req.requestId,
       );
       sendCreated(res, user);
@@ -44,7 +45,7 @@ export class AuthController {
   ): Promise<void> => {
     try {
       const result = await service.login(
-        loginSchema.parse(req.body),
+        validatedInput(req, "body", loginSchema),
         req.requestId,
       );
       sendSuccess(res, { data: issueTokens(res, result) });
@@ -59,7 +60,7 @@ export class AuthController {
     next: NextFunction,
   ): Promise<void> => {
     try {
-      const body = refreshSchema.parse(req.body);
+      const body = validatedInput(req, "body", refreshSchema);
       const result = await service.refresh(
         refreshTokenFrom(req, body.refreshToken),
         req.requestId,
@@ -76,7 +77,7 @@ export class AuthController {
     next: NextFunction,
   ): Promise<void> => {
     try {
-      const body = logoutSchema.parse(req.body);
+      const body = validatedInput(req, "body", logoutSchema);
       await service.logout(
         refreshTokenFrom(req, body.refreshToken),
         req.requestId,

@@ -7,7 +7,7 @@ import {
 } from "../../common/observability/telemetry";
 // @feature:otel:end
 // @feature:email-worker:start
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { setTimeout as pause } from "node:timers/promises";
 // @feature:email-worker:end
 import type {
@@ -226,7 +226,7 @@ export async function runEmailWorker(
     const outcome = await db.$transaction(async (tx) => {
       const terminal = success || job.attempts >= config.maxAttempts;
       const status = terminal ? (success ? "SENT" : "FAILED") : "PENDING";
-      const retry =
+      const retryCap =
         retries[Math.min(job.attempts - 1, retries.length - 1)] ?? 600;
       const changed = await tx.emailJob.updateMany({
         where: {
@@ -241,7 +241,11 @@ export async function runEmailWorker(
           leaseUntil: null,
           ...(terminal
             ? { completedAt: new Date() }
-            : { availableAt: new Date(Date.now() + retry * 1000) }),
+            : {
+                availableAt: new Date(
+                  Date.now() + randomInt(1, retryCap + 1) * 1000,
+                ),
+              }),
         },
       });
       if (changed.count === 1 && terminal)

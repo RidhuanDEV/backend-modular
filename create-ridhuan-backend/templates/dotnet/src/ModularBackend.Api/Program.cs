@@ -335,7 +335,6 @@ builder.Services.AddSingleton<IObjectStorage>(s => s.GetRequiredService<ObjectSt
 // @feature:uploads:end
 // @feature:redis:start
 builder.Services.AddScoped<ResponseCache>();
-builder.Services.AddScoped<ICacheInvalidation>(s => s.GetRequiredService<ResponseCache>());
 
 // @feature:redis:end
 builder.Services.AddHttpContextAccessor();

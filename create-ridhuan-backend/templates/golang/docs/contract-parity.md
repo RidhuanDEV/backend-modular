@@ -4,7 +4,7 @@ Starter Express, .NET, dan Go berbagi baseline kontrak HTTP agar pengguna dapat 
 
 Pemeriksaan mencakup method, path, operation ID, modul, akses publik, permission, audit/rate/cache policy, status, bentuk response, tipe, dan nullability. Token, UUID, dan timestamp acak dibandingkan berdasarkan bentuk, bukan nilainya. Validasi regex Zod JavaScript tidak dijalankan sebagai regex Go; aturan input Go perlu test-nya sendiri.
 
-Keamanan tetap mengikuti perilaku Go yang eksplisit: input JSON yang tidak dikenal ditolak, password dibatasi 72 byte untuk bcrypt, dan kegagalan PostgreSQL tidak disamarkan sebagai kredensial salah. Karena itu parity tidak berarti menyamakan keputusan keamanan yang berbeda.
+Go menolak field JSON yang tidak dikenal, membatasi password ke 72 byte untuk bcrypt, dan melaporkan kegagalan PostgreSQL sebagai error database. Untuk `upload.get`, Go menguji kebijakan cache `off` agar server selalu memeriksa otorisasi uploader atau root.
 
 ## Saat kontrak keluarga berubah
 

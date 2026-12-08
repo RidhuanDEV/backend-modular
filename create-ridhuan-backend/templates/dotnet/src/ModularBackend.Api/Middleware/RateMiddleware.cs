@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
@@ -18,6 +19,8 @@ using StackExchange.Redis;
 // @feature:redis:end
 
 namespace ModularBackend.Api.Middleware;
+
+public readonly record struct RateLimitDecision(int StatusCode, TimeSpan? RetryAfter = null);
 
 public sealed class EndpointLimiter(
     IOptions<RateOptions> options
@@ -57,7 +60,11 @@ public sealed class EndpointLimiter(
 
     // @feature:redis:end
 
-    public async Task<int> CheckAsync(RateLimitGroup group, string identity, CancellationToken ct)
+    public async Task<RateLimitDecision> CheckAsync(
+        RateLimitGroup group,
+        string identity,
+        CancellationToken ct
+    )
     {
         var key =
             group + ":" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));
@@ -75,15 +82,25 @@ public sealed class EndpointLimiter(
             // @feature:otel:end
             try
             {
-                var count = (long)
+                var retryMs = (long)
                     await redis
                         .Database.ScriptEvaluateAsync(
-                            "local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('PEXPIRE',KEYS[1],ARGV[1]); end; return n",
+                            """
+                            local n=redis.call('INCR',KEYS[1])
+                            if n==1 then redis.call('PEXPIRE',KEYS[1],ARGV[1]) end
+                            if n<=tonumber(ARGV[2]) then return 0 end
+                            local ttl=redis.call('PTTL',KEYS[1])
+                            if ttl<0 then
+                                redis.call('PEXPIRE',KEYS[1],ARGV[1])
+                                ttl=tonumber(ARGV[1])
+                            end
+                            return math.max(1,ttl)
+                            """,
                             [options.Value.Prefix + ":rate:" + key],
-                            [window.WindowMs]
+                            [window.WindowMs, window.Max]
                         )
                         .WaitAsync(ct);
-                return count <= window.Max ? 200 : 429;
+                return retryMs == 0 ? new(200) : new(429, TimeSpan.FromMilliseconds(retryMs));
             }
             catch (Exception ex) when (ex is RedisException or RedisTimeoutException)
             {
@@ -94,12 +111,17 @@ public sealed class EndpointLimiter(
                     && Interlocked.CompareExchange(ref lastFailureLog, now, previous) == previous
                 )
                     logger.LogWarning("Redis limiter unavailable; auth fails closed");
-                return group == RateLimitGroup.Auth ? 503 : 200;
+                return new(group == RateLimitGroup.Auth ? 503 : 200);
             }
         }
         // @feature:redis:end
         using var lease = await memory.AcquireAsync(key, 1, ct);
-        return lease.IsAcquired ? 200 : 429;
+        if (lease.IsAcquired)
+            return new(200);
+        return new(
+            429,
+            lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter) ? retryAfter : null
+        );
     }
 
     public void Dispose() => memory.Dispose();
@@ -130,12 +152,17 @@ public sealed class RateMiddleware(RequestDelegate next)
             policy.RateLimit == RateLimitGroup.Internal
                 ? http.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? ip
                 : ip;
-        var status = await limiter.CheckAsync(policy.RateLimit, identity, http.RequestAborted);
+        var decision = await limiter.CheckAsync(policy.RateLimit, identity, http.RequestAborted);
+        var status = decision.StatusCode;
         if (status != 200)
         {
             http.Response.StatusCode = status;
-            if (status == 429)
-                http.Response.Headers.RetryAfter = "60";
+            if (decision.RetryAfter is { } retryAfter)
+                http.Response.Headers.RetryAfter = Math.Max(
+                        1,
+                        Math.Ceiling(retryAfter.TotalSeconds)
+                    )
+                    .ToString(CultureInfo.InvariantCulture);
             await http.Response.WriteAsJsonAsync(
                 new Failure(status == 429 ? "Too many requests" : "Service unavailable", []),
                 http.RequestAborted

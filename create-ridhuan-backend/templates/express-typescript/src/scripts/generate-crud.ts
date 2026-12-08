@@ -645,6 +645,7 @@ function genController(name: string): string {
   const pascal = pascalCase(name);
   return `import type { Request, Response, NextFunction } from 'express';
 import { ${pascal}Service } from './${name}.service.js';
+import { validatedInput } from '../../core/middleware/validate.middleware.js';
 import { requireAuthenticatedUser, requireRouteParam } from '../../core/http/request-context.js';
 import { sendSuccess, sendCreated, sendNoContent } from '../../utils/response.js';
 import type { Create${pascal}Dto } from './dto/create-${name}.dto.js';
@@ -661,8 +662,7 @@ export class ${pascal}Controller {
     next: NextFunction,
   ): Promise<void> => {
     try {
-      // Already validated by the route; parsing again yields the typed DTO.
-      const query: Search${pascal}Dto = search${pascal}Schema.parse(req.query);
+      const query: Search${pascal}Dto = validatedInput(req, "query", search${pascal}Schema);
 
       const result = await service.findAll(query);
       sendSuccess(res, result);
@@ -689,7 +689,7 @@ export class ${pascal}Controller {
       const user = requireAuthenticatedUser(req);
       const reqIdStr = req.requestId;
 
-      const body: Create${pascal}Dto = create${pascal}Schema.parse(req.body);
+      const body: Create${pascal}Dto = validatedInput(req, "body", create${pascal}Schema);
       const data = await service.create(body, user, reqIdStr);
       sendCreated(res, data);
     } catch (err) {
@@ -706,7 +706,7 @@ export class ${pascal}Controller {
       const user = requireAuthenticatedUser(req);
       const reqIdStr = req.requestId;
 
-      const body: Update${pascal}Dto = update${pascal}Schema.parse(req.body);
+      const body: Update${pascal}Dto = validatedInput(req, "body", update${pascal}Schema);
       const data = await service.update(requireRouteParam(req, 'id'), body, user, reqIdStr);
       sendSuccess(res, { data });
     } catch (err) {
@@ -799,7 +799,7 @@ function updatePostman(name: string): void {
   const authHeader = { key: "Authorization", value: "Bearer {{token}}" };
   const jsonHeader = { key: "Content-Type", value: "application/json" };
 
-  const folder = {
+  const folder: PostmanCollection["item"][number] = {
     name: pascal,
     item: [
       {
@@ -872,7 +872,7 @@ function updatePostman(name: string): void {
           },
         },
       },
-    ] as PostmanItem[],
+    ],
   };
 
   collection.item.push(folder);

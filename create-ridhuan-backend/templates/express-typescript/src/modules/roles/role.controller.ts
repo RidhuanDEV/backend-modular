@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
+import { validatedInput } from "../../core/middleware/validate.middleware.js";
 import { RoleService } from "./role.service.js";
 import {
   requireAuthenticatedUser,
@@ -59,7 +60,7 @@ export class RoleController {
       const user = requireAuthenticatedUser(req);
       const reqIdStr = req.requestId;
 
-      const data: CreateRoleDto = createRoleSchema.parse(req.body);
+      const data: CreateRoleDto = validatedInput(req, "body", createRoleSchema);
       const result = await service.create(data, user, reqIdStr);
       sendCreated(res, result);
     } catch (error) {
@@ -77,7 +78,7 @@ export class RoleController {
       const user = requireAuthenticatedUser(req);
       const reqIdStr = req.requestId;
 
-      const data: UpdateRoleDto = updateRoleSchema.parse(req.body);
+      const data: UpdateRoleDto = validatedInput(req, "body", updateRoleSchema);
       const result = await service.update(id, data, user, reqIdStr);
       sendSuccess(res, { data: result });
     } catch (error) {
@@ -112,8 +113,10 @@ export class RoleController {
       const user = requireAuthenticatedUser(req);
       const reqIdStr = req.requestId;
 
-      const data: AssignPermissionsDto = assignPermissionsSchema.parse(
-        req.body,
+      const data: AssignPermissionsDto = validatedInput(
+        req,
+        "body",
+        assignPermissionsSchema,
       );
       const result = await service.assignPermissions(id, data, user, reqIdStr);
       sendSuccess(res, { data: result });

@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-nestjs.git",
-    "commit": "1d45f3be118aeec61f12c845fe4b801b240d2bba",
+    "commit": "464eaff496c2fbb713c4085ced4f86f6399cca94",
     "dirty": false
   },
   "requirements": {
@@ -123,14 +123,14 @@
     "src/platform/database/prisma.service.ts": "776c73a4f3fbe8cff562ec4794abcd1d781876466736d363ebf7a1b84ffe4ab2",
     "src/platform/database/text-search.ts": "c06e41ec3a32b99b8b22c06e0c08a5619ef2876e009407d9b0055bddb3b9986f",
     "src/platform/jobs/email-worker.module.ts": "77e46eeaf033b4a91297657a227fec440d4cd2b749f845ae0ad74aca109ba6ea",
-    "src/platform/jobs/operations.ts": "b52eb51ec0dc38fa13e4a38f0182a384f0c541208b783dba507bf66bec04d843",
+    "src/platform/jobs/operations.ts": "09dfda3a7464b207569c3c690342d9c5b27accb43b83c11210dfc94dc72ea926",
     "src/platform/mail/mail.module.ts": "648c7b5802a273173617e68028b479e79534bb0b86a37aa8072cdb4278d8f266",
     "src/platform/mail/mail.service.ts": "1d27ded2472ccd4500819a65883d2ae304e4fe0d085200241a39c0113804dae8",
     "src/platform/redis/redis.module.ts": "a5f3a24edf6c253a53382a143227f7cddf556a857548cb3a1c3efc409b3c9447",
     "src/platform/redis/redis.service.ts": "05ff416bc8174f921389bc0325fcdc3708b44356675ebd44b3f798f0660fb288",
     "src/platform/storage/storage.service.ts": "6af82c9e962611439adb32e1f1a03cf485efb6c1d4c8d4a7941594a4c10a64fb",
-    "src/platform/time/time.service.ts": "a278a3721598167d6ad04161d8a90ba4c616d77a7b982195c51a3dd541c85942",
-    "src/test/template.test.ts": "51fd71ef10d31ced8e3e6a8b50d123fee6c59104bbca352e96cd040e771ced9d",
+    "src/platform/time/time.service.ts": "84a5c3fad4b2f2d532395ae3fff4c4e566b17724a908304787cc10fea51280d8",
+    "src/test/template.test.ts": "6694bbb09e1654e6ff213cc5657124ddb3466001a589910e79812f877746c12b",
     "src/tools/cleanup-orphan-uploads.ts": "241371bb905d53fc36d0c37f2c7bac19ac7af02b0cbc65884644fedfffb72360",
     "src/tools/email-worker.ts": "1370937d7f3d4448772253b6a8e9cce7f62b3d964d4c834a4262c93fd86d345a",
     "src/tools/export-openapi.ts": "abd99446ec2d711ed3234b3b32832a4d88612b8ccfc8a0346d432c40e0dc8b17",

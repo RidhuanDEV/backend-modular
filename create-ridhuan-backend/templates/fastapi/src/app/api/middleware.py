@@ -136,13 +136,6 @@ class PolicyMiddleware:
         scope["headers"] = [
             (key, value) for key, value in headers if key.lower() != b"x-request-id"
         ] + [(b"x-request-id", request_id.encode())]
-        if not self.runtime.settings.docs_active and scope["path"].startswith("/docs"):
-            await JSONResponse(
-                {"success": False, "message": "Not found"},
-                status_code=404,
-                headers={"X-Request-ID": request_id},
-            )(scope, receive, send)
-            return
         policy = next(
             (
                 policy
@@ -151,33 +144,6 @@ class PolicyMiddleware:
             ),
             None,
         )
-        try:
-            if policy and policy.module != "system":
-                client = scope.get("client")
-                subject = client[0] if client else "unknown"
-                # @feature:auth:start
-                # Shared office or proxy IPs must not pool every user into one bucket.
-                if policy.rate == "internal":
-                    subject = token_subject(headers, self.runtime.settings) or subject
-                # @feature:auth:end
-                await self.runtime.limiter.check(policy, subject)
-        except ApiError as error:
-            logger.info(
-                "HTTP response",
-                extra={
-                    "request_id": request_id,
-                    "endpoint_id": policy.id.value if policy else "unregistered",
-                    "method": scope["method"],
-                    "status": error.status,
-                    "duration_ms": round((time.monotonic() - started) * 1000, 2),
-                },
-            )
-            await JSONResponse(
-                {"success": False, "message": error.message},
-                status_code=error.status,
-                headers={"X-Request-ID": request_id},
-            )(scope, receive, send)
-            return
 
         # @feature:notifications:start
         response_started = False
@@ -220,7 +186,11 @@ class PolicyMiddleware:
                     b"default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
                     b"style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
                     b"img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'"
-                    if scope["path"] == "/docs"
+                    if (
+                        scope["path"] == "/docs"
+                        and self.runtime.settings.docs_active
+                        and message["status"] == 200
+                    )
                     else b"default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
                 )
                 message["headers"] = (
@@ -254,6 +224,29 @@ class PolicyMiddleware:
             ):
                 response_complete = True
             # @feature:notifications:end
+
+        if not self.runtime.settings.docs_active and scope["path"].startswith("/docs"):
+            await JSONResponse(
+                {"success": False, "message": "Not found"},
+                status_code=404,
+            )(scope, receive, response_send)
+            return
+        try:
+            if policy and policy.module != "system":
+                client = scope.get("client")
+                subject = client[0] if client else "unknown"
+                # @feature:auth:start
+                # Shared office or proxy IPs must not pool every user into one bucket.
+                if policy.rate == "internal":
+                    subject = token_subject(headers, self.runtime.settings) or subject
+                # @feature:auth:end
+                await self.runtime.limiter.check(policy, subject)
+        except ApiError as error:
+            await JSONResponse(
+                {"success": False, "message": error.message},
+                status_code=error.status,
+            )(scope, receive, response_send)
+            return
 
         received = 0
         # @feature:!uploads:start

@@ -8,6 +8,31 @@ interface ValidationSchemas {
   params?: ZodType;
 }
 
+type ValidatedValue<T = unknown> = { schema: ZodType<T>; value: T };
+type InputSource = keyof ValidationSchemas;
+const validated = new WeakMap<
+  Request,
+  Partial<Record<InputSource, ValidatedValue>>
+>();
+
+function matchesSchema<T>(
+  entry: ValidatedValue | undefined,
+  schema: ZodType<T>,
+): entry is ValidatedValue<T> {
+  return entry?.schema === schema;
+}
+
+export function validatedInput<T>(
+  req: Request,
+  source: InputSource,
+  schema: ZodType<T>,
+): T {
+  const entry = validated.get(req)?.[source];
+  if (!matchesSchema(entry, schema))
+    throw new Error(`Missing validated request ${source}`);
+  return entry.value;
+}
+
 export function validate(schemas: ValidationSchemas) {
   return async (
     req: Request,
@@ -15,8 +40,11 @@ export function validate(schemas: ValidationSchemas) {
     next: NextFunction,
   ): Promise<void> => {
     try {
+      const input = validated.get(req) ?? {};
       if (schemas.body) {
-        req.body = await schemas.body.parseAsync(req.body);
+        const parsed = await schemas.body.parseAsync(req.body);
+        req.body = parsed;
+        input.body = { schema: schemas.body, value: parsed };
       }
 
       if (schemas.query) {
@@ -29,13 +57,16 @@ export function validate(schemas: ValidationSchemas) {
           configurable: true,
           enumerable: true,
         });
+        input.query = { schema: schemas.query, value: parsed };
       }
 
       if (schemas.params) {
         const parsed = await schemas.params.parseAsync(req.params);
         Object.assign(req.params, parsed);
+        input.params = { schema: schemas.params, value: parsed };
       }
 
+      validated.set(req, input);
       next();
     } catch (err: unknown) {
       if (err instanceof ZodError) {

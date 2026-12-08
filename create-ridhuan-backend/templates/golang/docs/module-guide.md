@@ -46,6 +46,8 @@ Pilih rate group yang sudah ada (`auth`, `public`, `internal`). Quota masing-mas
 
 Cache memakai `read` atau `off`, hanya untuk GET. Perubahan endpoint/policy dilakukan melalui `ENDPOINT_POLICIES_JSON` dan memerlukan restart/redeploy. Uji authorization tetap membaca grant dari database ketika response berasal dari cache.
 
+`upload.get` selalu memakai `off` agar otorisasi uploader atau root diperiksa pada setiap permintaan. Override lama `"cache":"read"` untuk endpoint ini diabaikan.
+
 ## 7. Perbarui verifikasi
 
 Tambahkan unit test untuk aturan use case dan integration test bila mengubah transaksi, SQL, audit, atau storage. Tambahkan pemeriksaan bentuk/status OpenAPI dan response untuk endpoint baru.

@@ -472,7 +472,7 @@ public sealed class EndpointRegistry
             "manage_uploads",
             AuditMode.None,
             RateLimitGroup.Internal,
-            CacheMode.Read,
+            CacheMode.Off,
             200
         ),
         // @feature:uploads:end
@@ -577,7 +577,7 @@ public sealed class EndpointRegistry
                 {
                     Audit = policy.Audit ?? original.Audit,
                     RateLimit = policy.RateLimit ?? original.RateLimit,
-                    Cache = policy.Cache ?? original.Cache,
+                    Cache = wireId == "upload.get" ? CacheMode.Off : policy.Cache ?? original.Cache,
                 };
                 if (
                     updated.AuditCapability != AuditCapability.Transaction

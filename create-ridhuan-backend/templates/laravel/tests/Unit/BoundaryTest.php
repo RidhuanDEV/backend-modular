@@ -39,6 +39,7 @@ use Illuminate\Routing\Route;
 // @feature:redis:end
 // @feature:auth:end
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Log;
 // @feature:auth:start
 // @feature:redis:start
 use Illuminate\Support\Facades\Auth;
@@ -58,6 +59,46 @@ use Tests\TestCase;
 
 final class BoundaryTest extends TestCase
 {
+    public function test_failed_structured_logging_falls_back_without_disclosing_the_error(): void
+    {
+        $logFile = tempnam(sys_get_temp_dir(), 'ridhuan-report-');
+        self::assertIsString($logFile);
+        $previous = ini_set('error_log', $logFile);
+        self::assertIsString($previous);
+        try {
+            Log::clearResolvedInstance('log');
+            $this->app->bind('log', static function (): never {
+                throw new \RuntimeException(
+                    'fixture logger resolution failure',
+                );
+            });
+            app(ExceptionHandler::class)->report(
+                new \RuntimeException('private fixture exception'),
+            );
+
+            $contents = file_get_contents($logFile);
+            self::assertIsString($contents);
+            self::assertSame(
+                1,
+                substr_count(
+                    $contents,
+                    'request_failed (structured logger unavailable)',
+                ),
+            );
+            self::assertStringNotContainsString(
+                'private fixture exception',
+                $contents,
+            );
+            self::assertStringNotContainsString(
+                'fixture logger resolution failure',
+                $contents,
+            );
+        } finally {
+            ini_set('error_log', $previous);
+            unlink($logFile);
+        }
+    }
+
     public function test_native_unique_conflict_never_exposes_sql_bindings_in_public_error(): void
     {
         $error = new UniqueConstraintViolationException(

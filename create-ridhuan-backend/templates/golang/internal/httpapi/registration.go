@@ -13,6 +13,7 @@ import (
 	// @feature:otel:end
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
+	"mime"
 	"net/http"
 	// @feature:redis:start
 	"reflect"
@@ -138,9 +139,12 @@ func (s *Server) enforce(ep Endpoint) func(huma.Context, func(huma.Context)) {
 			}
 		}
 		// @feature:auth:end
-		if strings.Contains(strings.ToLower(r.Header.Get("Content-Type")), "application/json") == false && r.Body != http.NoBody && r.ContentLength != 0 && ep.ID != "upload.create" && ep.Method != http.MethodGet && ep.Method != http.MethodDelete {
-			writeError(w, badRequest("Content-Type must be application/json"))
-			return
+		if r.Body != http.NoBody && r.ContentLength != 0 && ep.ID != "upload.create" && ep.Method != http.MethodGet && ep.Method != http.MethodDelete {
+			mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+			if err != nil || mediaType != "application/json" {
+				writeError(w, badRequest("Content-Type must be application/json"))
+				return
+			}
 		}
 		ctx = huma.WithValue(ctx, actorKey{}, actor)
 		ctx = huma.WithValue(ctx, requestKey{}, r)

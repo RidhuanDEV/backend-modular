@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
+import { validatedInput } from "../../core/middleware/validate.middleware.js";
 import { UserService } from "./user.service.js";
 import {
   requireAuthenticatedUser,
@@ -27,8 +28,11 @@ export class UserController {
     next: NextFunction,
   ): Promise<void> => {
     try {
-      // Already validated by the route; parsing again yields the typed DTO.
-      const query: SearchUserDto = searchUserSchema.parse(req.query);
+      const query: SearchUserDto = validatedInput(
+        req,
+        "query",
+        searchUserSchema,
+      );
       const result = await service.findAll(query);
       sendSuccess(res, {
         data: result.data,
@@ -62,7 +66,7 @@ export class UserController {
       const user = requireAuthenticatedUser(req);
       const reqIdStr = req.requestId;
 
-      const data: CreateUserDto = createUserSchema.parse(req.body);
+      const data: CreateUserDto = validatedInput(req, "body", createUserSchema);
       const result = await service.create(data, user, reqIdStr);
       sendCreated(res, result);
     } catch (error) {
@@ -80,7 +84,7 @@ export class UserController {
       const user = requireAuthenticatedUser(req);
       const reqIdStr = req.requestId;
 
-      const data: UpdateUserDto = updateUserSchema.parse(req.body);
+      const data: UpdateUserDto = validatedInput(req, "body", updateUserSchema);
       const result = await service.update(id, data, user, reqIdStr);
       sendSuccess(res, { data: result });
     } catch (error) {
