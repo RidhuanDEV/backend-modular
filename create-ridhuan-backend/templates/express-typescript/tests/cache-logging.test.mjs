@@ -1,4 +1,5 @@
 // @feature:redis:start
+import "dotenv/config";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Redis } from "ioredis";

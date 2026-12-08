@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-express-typescript-starter-postgre.git",
-    "commit": "6f21fa95b838c09e19e606ad153bdd9b20b314cd",
+    "commit": "b4783888fa60915a7ef04ecbe8e133dd9dd848f7",
     "dirty": false
   },
   "requirements": {
@@ -146,7 +146,7 @@
     "src/utils/response.ts": "d0cc7795e5078fc2762bca5a01c036eb5a058a3705696105bb8bba3bf1fd238c",
     "template-features.json": "c1917a7b3d8cae45c6939d015fbe8159ca52d35061610da684670413918757ec",
     "tests/audit-hardening.integration.mjs": "17ee88fe957b24a00d5b05513e390c174bd59be2dd9a38d696fe0610d1a62d22",
-    "tests/cache-logging.test.mjs": "7935444a2e2ba3b7a4d62c6409b9162cabd9a45096e3fb44cdc3f796a9927430",
+    "tests/cache-logging.test.mjs": "f97b5f0af02fbbd29777f5302f69a8e373c7a3d968eb2499949c218d0b0a27dc",
     "tests/env-loader.test.mjs": "34912cd1d158ef81f9247368804d2cdc2000a9c177ca7d2cdddd2397bdf16750",
     "tests/env-policies.test.mjs": "a4f264f2ffe78fc85c55504e84e972574065a8ae17d58a5c8a56c0df686c25f5",
     "tests/hardening-config.test.mjs": "a553d95b524108e916268ac17079aebaa5108878eb4c2adef9bb17180dfe41e7",
