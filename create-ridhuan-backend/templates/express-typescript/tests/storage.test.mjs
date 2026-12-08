@@ -40,6 +40,8 @@ test("local upload adapter rejects path traversal keys", async () => {
     for (const badKey of [
       "../outside.txt",
       "..\\outside.txt",
+      "nested\\..\\outside.txt",
+      "nested/..\\outside.txt",
       "sub/../../outside.txt",
       "/etc/passwd",
       ".",
@@ -50,6 +52,18 @@ test("local upload adapter rejects path traversal keys", async () => {
         storageService.remove(badKey, "local"),
         /Invalid storage key/,
         `expected rejection for key: ${badKey}`,
+      );
+    }
+    for (const key of [
+      "report.txt",
+      "daily-report.csv",
+      "report_final.pdf",
+      "archive.2026.tar.gz",
+      "folder/image.png",
+    ]) {
+      await assert.doesNotReject(
+        storageService.remove(key, "local"),
+        `expected acceptance for key: ${key}`,
       );
     }
   } finally {

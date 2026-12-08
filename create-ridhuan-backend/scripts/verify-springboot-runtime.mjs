@@ -10,7 +10,7 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { command } from "../dist/process.js";
 import pg from "pg";
-import mysql from "mysql2/promise";
+import { createFixtureMySqlConnection } from "./mysql-fixture.mjs";
 import { createSmtpFixture } from "./fixtures/spring-smtp.mjs";
 
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -31,9 +31,8 @@ export async function verifySpringbootRuntime(provider,mode="manual"){
  ];
  assert(!selected||(selected.length>0&&new Set(selected).size===selected.length&&selected.every(id=>scenarioInventory.includes(id))),"Unknown, duplicate or unavailable runtime scenario");
  if(!selected||selected.includes("sse-slow-client-write-timeout-and-slot-recovery")){
-  const python=command("python",["--version"],resolve(import.meta.dirname,".."));
-  assert.equal(python.status,0,"Python3.13.3 is required by the controlled slow TCP fixture");
-  assert.match((python.stdout??"")+(python.stderr??""),/Python 3\.13\.3(?:\s|$)/);
+  const python=command("python",["-c","import sys; print(sys.version); sys.exit(0 if sys.version_info[:2] == (3, 13) and sys.version_info.releaselevel == 'final' else 1)"],resolve(import.meta.dirname,".."));
+  assert.equal(python.status,0,"Python 3.13 is required by the controlled slow TCP fixture: "+(python.error?.message??python.stdout?.trim()??""));
  }
  const cli=resolve(import.meta.dirname,".."),fixture=await mkdtemp(join(tmpdir(),"spring-runtime-"+provider+"-"));
  const project=join(fixture,"runtime-java"),owner="spring-"+randomUUID().replaceAll("-",""),results=[],children=[];
@@ -97,7 +96,7 @@ export async function verifySpringbootRuntime(provider,mode="manual"){
   started=true;compose("up","-d","--wait",dbService,"redis");
   // Fault-injection triggers require the fixture database owner's privileges.
   // HTTP, migrations and workers continue to use the generated application account.
-  sql=provider==="mysql"?await mysql.createConnection({host:"127.0.0.1",port:dbPort,user:"root",password:env.MYSQL_ROOT_PASSWORD,database:"runtime_java",dateStrings:true}):new pg.Client({host:"127.0.0.1",port:dbPort,user:"backend",password,database:"runtime_java"});sql.on("error",error=>results.push({id:"fixture-database-connection",status:"FAIL",error:error.code??"Database connection lost"}));if(provider!=="mysql")await sql.connect();
+  sql=provider==="mysql"?await createFixtureMySqlConnection({host:"127.0.0.1",port:dbPort,user:"root",password:env.MYSQL_ROOT_PASSWORD,database:"runtime_java",dateStrings:true}):new pg.Client({host:"127.0.0.1",port:dbPort,user:"backend",password,database:"runtime_java"});sql.on("error",error=>results.push({id:"fixture-database-connection",status:"FAIL",error:error.code??"Database connection lost"}));if(provider!=="mysql")await sql.connect();
   smtp=await createSmtpFixture({port:smtpPort,httpPort:smtpControl});
   if(mode==="compose"){compose("--profile","*","build");compose("up","-d","--no-build","--wait","app","worker");compose("--profile","seed","run","--rm","seeder");}
   else{
@@ -200,13 +199,28 @@ export async function verifySpringbootRuntime(provider,mode="manual"){
    const email="inactive-"+randomUUID()+"@example.com",user=(await request("/api/auth/register",{method:"POST",body:{email,password:"fixture-password"},status:201})).data;
    const pair=(await request("/api/auth/login",{method:"POST",body:{email,password:"fixture-password"}})).data;
    const response=await fetch("http://127.0.0.1:"+apiPort+"/api/notifications/stream",{headers:{authorization:"Bearer "+pair.token},signal:AbortSignal.timeout(12000)});
+   assert.equal(response.status,200);
    await query("UPDATE app_users SET deleted_at=CURRENT_TIMESTAMP WHERE id='"+user.id+"'");await eof(response);await request("/api/auth/refresh",{method:"POST",body:{refreshToken:pair.refreshToken},status:401});
+   const perUser=2,instanceCapacity=16;
+   const accounts=[token];
+   for(let i=0;i<instanceCapacity/perUser;i++){
+    const email="admission-"+randomUUID()+"@example.com",password="fixture-password";
+    await request("/api/auth/register",{method:"POST",body:{email,password},status:201});
+    accounts.push((await request("/api/auth/login",{method:"POST",body:{email,password}})).data.token);
+   }
    // Prior cancelled sockets can require two heartbeat writes for TCP failure
    // detection. Include both 15s heartbeats, 3s polling and the 5s write budget.
    await wait(45000);const connections=[],controllers=[];
    try{
-    for(let i=0;i<16;i++){const controller=new AbortController();controllers.push(controller);const stream=await fetch("http://127.0.0.1:"+apiPort+"/api/notifications/stream",{headers:{authorization:"Bearer "+token},signal:controller.signal});assert.equal(stream.status,200,"Admission failed at stream "+(i+1));connections.push(stream.body.getReader());}
-    await request("/api/notifications/stream",{token,status:503});
+    for(let i=0;i<instanceCapacity;i++){
+     const controller=new AbortController();controllers.push(controller);
+     const access=accounts[Math.floor(i/perUser)];
+     const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(120000)]);
+     const stream=await fetch("http://127.0.0.1:"+apiPort+"/api/notifications/stream",{headers:{authorization:"Bearer "+access},signal});
+     assert.equal(stream.status,200,"Admission failed at stream "+(i+1));connections.push(stream.body.getReader());
+     if(i+1===perUser)await request("/api/notifications/stream",{token:access,status:429});
+    }
+    await request("/api/notifications/stream",{token:accounts.at(-1),status:503});
    }finally{controllers.forEach(controller=>controller.abort());await Promise.allSettled(connections.map(reader=>reader.cancel()));}
    await wait(45000);const recovered=await fetch("http://127.0.0.1:"+apiPort+"/api/notifications/stream",{headers:{authorization:"Bearer "+token},signal:AbortSignal.timeout(5000)});
    if(recovered.status!==200&&mode==="compose"){

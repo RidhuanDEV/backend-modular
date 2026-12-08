@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import pg from "pg";
-import mysql from "mysql2/promise";
+import { createFixtureMySqlConnection } from "./mysql-fixture.mjs";
 import { createConnection } from "node:net";
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -28,7 +28,7 @@ export async function verifyHardening({
     database: dbName,
   };
   const connect = async () => {
-    if (isMySQL) return mysql.createConnection({ ...options, timezone: "Z" });
+    if (isMySQL) return createFixtureMySqlConnection({ ...options, timezone: "Z" });
     const connection = new pg.Client(options);
     // Compose stops the database during cleanup; never let that mask the real failure.
     connection.on("error", (error) => console.error("Fixture database connection closed:", error.code ?? error.message));
@@ -552,7 +552,7 @@ export async function verifyHardening({
     const functionName = quote(mark + "_fail");
     const condition = `NEW.${field("endpointId")} IN ('auth.refresh','auth.logout','notification.create')`;
     const faultAdmin = isMySQL
-      ? await mysql.createConnection({
+      ? await createFixtureMySqlConnection({
           ...options,
           user: "root",
           password: rootPassword,

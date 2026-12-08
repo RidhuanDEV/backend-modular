@@ -17,10 +17,19 @@ const jobs = [
   ['compose-postgresql-config', 'docker', ['compose', '--env-file', '.env.example', '-f', 'compose.yaml', '-f', configOverride, 'config', '--quiet']],
   ['compose-mysql-config', 'docker', ['compose', '--env-file', '.env.mysql.example', '-f', 'compose.mysql.yaml', '-f', configOverride, 'config', '--quiet']],
 ];
+const fixtureEnv = {
+  DB_PASSWORD: 'BuildOnlyFixture123',
+  POSTGRES_PASSWORD: 'BuildOnlyFixture123',
+  MYSQL_PASSWORD: 'BuildOnlyFixture123',
+  MYSQL_ROOT_PASSWORD: 'BuildOnlyFixtureRoot123',
+  S3_ACCESS_KEY_ID: 'build-only-fixture',
+  S3_SECRET_ACCESS_KEY: 'BuildOnlyStorageFixture123',
+  COMPOSE_DISABLE_ENV_FILE: 'true',
+};
 if (only && (!only.length || only.some((id) => !jobs.some(([known]) => known === id)))) throw new Error('Unknown or empty selected build gate');
 await writeFile(join(logs, 'inventory.json'), JSON.stringify({ stage: 'full-build-package-only', jobs }, null, 2));
 try {
-  for (const [id, name, args] of jobs) { if (only && !only.includes(id)) continue; if (interrupted()) { results.push({ id, exitCode: 1, error: 'Interrupted' }); continue; } const result = await collect(name, args, root, join(logs, id + '.log'), { POSTGRES_PASSWORD: 'BuildOnlyFixture123', MYSQL_PASSWORD: 'BuildOnlyFixture123', MYSQL_ROOT_PASSWORD: 'BuildOnlyFixtureRoot123', COMPOSE_DISABLE_ENV_FILE: 'true' }, 1800000); results.push({ id, ...result }); console.log(`${id}: ${result.exitCode === 0 && !result.error ? 'PASSED' : 'FAILED'}`); }
+  for (const [id, name, args] of jobs) { if (only && !only.includes(id)) continue; if (interrupted()) { results.push({ id, exitCode: 1, error: 'Interrupted' }); continue; } const result = await collect(name, args, root, join(logs, id + '.log'), fixtureEnv, 1800000); results.push({ id, ...result }); console.log(`${id}: ${result.exitCode === 0 && !result.error ? 'PASSED' : 'FAILED'}`); }
 } finally {
   for (const tag of [fixture + ':app', fixture + ':web']) {
     const inspect = spawnSync('docker', ['image', 'inspect', tag], { encoding: 'utf8', windowsHide: true, timeout: 10000 });

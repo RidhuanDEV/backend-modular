@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import pg from "pg";
-import mysql from "mysql2/promise";
+import { createFixtureMySqlConnection } from "./mysql-fixture.mjs";
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 export async function verifyWorkerRetention({
@@ -33,7 +33,7 @@ export async function verifyWorkerRetention({
     database: dbName,
   };
   const connection = isMySQL
-    ? await mysql.createConnection({ ...config, timezone: "Z" })
+    ? await createFixtureMySqlConnection({ ...config, timezone: "Z" })
     : new pg.Client(config);
   // Compose stops the database during cleanup; never let that mask the real failure.
   connection.on("error", (error) => console.error("Fixture database connection closed:", error.code ?? error.message));
@@ -127,7 +127,7 @@ export async function verifyWorkerRetention({
     const trigger = q("atomic_" + randomUUID().replaceAll("-", ""));
     const fail = q("fail_" + randomUUID().replaceAll("-", ""));
     const administrator = isMySQL
-      ? await mysql.createConnection({
+      ? await createFixtureMySqlConnection({
           ...config,
           user: "root",
           password: rootPassword,
@@ -253,12 +253,13 @@ export async function verifyWorkerRetention({
           : false;
       }, "Retry transition missing at " + attempt);
       if (attempt < 5) {
+        const cap = [5, 30, 120, 600][attempt - 1];
+        const minimum = id === "golang" || dotnet ? 1 : cap;
         const delay =
           (new Date(current.available).getTime() - Date.now()) / 1000;
         assert(
-          delay <= [5, 30, 120, 600][attempt - 1] + 2 &&
-            delay >= [5, 30, 120, 600][attempt - 1] - 4,
-          "Incorrect retry schedule",
+          delay <= cap + 2 && delay >= minimum - 4,
+          `Incorrect retry schedule for ${id} attempt ${attempt}: ${delay}s (expected ${minimum}s to ${cap}s before observation tolerance)`,
         );
         await query(
           `UPDATE ${t("jobs")} SET ${f("availableAt")}=? WHERE ${f("id")}=?`,

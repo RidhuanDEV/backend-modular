@@ -122,7 +122,7 @@ Every framework supports PostgreSQL and MySQL. These host tools are for **manual
 | NestJS | `nestjs` | Node 24.15+ and npm, below Node 27 | 3000 |
 | Go | `golang` | Go 1.27.2 | 8080 |
 | ASP.NET Core | `dotnet` | .NET SDK 10.0.401 | 5080 |
-| FastAPI | `fastapi` | Python 3.13.3 and uv 0.12.21+ | 8000 |
+| FastAPI | `fastapi` | Python 3.13.18 and uv 0.13.13+ | 8000 |
 | Spring Boot | `springboot` | JDK 25; included Maven Wrapper 3.9.16 | 8080 |
 | Laravel | `laravel` | 64-bit PHP 8.5, required extensions, Composer 2.9.8+ | 8000 |
 
@@ -400,7 +400,7 @@ npm run test:hardening:plan
 npm run test:hardening -- --stage all
 ```
 
-Diagnostics live in OS TEMP outside the npm payload. Fixtures use owned project labels and clean their own Docker resources. The Spring runtime harness also needs Python 3.13.3 and JDK 25/keytool for client/TLS fixtures; these are verification tools, not host requirements for Docker generation.
+Diagnostics live in OS TEMP outside the npm payload. Fixtures use owned project labels and clean their own Docker resources. The Spring runtime harness also uses Python 3.13 and JDK 25/keytool for client and TLS verification.
 
 Evidence: [testing task](https://github.com/RidhuanDEV/backend-modular/blob/main/docs/BACKEND-HARDENING-TEST-TASK.md) · [original five frameworks](https://github.com/RidhuanDEV/backend-modular/blob/main/docs/BACKEND-HARDENING-TEST-RESULTS.md) · [Spring Boot](https://github.com/RidhuanDEV/backend-modular/blob/main/docs/SPRING-BOOT-JAVA-VERIFICATION.md) · [Laravel](https://github.com/RidhuanDEV/backend-modular/blob/main/docs/LARAVEL-PHP-VERIFICATION.md).
 

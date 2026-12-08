@@ -6,7 +6,7 @@ A typed FastAPI template for PostgreSQL or MySQL. It includes authentication, li
 
 ## Start manually
 
-Install Python 3.13.3 and [uv](https://docs.astral.sh/uv/getting-started/installation/) 0.12.21 or newer. Use an application-owned database.
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) 0.13.13 or newer and run `uv python install` to install the Python version pinned in `.python-version`. Use an application-owned database.
 
 ```sh
 uv sync --locked --extra postgresql

@@ -8,7 +8,7 @@ import { createServer as tlsServer } from 'node:tls';
 import { createServer as httpServer } from 'node:http';
 import { request as httpRequest } from 'node:http';
 import pg from 'pg';
-import mysql from 'mysql2/promise';
+import { createFixtureMySqlConnection } from './mysql-fixture.mjs';
 import { command } from '../dist/process.js';
 import { replaceEnv } from '../dist/scaffold/env.js';
 import { collectProcessCase } from './hardening-process.mjs';
@@ -70,6 +70,13 @@ async function run(name, args, cwd = project) {
 }
 const compose = (...args) => run('docker', ['compose', '-p', fixture, '-f', 'compose.yaml', '-f', 'acceptance.yaml', ...args]);
 const inspect = (action = 'stats') => { const result = command('docker', ['compose', '-p', fixture, '-f', 'compose.yaml', '-f', 'acceptance.yaml', 'exec', '-T', 'app', 'php', 'tests/Fixtures/inspect.php', action], project); assert.equal(result.status, 0, 'Read fixture failed'); return result.stdout; };
+async function connectFixtureDatabase() {
+  const config = { host: '127.0.0.1', port: dbPort, user: 'backend', password: process.env.RIDHUAN_DB_PASSWORD, database };
+  if (provider === 'mysql') return createFixtureMySqlConnection({ ...config, timezone: 'Z', connectTimeout: 5000 });
+  const connection = new pg.Client({ ...config, connectionTimeoutMillis: 5000, query_timeout: 5000 });
+  await connection.connect();
+  return connection;
+}
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function wait(predicate, timeout = 60000) { const deadline = Date.now() + timeout; while (Date.now() < deadline && !interrupted && !activeScenario?.signal.aborted) { if (await predicate()) return; await pause(500); } throw new Error('Scenario predicate timeout'); }
 async function scenario(id, body) {
@@ -150,12 +157,23 @@ try {
     const resume = await fetch(url + '/api/notifications/stream', { headers: { ...headers, 'Last-Event-ID': ids.at(-2) }, signal: AbortSignal.timeout(12000) }); assert.equal(resume.status, 200); assert.match(await resume.text(), new RegExp(ids.at(-1)));
     const foreign = await (await api('/api/notifications', 'POST', { recipientId: memberId, title: 'Foreign', body: 'Body' }, adminToken, 201)).json(); const rejected = await fetch(url + '/api/notifications/stream', { headers: { ...headers, 'Last-Event-ID': foreign.data.id } }); assert.equal(rejected.status, 400); assert(!rejected.headers.get('Content-Type').includes('text/event-stream'));
     await mark('sse-admission');
-    const abort1 = new AbortController(), abort2 = new AbortController(); const streams = await Promise.all([fetch(url + '/api/notifications/stream', { headers, signal: abort1.signal }), fetch(url + '/api/notifications/stream', { headers, signal: abort2.signal })]); streams.forEach((r) => assert.equal(r.status, 200));
-    await api('/live'); const full = await fetch(url + '/api/notifications/stream', { headers }); assert.equal(full.status, 503); abort1.abort(); abort2.abort(); await pause(7500);
+    const streams = new AbortController();
+    try {
+      const open = await Promise.all([1, 2].map(() => fetch(url + '/api/notifications/stream', { headers, signal: streams.signal })));
+      open.forEach((response) => assert.equal(response.status, 200));
+      await api('/live');
+      await api('/api/notifications/stream', 'GET', undefined, adminToken, 429);
+      await api('/api/notifications/stream', 'GET', undefined, memberToken, 503);
+    } finally { streams.abort(); }
+    await pause(7500);
     await mark('sse-expiry');
     const shortToken = inspect('short-token').trim(), started = Date.now(); const expiry = await fetch(url + '/api/notifications/stream', { headers: { Authorization: 'Bearer ' + shortToken }, signal: AbortSignal.timeout(7000) }); assert.equal(expiry.status, 200); await expiry.text(); assert(Date.now() - started < 6500);
     await mark('sse-inactive');
-    const cancelled = new AbortController(); const inactive = await fetch(url + '/api/notifications/stream', { headers, signal: cancelled.signal }); inspect('inactive'); await inactive.text(); inspect('restore'); await api('/live');
+    const inactive = await fetch(url + '/api/notifications/stream', { headers, signal: AbortSignal.timeout(12000) });
+    assert.equal(inactive.status, 200);
+    inspect('inactive');
+    try { await inactive.text(); } finally { inspect('restore'); }
+    await api('/live');
     await mark('sse-slow-client');
     await new Promise((resolve, reject) => {
       const slow = httpRequest(url + '/api/notifications/stream', { headers }, (response) => {
@@ -168,16 +186,14 @@ try {
     await pause(7500); await api('/live');
     await mark('sse-database-outage');
     const outage = await fetch(url + '/api/notifications/stream', { headers, signal: AbortSignal.timeout(30000) });
-    await compose('stop', dbService); await outage.text(); await api('/live');
-    await compose('start', dbService); await wait(async () => (await fetch(url + '/ready')).status === 200);
+    await compose('stop', dbService);
+    try { await outage.text(); await api('/live'); } finally { await compose('start', dbService); }
+    await wait(async () => (await fetch(url + '/ready')).status === 200);
   });
   await scenario('smtp-parent-renewal-two-children', async () => {
     await env({ SMTP_ENABLED: 'true' }); await compose('up', '-d', '--wait', '--no-deps', '--force-recreate', 'app', 'worker'); await wait(async () => (await fetch(url + '/ready')).status === 200);
-    const connection = provider === 'mysql'
-      ? await mysql.createConnection({ host: '127.0.0.1', port: dbPort, user: 'backend', password: process.env.RIDHUAN_DB_PASSWORD, database, timezone: 'Z', connectTimeout: 5000 })
-      : new pg.Client({ host: '127.0.0.1', port: dbPort, user: 'backend', password: process.env.RIDHUAN_DB_PASSWORD, database, connectionTimeoutMillis: 5000, query_timeout: 5000 });
+    const connection = await connectFixtureDatabase();
     try {
-      if (provider === 'postgresql') await connection.connect();
       const jobs = async () => {
         const sql = 'SELECT id, status, lease_until FROM email_jobs ORDER BY id';
         const reply = provider === 'mysql' ? await connection.query({ sql, timeout: 5000 }) : await connection.query(sql);
@@ -202,6 +218,7 @@ try {
     await wait(() => JSON.parse(inspect()).jobs.some((j) => j.notificationId === notice.data.id && j.status === 'SENT')); await env({ SMTP_ENABLED: 'false' }); await compose('up', '-d', '--wait', '--no-deps', '--force-recreate', 'worker');
   });
   await scenario('smtp-tls-verification', async () => {
+    const baseline = state.accepted;
     const generated = command('docker', ['compose', '-p', fixture, '-f', 'compose.yaml', '-f', 'acceptance.yaml', 'exec', '-T', 'app', 'php', 'tests/Fixtures/certificate.php'], project);
     assert.equal(generated.status, 0, 'Disposable TLS certificate creation failed');
     const material = JSON.parse(generated.stdout); assert.equal(typeof material.cert, 'string'); assert.equal(typeof material.key, 'string');
@@ -209,13 +226,22 @@ try {
     await env({ SMTP_ENABLED: 'true', SMTP_SECURE: 'true', SMTP_PORT: String(securePort), SMTP_HOST: 'host.docker.internal' }); await compose('up', '-d', '--wait', '--no-deps', '--force-recreate', 'app', 'worker'); await wait(async () => (await fetch(url + '/ready')).status === 200);
     const untrusted = await (await api('/api/notifications', 'POST', { recipientId: actorId, title: 'Untrusted TLS', body: 'Body', sendEmail: true }, adminToken, 201)).json();
     await wait(() => JSON.parse(inspect()).jobs.some((j) => j.notificationId === untrusted.data.id && j.attempts >= 1 && j.leaseUntil === null && j.status === 'PENDING'));
+    assert.equal(state.accepted, baseline);
     const ca = join(scratch, 'fixture-ca.pem'), ini = join(scratch, 'fixture-ca.ini'); await writeFile(ca, material.cert); await writeFile(ini, 'openssl.cafile=/run/fixture-ca.pem\n');
     let override = await readFile(join(project, 'acceptance.yaml'), 'utf8'); override = override.replace('  worker:\n', '  worker:\n    volumes:\n      - ' + JSON.stringify(ca.replaceAll('\\', '/') + ':/run/fixture-ca.pem:ro') + '\n      - ' + JSON.stringify(ini.replaceAll('\\', '/') + ':/usr/local/etc/php/conf.d/fixture-ca.ini:ro') + '\n'); override = override.replaceAll('["host.docker.internal:host-gateway"]', '["host.docker.internal:host-gateway", "wrong.fixture:host-gateway"]'); await writeFile(join(project, 'acceptance.yaml'), override);
     await compose('up', '-d', '--wait', '--no-deps', '--force-recreate', 'worker');
+    // Trigger the fixture job's retry once its certificate is trusted, regardless of the sampled backoff.
+    const connection = await connectFixtureDatabase();
+    try {
+      const parameter = provider === 'mysql' ? '?' : '$1';
+      await connection.query(`UPDATE email_jobs SET available_at = CURRENT_TIMESTAMP WHERE notification_id = ${parameter} AND status = 'PENDING' AND lease_until IS NULL`, [untrusted.data.id]);
+    } finally { await connection.end(); }
     await wait(() => JSON.parse(inspect()).jobs.some((j) => j.notificationId === untrusted.data.id && j.status === 'SENT'));
+    assert.equal(state.accepted, baseline + 1);
     await env({ SMTP_HOST: 'wrong.fixture' }); await compose('up', '-d', '--wait', '--no-deps', '--force-recreate', 'worker');
     const wrongName = await (await api('/api/notifications', 'POST', { recipientId: actorId, title: 'Wrong TLS hostname', body: 'Body', sendEmail: true }, adminToken, 201)).json();
     await wait(() => JSON.parse(inspect()).jobs.some((j) => j.notificationId === wrongName.data.id && j.attempts >= 1 && j.leaseUntil === null && j.status === 'PENDING'));
+    assert.equal(state.accepted, baseline + 1);
     await env({ SMTP_ENABLED: 'false', SMTP_SECURE: 'false', SMTP_HOST: 'host.docker.internal', SMTP_PORT: String(smtpPort) }); await compose('up', '-d', '--wait', '--no-deps', '--force-recreate', 'worker');
   });
   await scenario('redis-shared-quota-cache-outage', async () => {

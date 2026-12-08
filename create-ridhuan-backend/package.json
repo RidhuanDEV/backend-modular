@@ -72,7 +72,7 @@
   },
   "dependencies": {
     "@inquirer/password": "^5.2.2",
-    "mysql2": "3.24.4",
+    "mysql2": "3.26.1",
     "pg": "^8.23.0",
     "semver": "^7.8.5"
   },

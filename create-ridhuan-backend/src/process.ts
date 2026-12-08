@@ -128,4 +128,11 @@ export function installDependencies(
   if (result.error || result.status !== 0) {
     throw new Error(`Dependency installation failed. Project files and secrets are preserved. In the project directory run: ${install.command} ${args.join(" ")}. See GETTING-STARTED.md for remaining steps.`);
   }
+  if (answers.templateId === "fastapi") {
+    // Removing feature blocks can leave extra blank lines between Python declarations.
+    const format = command("uv", ["run", "--locked", "ruff", "format", "."], answers.targetDirectory, true, environment);
+    if (format.error || format.status !== 0) {
+      throw new Error("Generated Python formatting failed. In the project directory run: uv run --locked ruff format .");
+    }
+  }
 }

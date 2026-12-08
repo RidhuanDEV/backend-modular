@@ -73,7 +73,10 @@
   "overrides": {
     "deepmerge-ts": "8.0.2",
     "mysql2": "3.24.4",
-    "mariadb": "3.5.4"
+    "mariadb": "3.5.4",
+    "@prisma/config": {
+      "effect": "3.22.6"
+    }
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -14,7 +14,7 @@ RUN dotnet publish tools/ModularBackend.Worker -c Release --no-restore -o /out/w
 RUN dotnet publish tools/ModularBackend.UploadCleanup -c Release --no-restore -o /out/cleanup
 # @feature:uploads:end
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.12 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.15 AS runtime
 WORKDIR /app
 COPY --from=build /out /app
 USER root

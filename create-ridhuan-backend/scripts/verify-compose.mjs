@@ -382,6 +382,13 @@ try {
     dbPassword,
     run,
   });
+  const mysqlFixtureAuth = database === "mysql" ? {
+    mode: "disable",
+    mysqlServerPublicKey: run("docker", [
+      "compose", "-f", base, "-f", ".tmp-consumer-ports.yaml",
+      "exec", "-T", "mysql", "cat", "/var/lib/mysql/public_key.pem",
+    ], project, false).trim(),
+  } : undefined;
   const dbCheck = await verifyDatabaseConnection(
     database,
     "127.0.0.1",
@@ -389,6 +396,7 @@ try {
     envValue(env, database === "mysql" ? "MYSQL_USER" : "POSTGRES_USER"),
     dbPassword,
     envValue(env, database === "mysql" ? "MYSQL_DATABASE" : "POSTGRES_DB"),
+    mysqlFixtureAuth,
   );
   assert.equal(dbCheck.status, "connected");
   assert.equal(
@@ -400,6 +408,7 @@ try {
         envValue(env, database === "mysql" ? "MYSQL_USER" : "POSTGRES_USER"),
         "wrong-password",
         envValue(env, database === "mysql" ? "MYSQL_DATABASE" : "POSTGRES_DB"),
+        mysqlFixtureAuth,
       )
     ).status,
     "authentication_failed",
@@ -413,6 +422,7 @@ try {
         envValue(env, database === "mysql" ? "MYSQL_USER" : "POSTGRES_USER"),
         dbPassword,
         "missing_database",
+        mysqlFixtureAuth,
       )
     ).status,
     database === "mysql" ? "database_access_denied" : "database_missing",
@@ -427,6 +437,7 @@ try {
           "root",
           envValue(env, "MYSQL_ROOT_PASSWORD"),
           "missing_database",
+          mysqlFixtureAuth,
         )
       ).status,
       "database_missing",

@@ -38,7 +38,7 @@ function s3Connection(): { client: S3Client; bucket: string } {
   return { client, bucket };
 }
 function filePath(key: string): string {
-  if (!key || key.includes("\0")) {
+  if (!key || key.includes("\0") || key.includes("\\")) {
     throw new Error("Invalid storage key");
   }
   const baseDir = path.resolve(env.UPLOAD_LOCAL_DIR);
