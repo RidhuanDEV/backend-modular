@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-springboot.git",
-    "commit": "49796c49b409b1a9439bd61c16184800461d44d0",
+    "commit": "72282d897def1f3be5bb848d7d58f5370b45047a",
     "dirty": false
   },
   "requirements": {
@@ -168,7 +168,7 @@
     "src/test/java/com/example/backend/SchemaTest.java": "2e7a982dc663cc6c0cf09e348651d3f44c47307ab42053b1d1c3a3830a5161bb",
     "src/test/java/com/example/backend/SystemsTest.java": "b895bbec9c42fc8dbdadab5cd18f7d7580b1daf7214d12220be097db43ee2478",
     "src/test/java/com/example/backend/config/OpenApiConfigurationTest.java": "eecab0fd1d928c7e0d6606215bf059784bf3257be1f7578d145944f9b59cdc15",
-    "src/test/java/com/example/backend/operations/OfflineCommandsTest.java": "699c1cac1aaa65ec290aa8588ef906253fec9789e3eedb6e49441a3ae026cb13",
+    "src/test/java/com/example/backend/operations/OfflineCommandsTest.java": "9b971c40a390fea41c9b606e4864f170c4567e28bae5e586d77ab782bb5ecbb5",
     "src/test/java/com/example/backend/platform/http/StreamConnectionTest.java": "bb1aeed69b8c855c8599430ee2483d7f09dd5e9f65b212a1aeb9c41779e1b707",
     "src/test/java/com/example/backend/platform/storage/StorageScopeTest.java": "e58f40c5cdf0dc6a9b807837ea67c68d862c1e31c0bd1947f83a735fc16f980d",
     "template-features.json": "3c8220041ff8e4f8ae7c397223759b5395f7601887e34115b85f754b713511e1"

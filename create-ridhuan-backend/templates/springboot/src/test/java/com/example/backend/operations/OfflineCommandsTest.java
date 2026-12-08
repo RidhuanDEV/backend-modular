@@ -18,7 +18,8 @@ class OfflineCommandsTest {
     for (String provider : new String[] {"postgresql", "mysql"}) {
       Path root = Files.createDirectory(sandbox.resolve(provider));
       String example = provider.equals("mysql") ? ".env.mysql.example" : ".env.example";
-      Files.copy(Path.of(example), root.resolve(example));
+      Files.writeString(
+          root.resolve(example), "DB_PROVIDER=" + provider + "\nPORT=8080\nJWT_SECRET=fixture\n");
 
       OfflineCommands.initialize(root, new String[] {"--db.provider=" + provider, "--port=9410"});
 
