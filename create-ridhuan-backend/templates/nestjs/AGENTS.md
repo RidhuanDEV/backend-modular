@@ -1,5 +1,16 @@
 # AGENTS.md — Modular NestJS Engineering Contract
 
+## Codebase Map
+
+Use NestJS file suffixes such as `.module.ts`, `.controller.ts`, `.service.ts`, and `.dto.ts`. Follow `src/modules/users/` for plural feature folders and `dto/` for DTOs. Name functions and members in camelCase and classes in PascalCase.
+
+| Task | Start here |
+| --- | --- |
+| Register an endpoint or apply policy | `src/main.ts` (`createApp`), `src/common/endpoint/endpoint.registry.ts` (`Endpoint`, `EndpointPolicyService`), and `src/common/endpoint/registry-verifier.ts`. |
+| Validate input or shape responses | Follow `src/modules/users/dto/user.dto.ts`. Reuse `PageQueryDto` and `fieldsAllowed` from `src/common/dto/pagination.dto.ts`, `MaxUtf8Bytes` from `src/common/dto/password.ts`, and `success` or `pagination` from `src/common/http/response.ts`. |
+| Reuse audit, time, and search | `src/common/audit/audit.service.ts` (`AuditService`), `src/platform/time/time.service.ts` (`TimeService`), and `src/platform/database/text-search.ts` (`textSearchPage`). |
+| Add a feature | `src/tools/generate-feature.ts` (`generateFeature`) backs `npm run generate:feature`. Check the generated `backend-template.json` for enabled features. |
+
 This repository is a standalone, modular **NestJS 12 + TypeScript + Prisma** backend supporting **PostgreSQL** and **MySQL**. Every AI agent and contributor must follow these rules.
 
 ## 1. Engineering Discipline & Bootstrap (`/shadow-monarch`, `/shadow-bootstrap`)

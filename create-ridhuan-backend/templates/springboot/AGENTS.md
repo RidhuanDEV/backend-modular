@@ -1,11 +1,23 @@
 # AGENTS.md — Modular Spring Boot Engineering Contract
 
+## Codebase Map
+
+Find the package root containing `BackendApplication.java` under `src/main/java/`. Generated projects use the configured Java package. Use lowercase packages, PascalCase types with matching filenames, and lower camel case methods. Follow the nearest feature’s `Controller`, `Dto`, `Service`, `Repository`, and `Entity` types where applicable.
+
+| Task | Start here |
+| --- | --- |
+| Register endpoints and check API policy | Under the Java package root, use `platform/endpoint/` (`EndpointId`, `EndpointPolicy`, `EndpointRegistry`) and the feature controller. Follow the existing synchronization between `contracts/endpoints.json` and `src/main/resources/contracts/endpoints.json`. |
+| Reuse response types and authorization | `platform/http/Api.java` (`Success.of`, `Failure.of`) and `platform/security/Access.java` (`require`, `within`, `grant`). |
+| Write data or audit events | Follow the feature service and repository. Reuse `platform/audit/AuditService.java` (`write`) and `platform/jobs/Db.java` for JDBC-based jobs. |
+| Reuse infrastructure | `config/Settings.java`, `platform/storage/ObjectStorage.java`, and `platform/mail/EmailJobs.java` (`claim`, `renew`, `finish`). |
+| Add a module | `operations/OfflineCommands.java` and `src/main/resources/templates/module/` own the `generate-module` path. Check the generated `backend-template.json` for enabled features. |
+
 Authoritative engineering contract for this Java 25 / Spring Boot 4.1.1 modular backend (PostgreSQL & MySQL). Read `README.md`, `docs/ARCHITECTURE.md`, `docs/REFERENCE.md`, and `contracts/endpoints.json` before editing.
 
 ## 1. Governance, Typing & Bootstrap (`/shadow-monarch`, `/shadow-bootstrap`)
 
 - **Strict Java 25 & Null-Safety Rules:** Build with JDK 25 and the checked-in Maven Wrapper (`./mvnw` / `.\mvnw.cmd`). Keep `-Xlint:unchecked,rawtypes`, `-Werror`, Error Prone, and NullAway in JSpecify mode (`OnlyNullMarked=true`, `JSpecifyMode=true`) enabled with zero raw generics, unchecked casts, or warning suppressions. Keep Spotless (`google-java-format`) clean.
-- **Modular Package Boundaries:** Feature packages under `src/main/java/com/example/backend/` (`auth`, `users`, `roles`, `permissions`, `notifications`, `uploads`) own controllers, public Java `record` DTOs, transactional services, and repositories; `config`, `operations`, and `platform` own cross-cutting infrastructure. Keep `spring.jpa.open-in-view=false`.
+- **Modular Package Boundaries:** Feature packages under the Java package root (`auth`, `users`, `roles`, `permissions`, `notifications`, `uploads`) own controllers, public Java `record` DTOs, transactional services, and repositories. `config`, `operations`, and `platform` own cross-cutting infrastructure. Keep `spring.jpa.open-in-view=false`.
 - **Fail-Fast Config & Probes:** Validate startup settings fail-fast; reject placeholder (`change`, `replace`, `example` case-insensitively) or short secrets (`JWT_SECRET`, `ADMIN_PASSWORD` >= 12 chars) when `APP_ENV=production`. Never auto-migrate or seed during `--app.mode=http` startup. Keep `/live`, `/ready` (DB + required distributed quota store), and `/health` separate, with bounded graceful `SIGTERM` shutdown.
 - **Structured Logging:** Emit structured JSON logs to stdout/stderr with `X-Request-ID` / MDC propagation and recursive redaction of `Authorization`, `Cookie`, passwords, tokens, secrets, and sensitive PII. Never log credentials or uploaded bytes.
 - **Safe Git, Hygiene & Readiness:** Default to read-only Git; never run unrequested `commit`, `push`, `merge`, `rebase`, `reset --hard`, `clean -fd`, version bumps, or artifact publishing. Keep diffs minimal, remove dead code, and report readiness strictly as `IMPLEMENTED -> VERIFIED-LOCAL -> REVIEWED -> READY-TO-MERGE` with exact commands, exit codes, and untested surfaces (`PASS | FAIL | NOT_RUN | BLOCKED | NOT_APPLICABLE`).

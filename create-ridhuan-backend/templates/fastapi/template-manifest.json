@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-fastapi.git",
-    "commit": "6165624becf7a31a878e047883c5bc384b949bad",
+    "commit": "f78b31373feb874309526c5bd8597be502360c27",
     "dirty": false
   },
   "requirements": {
@@ -20,8 +20,8 @@
     ".env.example": "ec14c982d66d9c46600463d523ac1ed0fc509873ab96727c754343852603fc15",
     ".env.mysql.example": "717c7f83929f0cc4597be15c2ebcefc5e6662f3078544b9eef80eb22d90870e3",
     ".python-version": "57de572f10b591d6dcd9e25db9f59db260aa11f7afa3d6a4ddec4f00bb5f8838",
-    "AGENTS.md": "96f354ea0413ad9e5ce7839e3e5850afd1ce1c27710bdd5730e643806710924c",
-    "CLAUDE.md": "137d0d12dc87ac23bb6d36126f2f51d66d91d0687fbc06a89e7e3614972cff9b",
+    "AGENTS.md": "587ef82d2de9afba3091fb4cea19ed1b27942c41c81978fc96dbf9447e97502a",
+    "CLAUDE.md": "51b9521e26abe8e818b9b9361ff4b70f338d7b2608986f4b63fa1bdee583e442",
     "CONTRIBUTING.md": "a43f962eaa3b98553135ca8e82575a225df982c41be79d9305c96e1afc35ecce",
     "DEPENDENCIES.md": "f8d15aae72aa8767145650270ad2715f20101f5c462d8e9cd68f8e083da08313",
     "Dockerfile": "072a86bf158469ab5f2ea53f70a231e2786f88dce35d06ff7f24d8636baaf48e",

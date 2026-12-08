@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-express-typescript-starter-postgre.git",
-    "commit": "e013ed0b450b399bea808c6e5bedee7c591d3a2a",
+    "commit": "16ff436e568cdf0f258683be4ec2f9199a0f1d06",
     "dirty": false
   },
   "requirements": {
@@ -20,8 +20,8 @@
     ".env.mysql.example": "cd16add554ef549b1695ca2982e8ccc40a2fccc554ab224fbbe8d39353c8aa57",
     ".prettierignore": "191d579677e0c4483a52efa13b541de946143d40efee807f4f46234d38ca4138",
     ".prettierrc.json": "750d51495eb805e246d31fba17dd929362b43ac5182b4e393b0997c206ca2331",
-    "AGENTS.md": "36637f1e953a1f3ba02c5746ca06b8f809f1dd9f661ab36a75321cf3972af1a7",
-    "CLAUDE.md": "b3f112c34f0a8f2a7ed06c4c518d48d7b30da26ba11a0acd1db11177fa427819",
+    "AGENTS.md": "bdf0d7fa6e31d282efabf714495e0ea5c1a1556a4c6fdeb6426d2e24e230524f",
+    "CLAUDE.md": "014fc9bcf7d5789dd13ae077466a83aa1fe66380e8bc72d679d04cf244af209a",
     "CONTRIBUTING.md": "eedc2f2b179faab4ed358f66fc15a1d6d65b389a63f7b0c40b613f2d6c30edd3",
     "DEVELOPER-GUIDE.md": "779ff0c38333f7d6411a91b368d2d9f78ed0486e868101f7df09e4305b492bea",
     "Dockerfile": "220ad671b29ba2d6c5c1c8f1ff80b9a72dd05b968d11cfd7ecb73814c992a15f",

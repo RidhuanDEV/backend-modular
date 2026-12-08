@@ -1,5 +1,19 @@
 # AGENTS.md — Modular Go Backend Engineering Contract
 
+## Codebase Map
+
+Use lowercase package names, descriptive `snake_case.go` filenames where needed, and `_test.go` for tests. Follow the closest package’s conventions and export identifiers that other packages use.
+
+| Task | Start here |
+| --- | --- |
+| Trace HTTP startup and routing | `cmd/api/main.go`, `internal/app/services.go` (`New`), `internal/httpapi/registry.go` (`Resolve`), and `internal/httpapi/registration.go` (`register`, `Server.enforce`). |
+| Change a feature | Follow `internal/<feature>/service.go` and its HTTP handlers. Reuse `internal/db/projection/projection.go` for response projections. |
+| Reuse validation or privilege checks | `internal/fault/fault.go` (`DB`, `UUID`, `Email`, `Name`) and `internal/role/privilege.go` (`PermissionsWithinActor`, `RoleWithinActor`). |
+| Write data and audit the mutation | `internal/db/connection.go` (`ConnectProvider`, `Connection.Transaction`) and `internal/audit/audit.go` (`Capture`, `Mutate`, `Writer.Read`). |
+| Change SQL or storage | Edit the provider SQL under `internal/db/queries/` or `internal/db/mysql/queries/` and run `make sqlc`. Reuse `Storage`, `NewLocal`, or `NewS3` in `internal/storage/storage.go`. |
+
+Check `backend-template.json` in generated projects before using code owned by optional features.
+
 This repository is a standalone, modular **Go 1.27 + Chi + Huma v2 + sqlc + Goose** backend supporting **PostgreSQL** and **MySQL**. Every AI agent and contributor must follow these rules.
 
 ## 1. Engineering Discipline & Bootstrap (`/shadow-monarch`, `/shadow-bootstrap`)
@@ -28,7 +42,7 @@ This repository is a standalone, modular **Go 1.27 + Chi + Huma v2 + sqlc + Goos
 
 ## 4. Database & Data Lifecycle (`/shadow-db`, `/shadow-data`)
 
-- **Independent Provider Histories:** Keep PostgreSQL (`internal/db/migrations/`) and MySQL (`internal/db/mysql/`) Goose histories strictly separate. Never edit or rewrite released migrations, and never auto-migrate or seed during `cmd/api` startup.
+- **Independent Provider Histories:** Keep PostgreSQL (`internal/db/migrations/`) and MySQL (`internal/db/mysql/migrations/`) Goose histories strictly separate. Never edit or rewrite released migrations, and never auto-migrate or seed during `cmd/api` startup.
 - **Lock-Safe Evolution & Codegen:** Write future production migrations with `lock_timeout`, `CREATE INDEX CONCURRENTLY`, `NOT VALID` followed by `VALIDATE CONSTRAINT`, and Expand-Contract steps. Index foreign keys explicitly. Regenerate typed queries via `make sqlc` whenever `internal/db/queries/` changes.
 - **Transaction Boundaries:** Commit required audit logs in the same SQL transaction as the business mutation. Keep local/S3 storage, SMTP, and external HTTP I/O outside open DB transactions.
 - **Seeding:** Keep `cmd/seed` idempotent and reject demo/placeholder admin passwords in production.

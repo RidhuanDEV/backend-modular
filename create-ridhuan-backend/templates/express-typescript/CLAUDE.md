@@ -1,5 +1,7 @@
 # CLAUDE.md — Modular Express TypeScript
 
+Use the [codebase map](AGENTS.md#codebase-map) to find module naming conventions, entry points, and reusable helpers.
+
 Read [AGENTS.md](AGENTS.md) first; it defines the full engineering contract for this Express 5 + TypeScript + Prisma + Zod backend.
 
 ## Key Directories

@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/NET-backend.git",
-    "commit": "d722998cbc3eb4a2bfc205582a336bd384784faa",
+    "commit": "70de6e0d77155eb900776e06d8ebae4698745a44",
     "dirty": false
   },
   "requirements": {
@@ -23,9 +23,9 @@
     ".env.mysql.example": "b6f9520ab404dd7d105185567e862528ee626bf483a88d15d01ead1667df68e3",
     ".template.config/backend-template.json": "8bab9620de0632280e328edebd2a4fa788665526529fea40b2fdb5c7deddd269",
     ".template.config/template.json": "99be5e833334e4b8b75866f0c04062ffc8d019c855e7b24346e14503a9eb53b0",
-    "AGENTS.md": "de47cbfb3480635b6ccff338171a7fff0a868efe089f85457b79777b1b93df6f",
+    "AGENTS.md": "1e241742a1f45534faa19aaa6683143193dbce59abf5ab0e87b1a9b6f1c4486b",
     "CHANGELOG.md": "857ea759472d8c15f9d17f98a5c238e27bf157a0e0760640fdee1279cea8c701",
-    "CLAUDE.md": "47afd3644df988bbf2e49edf79a6ed07cb669852889b72c4e2df2d36bcef88b9",
+    "CLAUDE.md": "c9a6ec5ec9b06d5d3185c5da588f32b10af7eda505d14fdfc0a9f699433b1bf1",
     "CONTRIBUTING.md": "29ba284d95965f128b6f15d446d8cda4aea5be2039aa18e0dd903417c4abd4dc",
     "DEPENDENCIES.md": "b8c17934c993d018c25e934797f5355eac72451d53f198f49170da31bb65221e",
     "Directory.Build.props": "52a373435a28b5485869db3a1dd890ef7b9f5dc828f850d09ede1b15f9cb3784",

@@ -1,10 +1,12 @@
 # CLAUDE.md — Modular Spring Boot
 
+Use the [codebase map](AGENTS.md#codebase-map) to find module naming conventions, entry points, and reusable helpers.
+
 Follow [AGENTS.md](AGENTS.md) for the complete engineering, security, database, caching, concurrency, SSE, email, and container contract.
 
 ## Key Directories
 
-- `src/main/java/com/example/backend/` — Feature packages (`auth`, `users`, `roles`, `permissions`, `notifications`, `uploads`) plus `config`, `operations`, `platform`
+- Java package root under `src/main/java/` — Find `BackendApplication.java` in the configured package. Feature packages sit alongside `config`, `operations`, and `platform`.
 - `src/main/resources/` — `application*.yaml`, `contracts/`, and Flyway migrations (`db/migration/postgresql`, `db/migration/mysql`)
 - `contracts/endpoints.json` — Authoritative endpoint inventory verified against `EndpointRegistry` at startup
 - `src/test/` — Unit, stream, storage, and Testcontainers dual-provider integration tests (`CoreTest`, `SchemaTest`, `SystemsTest`)

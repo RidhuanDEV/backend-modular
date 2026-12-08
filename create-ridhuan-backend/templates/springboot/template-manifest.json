@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-springboot.git",
-    "commit": "d687a66f560dce8984fc690418c5512a49a3ddc3",
+    "commit": "45badde2a332a9631e7dca2afa8e3ac5a3ec2976",
     "dirty": false
   },
   "requirements": {
@@ -20,8 +20,8 @@
     ".env.example": "74294d16d52d73df5797f5885381b5018d3ac1ef9b09711e7b28f9bfd4e519a9",
     ".env.mysql.example": "d7a1f3f2accc82ff6b598b789420217153a23e5e39e7812b6c0110b1bfc01b67",
     ".mvn/wrapper/maven-wrapper.properties": "9e702bcd7e68ba1cace0a3382a7082e6e1e1b321688a7a3fbf4d5ae7eb0af533",
-    "AGENTS.md": "d627a5db4663aa6d95e1849292ae87cc619346f3ab4594d1b4d36b3ced905290",
-    "CLAUDE.md": "abd864c782e53238ee92e346d59a8d50cabcdcfabc5260a8e9d0239f579fcab1",
+    "AGENTS.md": "a78afb7d4ef4b9d764c90fd929b9afe3605637e9528984d7bab03c5b3542d861",
+    "CLAUDE.md": "24c46cf6e9ceacc4fd92d9dc885dc6edbc677d912c5aa1dd5dd73c7e824a7d11",
     "CONTRIBUTING.md": "4aea29791e9c297540a5b85f349066c26498d4d3b3667bb9fed1983b21265f41",
     "DEPENDENCIES.md": "1c7b85cd7c5de8bdc7f4e5783564af91ce8e420a674a7ba4c84c2f9bea594751",
     "Dockerfile": "dc5bf46ced385c994f2d056ac1bc362e0b2d185a0ee0ac230cd2fb485f6187c5",

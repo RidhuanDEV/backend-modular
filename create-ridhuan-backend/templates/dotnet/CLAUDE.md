@@ -1,5 +1,7 @@
 # CLAUDE.md — Modular .NET Backend
 
+Use the [codebase map](AGENTS.md#codebase-map) to find module naming conventions, entry points, and reusable helpers.
+
 Follow [AGENTS.md](AGENTS.md) for the complete engineering, security, database, caching, concurrency, SSE, email, and container contract.
 
 ## Key Directories

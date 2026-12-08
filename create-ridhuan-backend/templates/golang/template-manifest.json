@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/golang-backend.git",
-    "commit": "ccdb82f32e4c75b7443d1342bc2f69b1ed0f14b5",
+    "commit": "7b192cc1a9108c6334f1563c1a6e64583f44ede6",
     "dirty": false
   },
   "requirements": {
@@ -18,9 +18,9 @@
     ".dockerignore": "b741c6add9eedafca019d9a59df8b47fe83c9eaaa9357da876ccecd8371a2d67",
     ".env.example": "dc517d1eead3867f397436c50849e19ce7efbb5349ee5b8763e1ba809f478bb4",
     ".env.mysql.example": "d250f80faf275e48c03bc5f62c7ec4a2438e8e69df070378dd3631db355bef48",
-    "AGENTS.md": "8ba30a970818961e23663fcfab546ad86780875a6ca0c3bbde69cb5682f25278",
+    "AGENTS.md": "6f8b9686c809f6fc2fda0d54c90bf85e577e37ea3ecf9e0de812ebeb044f2e53",
     "CHANGELOG.md": "c812b3e622529cd225604e9b88d8c52d03fbd46af6620f0927ef962fa556ce86",
-    "CLAUDE.md": "e13309de09946f2b22bde7a43198d334e3e0f47e9b22254db0bdb41eb1cd6283",
+    "CLAUDE.md": "ed42cb303ffd907647162b0e772a733e9ec57f8ac38dd60ce19a353c0e64f3b0",
     "CONTRIBUTING.md": "97377a0d74425950653ed93bedbaffe3c8a0572c5f225604ab561d243dfff320",
     "Dockerfile": "94cc1d452e32300260e6632d74bd0614c21f7629da36304580828a96a7990615",
     "LICENSE": "2d21540dd2845c397a2fa78c35db091877bdfdf174c4a7df59b3f6e7b79f88af",

@@ -1,5 +1,19 @@
 # AGENTS.md — Modular .NET Backend Engineering Contract
 
+## Codebase Map
+
+Use PascalCase for types, filenames, and public members, an `I` prefix for interfaces, and the `Async` suffix for asynchronous methods. Keep `CancellationToken` flowing through async I/O. In generated projects, use the configured namespace in place of `ModularBackend` in the paths below.
+
+| Task | Start here |
+| --- | --- |
+| Register endpoints and apply API policy | `src/ModularBackend.Api/Program.cs`, `Endpoints/EndpointRegistry.cs` (`EndpointRegistry`, `EndpointAttribute`), and `Controllers/` in the API project. |
+| Add a use case or a port | `src/ModularBackend.Application/Abstractions.cs` defines ports. Follow `BackendService`, `NotificationService`, or `UploadService` for use cases. Place domain entities in `src/ModularBackend.Domain`. |
+| Reuse API and security behavior | The API project owns `Middleware/ErrorMiddleware.cs`, `Middleware/RateMiddleware.cs` (`EndpointLimiter`), and `Endpoints/RefreshCookies.cs` (`RefreshCookies`). |
+| Reuse application helpers | Look in the application project for `RefreshSessionPolicy`, `TimeContracts`, and `AuditRedactor`. Keep provider adapters in `src/ModularBackend.Infrastructure`. |
+| Change persistence or external I/O | The infrastructure project owns `Persistence/`, `Storage/ObjectStorage.cs`, `Observability/SafeLogging.cs`, and `Jobs/EmailWorker.cs`. |
+
+Check `backend-template.json` in generated projects before using code owned by optional features.
+
 Authoritative engineering contract for this ASP.NET Core 10 / .NET 10 modular backend (PostgreSQL & MySQL). Read `README.md`, `docs/REFERENCE.md`, `docs/CONTRACTS.md`, and affected source before editing.
 
 ## 1. Governance, Typing & Bootstrap (`/shadow-monarch`, `/shadow-bootstrap`)

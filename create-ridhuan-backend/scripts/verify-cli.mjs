@@ -420,6 +420,10 @@ try {
           `${directory}/.gitignore must be committable so a clone keeps the directory`,
         );
     assert(!files.includes("node_modules"));
+    const agents = await readFile(join(project, "AGENTS.md"), "utf8");
+    const claude = await readFile(join(project, "CLAUDE.md"), "utf8");
+    assert(agents.includes("## Codebase Map"), `${id}/${database}: AGENTS.md is missing its codebase map`);
+    assert(claude.includes("(AGENTS.md#codebase-map)"), `${id}/${database}: CLAUDE.md is missing its codebase map link`);
     assert(
       !files.includes("template-manifest.json"),
       `${id}/${database}: stale template-manifest.json must not remain in generated project`,

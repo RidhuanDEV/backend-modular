@@ -1,5 +1,7 @@
 # CLAUDE.md — Modular Go Backend
 
+Use the [codebase map](AGENTS.md#codebase-map) to find module naming conventions, entry points, and reusable helpers.
+
 Read [AGENTS.md](AGENTS.md) first; it defines the full engineering contract for this Go 1.27 + Chi + Huma v2 + sqlc + Goose backend.
 
 ## Key Directories

@@ -1,5 +1,18 @@
 # AGENTS.md — Modular FastAPI Engineering Contract
 
+## Codebase Map
+
+Use `snake_case` for Python files, modules, functions, and variables. Use PascalCase for Pydantic DTOs, SQLAlchemy models, and classes. Match the names and boundaries in the nearest feature under `src/app/modules/`.
+
+| Task | Start here |
+| --- | --- |
+| Register routes or change API policy | `src/app/main.py` (`create_app`), `src/app/api/registry.py` (`EndpointId`, `Policy`, `policies`), and the feature's `router.py` and `schemas.py`. |
+| Validate input or shape a response | `src/app/api/schemas.py` (`DTO`, `Success`, `snapshot`), `src/app/core/inputs.py`, and the closest feature DTOs. |
+| Authorize requests and handle response errors | `src/app/api/dependencies.py` (`RequestContext`, `context`), `src/app/api/middleware.py` (`PolicyMiddleware`), and `src/app/core/errors.py` (`ApiError`). |
+| Write data and record audit events | Follow `src/app/modules/users/service.py` and `repository.py`. Reuse sessions from `src/app/database/engine.py` and `record` from `src/app/platform/audit/service.py`. |
+| Reuse shared infrastructure | Look in `src/app/platform/` for `Cache`, `Limiter`, `Storage`, `send_notification`, and the outbox worker. Use `src/app/core/clock.py` and `src/app/core/blocking.py` for time and blocking I/O. |
+| Add a module | `src/app/cli/generate.py` (`generate_module`) shows how a feature registers its router, endpoint policy, and model. Check the generated project’s `backend-template.json` for enabled features. |
+
 This repository is a standalone, typed **FastAPI + Pydantic v2 + Async SQLAlchemy 2 + Alembic** backend supporting **PostgreSQL** and **MySQL** via `uv`. Every AI agent and contributor must follow these rules.
 
 ## 1. Engineering Discipline & Bootstrap (`/shadow-monarch`, `/shadow-bootstrap`)

@@ -1,5 +1,7 @@
 # CLAUDE.md — Modular NestJS
 
+Use the [codebase map](AGENTS.md#codebase-map) to find module naming conventions, entry points, and reusable helpers.
+
 Read [AGENTS.md](AGENTS.md) first; it defines the full engineering contract for this NestJS 12 + TypeScript + Prisma backend.
 
 ## Key Directories

@@ -4,6 +4,13 @@ All notable changes to **`backend-modular`** and **`create-ridhuan-backend`** ar
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and `create-ridhuan-backend` adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.2] - 2026-12-08
+
+### Changed
+
+- Updated `AGENTS.md` and `CLAUDE.md` across all seven backend templates with stack-specific naming conventions, module entry points, and references to reusable utilities.
+- Verified the guides are included in generated PostgreSQL and MySQL projects. Spring Boot guidance now follows the configured Java package.
+
 ## [1.8.1] - 2026-12-08
 
 ### Added

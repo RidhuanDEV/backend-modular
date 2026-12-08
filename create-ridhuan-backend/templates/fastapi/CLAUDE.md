@@ -2,6 +2,8 @@
 
 Read [AGENTS.md](AGENTS.md) first; it defines the full engineering contract for this FastAPI + Pydantic v2 + Async SQLAlchemy 2 + Alembic backend.
 
+Use the [codebase map](AGENTS.md#codebase-map) to find module naming conventions, entry points, and reusable helpers.
+
 ## Key Directories
 
 - `src/app/main.py` — Composition root and ASGI lifespan management
