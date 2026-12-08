@@ -275,7 +275,7 @@ jobs:
             ${{ runner.temp }}/spring-runtime-*/diagnostics/**
             ${{ runner.temp }}/laravel-compose-logs-*/**
   publish:
-    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.verification == 'full' && inputs.publish
     needs: [package, consumer, macos-smoke, compose]
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -294,4 +294,4 @@ jobs:
           registry-url: https://registry.npmjs.org
       - name: Publish the artifact tested by all jobs
         working-directory: .
-        run: npm publish artifact/*.tgz --access public --provenance
+        run: npm publish ./artifact/create-ridhuan-backend-*.tgz --access public --provenance
