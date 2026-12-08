@@ -2,7 +2,7 @@
 FROM node:24.19.0-bookworm-slim AS node
 FROM eclipse-temurin:25-jdk AS java
 FROM golang:1.27.1-bookworm AS go
-FROM ghcr.io/astral-sh/uv:0.12.21 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.13 AS uv
 FROM composer:2.9.8@sha256:b09bccd91a78fe8a9ab4b33d707b862e8fe54fec17782e32683ad2a69c46867d AS composer
 FROM php:8.5.11-fpm-bookworm@sha256:53eab56a8f43f51a92119f6c29b3448af98eec288ff17f92829354a4b4c9ca05 AS php-runtime
 RUN apt-get update && apt-get install -y --no-install-recommends libpq-dev libzip-dev libonig-dev patchelf \
@@ -40,5 +40,5 @@ ENV PATH="/opt/java/openjdk/bin:$PATH"
 COPY --from=go /usr/local/go /usr/local/go
 COPY --from=uv /uv /usr/local/bin/uv
 ENV PATH="/usr/local/go/bin:/usr/local/bin:$PATH" GOMAXPROCS=2 GOMEMLIMIT=512MiB UV_LINK_MODE=copy UV_PYTHON_INSTALL_DIR=/opt/python
-RUN uv python install 3.13.3
+RUN uv python install 3.13.18
 ENV PATH="/opt/python/cpython-3.13-linux-x86_64-gnu/bin:$PATH"

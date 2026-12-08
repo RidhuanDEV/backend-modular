@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-fastapi.git",
-    "commit": "dd9fe27dc80b72029ce36248b609fb91df7054b4",
+    "commit": "6165624becf7a31a878e047883c5bc384b949bad",
     "dirty": false
   },
   "requirements": {
@@ -26,7 +26,7 @@
     "DEPENDENCIES.md": "f8d15aae72aa8767145650270ad2715f20101f5c462d8e9cd68f8e083da08313",
     "Dockerfile": "072a86bf158469ab5f2ea53f70a231e2786f88dce35d06ff7f24d8636baaf48e",
     "LICENSE": "ddfe898146ca7cb8acb2caf6f202b555e911cd4be97d76078f817687b8850fc4",
-    "README.md": "3ea55d82588e604432c971436227b177245b77d2057d5f4612d3e0f3f447b48a",
+    "README.md": "6edd38779895a90810f7cedbfef6b5168fdaa5d583286925da176f580064992e",
     "SECURITY.md": "46de0682c08f4d31930d5fd20ff82dd58bca0ffda7a79719188dfb1e87e5be6f",
     "alembic.ini": "50d7dd4772609d4eb324fa6965b39619b0fceae4e9921ee7d4e910dfb654ade6",
     "compose.mysql.yaml": "3f03275e3ebc77ed14abb464dd08740d146884257810f18b4d54721248cd055d",
@@ -36,7 +36,7 @@
     "contracts/endpoints.json": "014eb5d7b28ea140ceef716d58eab189eab9a6c6df5055acc4b8c161b7709ffb",
     "docs/HARDENING-UPGRADE.md": "148a7a6fecd258a78cd7321ce799a53bd7aa40008d9a55c4bcbc7602c0ec57cd",
     "docs/OPERATIONS.md": "6a6b53390b45bc36110eb244d352affc39719809c868c692adcc18ac4e55da1a",
-    "docs/REFERENCE.md": "0ebd3ed9ce0005f54c29785c4b5a1bff25e52c11c36b23ddf7042da87551c6e9",
+    "docs/REFERENCE.md": "b3e1da2fadf97b85814a8ee1f4c2c7cfc97497be1ac4ddb5ca610fd679670c0d",
     "gitattributes.template": "93699a1108fd9da226b06f84ee12e317f4ea4d2f18a8fd05260443fd1bf2faef",
     "gitignore.template": "876368ba699e5c8ad61d4d7355e491945736f227062cf7fbec1cb9e96b3a69d3",
     "migrations/env.py": "d569634c0a0b87c9728b028a7387dee107b3a77c722c4fbedcb0625a8a6a19a2",

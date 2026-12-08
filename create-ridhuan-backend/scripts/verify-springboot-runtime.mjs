@@ -31,9 +31,8 @@ export async function verifySpringbootRuntime(provider,mode="manual"){
  ];
  assert(!selected||(selected.length>0&&new Set(selected).size===selected.length&&selected.every(id=>scenarioInventory.includes(id))),"Unknown, duplicate or unavailable runtime scenario");
  if(!selected||selected.includes("sse-slow-client-write-timeout-and-slot-recovery")){
-  const python=command("python",["--version"],resolve(import.meta.dirname,".."));
-  assert.equal(python.status,0,"Python3.13.3 is required by the controlled slow TCP fixture");
-  assert.match((python.stdout??"")+(python.stderr??""),/Python 3\.13\.3(?:\s|$)/);
+  const python=command("python",["-c","import sys; print(sys.version); sys.exit(0 if sys.version_info[:2] == (3, 13) and sys.version_info.releaselevel == 'final' else 1)"],resolve(import.meta.dirname,".."));
+  assert.equal(python.status,0,"Python 3.13 is required by the controlled slow TCP fixture: "+(python.error?.message??python.stdout?.trim()??""));
  }
  const cli=resolve(import.meta.dirname,".."),fixture=await mkdtemp(join(tmpdir(),"spring-runtime-"+provider+"-"));
  const project=join(fixture,"runtime-java"),owner="spring-"+randomUUID().replaceAll("-",""),results=[],children=[];

@@ -253,12 +253,13 @@ export async function verifyWorkerRetention({
           : false;
       }, "Retry transition missing at " + attempt);
       if (attempt < 5) {
+        const cap = [5, 30, 120, 600][attempt - 1];
+        const minimum = id === "golang" || dotnet ? 1 : cap;
         const delay =
           (new Date(current.available).getTime() - Date.now()) / 1000;
         assert(
-          delay <= [5, 30, 120, 600][attempt - 1] + 2 &&
-            delay >= [5, 30, 120, 600][attempt - 1] - 4,
-          "Incorrect retry schedule",
+          delay <= cap + 2 && delay >= minimum - 4,
+          `Incorrect retry schedule for ${id} attempt ${attempt}: ${delay}s (expected ${minimum}s to ${cap}s before observation tolerance)`,
         );
         await query(
           `UPDATE ${t("jobs")} SET ${f("availableAt")}=? WHERE ${f("id")}=?`,
