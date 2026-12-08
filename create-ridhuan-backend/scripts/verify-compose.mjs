@@ -36,27 +36,32 @@ const originalS3 = process.env.RIDHUAN_S3_SECRET_KEY;
 const inheritedFixtureEnv = new Map();
 const dbPassword = "fixture #$HOME apostrophe' quote\" back\\'slash-日本;end\\";
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const firstFixturePort = 18000, fixturePortRange = 10000;
+let nextPortOffset = Math.floor(Math.random() * fixturePortRange);
+let triedPorts = 0;
 async function freePort() {
-  const server = createServer();
-  await new Promise((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(
-      18000 + Math.floor(Math.random() * 10000),
-      "127.0.0.1",
-      resolve,
-    );
-  });
-  const address = server.address();
-  assert(address && typeof address === "object");
-  const port = address.port;
-  await new Promise((resolve) => server.close(resolve));
-  return port;
+  for (let attempt = 0; attempt < 64 && triedPorts < fixturePortRange; attempt++) {
+    const candidate = firstFixturePort + (nextPortOffset++ % fixturePortRange);
+    triedPorts++;
+    const server = createServer();
+    try {
+      await new Promise((resolve, reject) => {
+        server.once("error", reject);
+        server.listen(candidate, "127.0.0.1", resolve);
+      });
+    } catch (error) {
+      if (error?.code === "EADDRINUSE") continue;
+      throw error;
+    }
+    await new Promise((resolve, reject) => {
+      server.close((error) => error ? reject(error) : resolve());
+    });
+    return candidate;
+  }
+  throw new Error("No available loopback port for Compose acceptance");
 }
 const port = await freePort(),
-  dbPort = await freePort(),
-  redisPort = await freePort(),
-  storagePort = await freePort(),
-  consolePort = await freePort();
+  dbPort = await freePort();
 function run(name, args, cwd = project, inherit = true) {
   const result = command(name, args, cwd, inherit);
   if (result.status !== 0 || result.error)
@@ -206,7 +211,7 @@ try {
   const fixtureStorage = id === "dotnet" ? "s3mock" : "minio";
   await writeFile(
     join(project, ".tmp-consumer-ports.yaml"),
-    `services:\n  app:\n    environment:\n      ${id === "dotnet" ? "Rate__Auth__Max" : "RATE_LIMIT_AUTH_MAX"}: "10000"\n      ${id === "dotnet" ? "Rate__Internal__Max" : "RATE_LIMIT_INTERNAL_MAX"}: "10000"\n      ENDPOINT_POLICIES_JSON: '{"auth.refresh":{"audit":"required"},"auth.logout":{"audit":"required"}}'\n      ${id === "dotnet" ? "Docs__Enabled" : "DOCS_ENABLED"}: "true"\n  redis:\n    ports: !override ["127.0.0.1:${redisPort}:6379"]\n  ${fixtureStorage}:\n    ports: !override ["127.0.0.1:${storagePort}:${id === "dotnet" ? 9090 : 9000}"${id === "dotnet" ? "" : `, "127.0.0.1:${consolePort}:9001"`}]\n`,
+    `services:\n  app:\n    environment:\n      ${id === "dotnet" ? "Rate__Auth__Max" : "RATE_LIMIT_AUTH_MAX"}: "10000"\n      ${id === "dotnet" ? "Rate__Internal__Max" : "RATE_LIMIT_INTERNAL_MAX"}: "10000"\n      ENDPOINT_POLICIES_JSON: '{"auth.refresh":{"audit":"required"},"auth.logout":{"audit":"required"}}'\n      ${id === "dotnet" ? "Docs__Enabled" : "DOCS_ENABLED"}: "true"\n  redis:\n    ports: !override []\n  ${fixtureStorage}:\n    ports: !override []\n`,
   );
   const initialOverride = await readFile(
     join(project, ".tmp-consumer-ports.yaml"),
@@ -251,7 +256,10 @@ try {
           ? "8000"
           : "3000",
   );
-  assert(config.services.redis && config.services[fixtureStorage]);
+  for (const service of ["redis", fixtureStorage]) {
+    assert(config.services[service], `Missing fixture service ${service}`);
+    assert.equal(config.services[service].ports?.length ?? 0, 0, `${service} must stay on the Compose network`);
+  }
   assert.match(config.name, /^acceptance-api-[a-f0-9]{8}$/);
   // Record ownership before image builds so timeout cleanup can find this fixture.
   console.log(`COMPOSE_FIXTURE_OWNER=${config.name}`);
