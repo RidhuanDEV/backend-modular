@@ -199,13 +199,28 @@ export async function verifySpringbootRuntime(provider,mode="manual"){
    const email="inactive-"+randomUUID()+"@example.com",user=(await request("/api/auth/register",{method:"POST",body:{email,password:"fixture-password"},status:201})).data;
    const pair=(await request("/api/auth/login",{method:"POST",body:{email,password:"fixture-password"}})).data;
    const response=await fetch("http://127.0.0.1:"+apiPort+"/api/notifications/stream",{headers:{authorization:"Bearer "+pair.token},signal:AbortSignal.timeout(12000)});
+   assert.equal(response.status,200);
    await query("UPDATE app_users SET deleted_at=CURRENT_TIMESTAMP WHERE id='"+user.id+"'");await eof(response);await request("/api/auth/refresh",{method:"POST",body:{refreshToken:pair.refreshToken},status:401});
+   const perUser=2,instanceCapacity=16;
+   const accounts=[token];
+   for(let i=0;i<instanceCapacity/perUser;i++){
+    const email="admission-"+randomUUID()+"@example.com",password="fixture-password";
+    await request("/api/auth/register",{method:"POST",body:{email,password},status:201});
+    accounts.push((await request("/api/auth/login",{method:"POST",body:{email,password}})).data.token);
+   }
    // Prior cancelled sockets can require two heartbeat writes for TCP failure
    // detection. Include both 15s heartbeats, 3s polling and the 5s write budget.
    await wait(45000);const connections=[],controllers=[];
    try{
-    for(let i=0;i<16;i++){const controller=new AbortController();controllers.push(controller);const stream=await fetch("http://127.0.0.1:"+apiPort+"/api/notifications/stream",{headers:{authorization:"Bearer "+token},signal:controller.signal});assert.equal(stream.status,200,"Admission failed at stream "+(i+1));connections.push(stream.body.getReader());}
-    await request("/api/notifications/stream",{token,status:503});
+    for(let i=0;i<instanceCapacity;i++){
+     const controller=new AbortController();controllers.push(controller);
+     const access=accounts[Math.floor(i/perUser)];
+     const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(120000)]);
+     const stream=await fetch("http://127.0.0.1:"+apiPort+"/api/notifications/stream",{headers:{authorization:"Bearer "+access},signal});
+     assert.equal(stream.status,200,"Admission failed at stream "+(i+1));connections.push(stream.body.getReader());
+     if(i+1===perUser)await request("/api/notifications/stream",{token:access,status:429});
+    }
+    await request("/api/notifications/stream",{token:accounts.at(-1),status:503});
    }finally{controllers.forEach(controller=>controller.abort());await Promise.allSettled(connections.map(reader=>reader.cancel()));}
    await wait(45000);const recovered=await fetch("http://127.0.0.1:"+apiPort+"/api/notifications/stream",{headers:{authorization:"Bearer "+token},signal:AbortSignal.timeout(5000)});
    if(recovered.status!==200&&mode==="compose"){
