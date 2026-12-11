@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-nestjs.git",
-    "commit": "464eaff496c2fbb713c4085ced4f86f6399cca94",
+    "commit": "5dee38f35423af1efdbe704969e0f9ccc19ba36a",
     "dirty": false
   },
   "requirements": {
@@ -33,14 +33,14 @@
     "contracts/README.md": "7842d9ad04bab0e1ec74d2934e93e2a1878919b5711d4393274b313f57166f06",
     "contracts/express-endpoints.json": "8a2778c276109e779e76added0b07e3a6c8c3b6acc7c605208b19e09b2982325",
     "contracts/notification-endpoints.json": "e6ddc49035216409cca1e99d396e6d089926ac5a07b2efe3840daf57c66c470b",
-    "docs/HARDENING-UPGRADE.md": "1c657947af037e3123ee7060474a181e2303795b969718ef20c8ebbebd4e5e54",
+    "docs/HARDENING-UPGRADE.md": "fe08af1b1416769cfbf7916a93055b085dee2499f83e30cebb6429335d78027e",
     "docs/NESTJS-PRODUCTION-TEMPLATE-PLAN.md": "6a6774fde17c4dd82f129834a29749c4b96eaca20a545440fd820fb7cf237d38",
     "docs/REFERENCE.md": "6f5773f8493a6cd1080efd02993195c06564c28c76b9fad0d6f6b166c0cb4eab",
     "gitattributes.template": "a0a7d068fd4921bf72c55eefa51e5b5866ed0437f409a338431ae6f2adcadfa1",
     "gitignore.template": "fc30bbbd33bade1ce3f035c5dad8631270c06d064e28f5969b24e31c75291afa",
     "nest-cli.json": "104488252f14e27c4e80ca10cfb229f678b13c76106da929a6b4cbd9f3307473",
-    "package-lock.json": "b3d64543a8aa8325c6f27979ffdb1391f25344c57aa9971353c135c82a8ce28c",
-    "package.json": "55b061ea9667e5c647fbc886a9c1302378dbfa9605be28e41220b0b104883fd3",
+    "package-lock.json": "c975bc2c0128f2d8dc174c167327800179c398204b8cedccf32bf6b479edb328",
+    "package.json": "bc7bbe2b079595b0186945a0ed14ad76bd4836c688b002e5af6e998d4ea724c3",
     "prisma.config.ts": "195529370ce8a0bceb11720a84deefe9528f817016a51df9c37031abbc96ef79",
     "prisma/migrations/20260929000000_init/migration.sql": "fb89a1aceb04b7be4914be92ab2e1a02dacde9b27a5c1320322ff70b302146c0",
     "prisma/migrations/20260929001000_refresh_expiry_index/migration.sql": "47e9667eb4dd09bd433a5b1ec11195458484a5f86de7a865bc4937987b41abb3",

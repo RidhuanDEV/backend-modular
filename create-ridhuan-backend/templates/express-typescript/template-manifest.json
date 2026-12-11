@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-express-typescript-starter-postgre.git",
-    "commit": "b4783888fa60915a7ef04ecbe8e133dd9dd848f7",
+    "commit": "e6b842ad4dbb1fff1715b31c1ca0e6abd39c6c9b",
     "dirty": false
   },
   "requirements": {
@@ -31,13 +31,13 @@
     "docker-compose.mysql.yml": "ed72a714af6f6d0b9f1344fea3e50f4ae6bcf9ad3ebf57ddc2afcd5c656543e4",
     "docker-compose.override.yml": "d34ed0f65d67dfc48885114e278c36e850274061bb0b0b7b1cca116fa387d7dd",
     "docker-compose.yml": "aaf0a4f26983aceddc2fcd03ab3c76f1f9f07f7c4ececc03c48e10f961bbb05c",
-    "docs/HARDENING-UPGRADE.md": "83ba691e420affd46f364806631ccb757fbcd0e77654d166010f5ea49570a7bc",
+    "docs/HARDENING-UPGRADE.md": "eed05d5206b151b5480bc5bc4b022a4b514fa0b561838e59caa6c04e3a0a0f70",
     "docs/REFERENCE.md": "59489f76abd8177485fa1f22aee034f7842f3a2435eb78cd090966ae764857ba",
     "eslint.config.js": "db86e17c32799543f1aa76721593da1dce34e1c2edb9bb00b2d02f3f2794e102",
     "gitattributes.template": "a0a7d068fd4921bf72c55eefa51e5b5866ed0437f409a338431ae6f2adcadfa1",
     "gitignore.template": "27cf55c154e1df717966921431a8bd88825dbf373842e62b81abbd5f510ac903",
-    "package-lock.json": "2bf0cab1db9a05d35d46acb6fb78105812647ff0cfc6f2d161ae28d70c01b399",
-    "package.json": "3786bf42785ec438def3ec7c06af904f93449f9916ac8c12e7707ed8914f036b",
+    "package-lock.json": "6f4d0f1a0dc9df0d190bcb2f74cf5655b24b66be90060cbb49a27224180beb30",
+    "package.json": "cabc9bfae997952157fc88108296787798384280cd6843133be477928cabdd75",
     "postman/api.collection.json": "8994d49c84c05850c47daa1887e0fa408639d22af987221227b1174b1a8e0189",
     "prisma.config.ts": "7a0d22e5f3ef02473994ad515ece3c4d3f07cac2113b1e9fef78b20a24af8fc4",
     "prisma/migrations/20260524120000_init/migration.sql": "fbdc5d302b7465fbe81fe217a0357fd40625b52dac447b7626414fb1df0268a4",

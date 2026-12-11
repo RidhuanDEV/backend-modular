@@ -61,10 +61,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24.15.0
           cache: npm
@@ -78,7 +78,7 @@ jobs:
       - run: node --test scripts/test-spring-scenario-selection.mjs
       - run: npm test
       - run: npm pack
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cli-package
           path: create-ridhuan-backend/*.tgz
@@ -101,22 +101,22 @@ jobs:
       GOMAXPROCS: "2"
       GOMEMLIMIT: 512MiB
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24.15.0
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
         if: matrix.template == 'golang'
         with:
           go-version-file: modular-golang/go.mod
           cache: false
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         if: matrix.template == 'dotnet'
         with:
           global-json-file: modular-NET/global.json
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         if: matrix.template == 'springboot'
         with:
           distribution: temurin
@@ -134,7 +134,7 @@ jobs:
       - run: uv python install
         if: matrix.template == 'fastapi'
         working-directory: modular-fastapi
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: cli-package
           path: create-ridhuan-backend/artifact
@@ -145,15 +145,18 @@ jobs:
           TMP: ${{ runner.temp }}
           TEMP: ${{ runner.temp }}
           TMPDIR: ${{ runner.temp }}
+          NPM_CONFIG_LOGS_DIR: ${{ runner.temp }}/consumer-npm-logs
         shell: pwsh
         run: |
           $env:CLI_TARBALL = (Get-ChildItem artifact/*.tgz).FullName
           node scripts/verify-consumer.mjs '${{ matrix.template }}' '${{ matrix.database }}'
-      - uses: actions/upload-artifact@v4
-        if: always()
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure() || (always() && (matrix.template == 'springboot' || matrix.template == 'laravel'))
         with:
           name: consumer-diagnostics-${{ matrix.os }}-${{ matrix.template }}-${{ matrix.database }}
+          if-no-files-found: ignore
           path: |
+            ${{ runner.temp }}/consumer-npm-logs/*.log
             ${{ runner.temp }}/spring-consumer-logs-*/**
             ${{ runner.temp }}/spring-runtime-*/diagnostics/**
             ${{ runner.temp }}/laravel-consumer-logs-*/**
@@ -165,13 +168,13 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24.15.0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
       - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
@@ -179,14 +182,14 @@ jobs:
           version: '0.13.13'
       - run: uv python install
         working-directory: modular-fastapi
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: cli-package
           path: create-ridhuan-backend/artifact
       - run: npm ci
       - run: npm run build
       - run: CLI_TARBALL="$(find artifact -name '*.tgz' -print -quit)" npm test
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           distribution: temurin
           java-version: '25'
@@ -200,14 +203,18 @@ jobs:
           node --input-type=module -e 'import {appendFileSync} from "node:fs"; import {tmpdir} from "node:os"; appendFileSync(process.env.GITHUB_ENV,"MACOS_DIAGNOSTICS_ROOT="+tmpdir()+"\n"); console.log({platform:process.platform,arch:process.arch,tmpdir:tmpdir()});'
           java -XshowSettings:properties -version
       - name: Collect all six macOS native consumers
+        env:
+          NPM_CONFIG_LOGS_DIR: ${{ runner.temp }}/consumer-npm-logs
         run: |
           export CLI_TARBALL="$(find artifact -name '*.tgz' -print -quit)"
           node scripts/run-macos-consumer-stage.mjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: macos-consumer-diagnostics
+          if-no-files-found: ignore
           path: |
+            ${{ runner.temp }}/consumer-npm-logs/*.log
             ${{ env.MACOS_DIAGNOSTICS_ROOT }}/macos-consumer-stage-*/**
             ${{ env.MACOS_DIAGNOSTICS_ROOT }}/spring-consumer-logs-*/**
             ${{ env.MACOS_DIAGNOSTICS_ROOT }}/springboot-consumer-results-*.json
@@ -225,22 +232,22 @@ jobs:
         template: ${{ fromJSON(inputs.verification == 'spring-compose' && '["springboot"]' || inputs.verification == 'laravel-compose' && '["laravel"]' || inputs.verification == 'nestjs-compose' && '["nestjs"]' || '["express-typescript","nestjs","golang","dotnet","fastapi","springboot","laravel"]') }}
         database: [postgresql, mysql]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24.15.0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         if: matrix.template == 'springboot'
         with:
           python-version: '3.13'
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         if: matrix.template == 'springboot'
         with:
           distribution: temurin
           java-version: '25'
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: cli-package
           path: create-ridhuan-backend/artifact
@@ -267,10 +274,11 @@ jobs:
       - name: Confirm task-owned Docker cleanup isolation
         if: always()
         run: node scripts/test-hardening-runner.mjs --docker
-      - uses: actions/upload-artifact@v4
-        if: always()
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && (matrix.template == 'springboot' || matrix.template == 'laravel')
         with:
           name: compose-diagnostics-${{ matrix.template }}-${{ matrix.database }}
+          if-no-files-found: ignore
           path: |
             ${{ runner.temp }}/spring-runtime-*/diagnostics/**
             ${{ runner.temp }}/laravel-compose-logs-*/**
@@ -284,14 +292,15 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: cli-package
           path: artifact
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24.15.0
           registry-url: https://registry.npmjs.org
+          package-manager-cache: false
       - name: Publish the artifact tested by all jobs
         working-directory: .
         run: npm publish ./artifact/create-ridhuan-backend-*.tgz --access public --provenance

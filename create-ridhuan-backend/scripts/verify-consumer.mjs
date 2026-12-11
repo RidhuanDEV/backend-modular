@@ -18,7 +18,10 @@ const name = id === "dotnet" ? "Verified.Api" : "verified-api";
 const project = join(scratch, name);
 function run(executable, args, cwd = project) {
   const result = command(executable, args, cwd, true);
-  if (result.status !== 0 || result.error) throw new Error(`${executable} ${args.join(" ")} failed`);
+  if (result.status !== 0 || result.error) {
+    const outcome = result.signal ?? `exit ${result.status}`;
+    throw new Error(`${executable} ${args.join(" ")} failed (${outcome})`, { cause: result.error });
+  }
 }
 try {
   let tarball = process.env.CLI_TARBALL;
