@@ -1,7 +1,7 @@
 # Local consumer verification: install from the tarball in a fresh Linux filesystem.
 FROM node:24.19.0-bookworm-slim AS node
 FROM eclipse-temurin:25-jdk AS java
-FROM golang:1.27.1-bookworm AS go
+FROM golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f AS go
 FROM ghcr.io/astral-sh/uv:0.13.13 AS uv
 FROM composer:2.9.8@sha256:b09bccd91a78fe8a9ab4b33d707b862e8fe54fec17782e32683ad2a69c46867d AS composer
 FROM php:8.5.11-fpm-bookworm@sha256:53eab56a8f43f51a92119f6c29b3448af98eec288ff17f92829354a4b4c9ca05 AS php-runtime

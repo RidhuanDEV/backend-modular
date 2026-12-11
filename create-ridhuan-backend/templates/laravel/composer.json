@@ -15,7 +15,7 @@
         "ext-fileinfo": "*",
         "ext-openssl": "*",
         "ext-curl": "*",
-        "laravel/framework": "^13.0",
+        "laravel/framework": "^13.46.0",
         "firebase/php-jwt": "^7.0",
         "predis/predis": "^3.0",
         "league/flysystem-aws-s3-v3": "^3.0",

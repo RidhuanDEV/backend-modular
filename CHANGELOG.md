@@ -9,6 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Security
 
 - Patch the ASP.NET Core template's transitive `Microsoft.Bcl.Cryptography` dependency and .NET runtime to 10.0.16 for CVE-2026-128145. Pin the SDK and container build fixtures to the matching 10.0.405 release.
+- Upgrade the Go template and its container builds to Go 1.27.5, chi to 5.5.0, and `golang.org/x/net` to 0.64.0 for security fixes.
+- Upgrade the Laravel template to Laravel Framework 13.46.0 to resolve the six advisories reported by Composer.
 
 ## [1.8.3] - 2026-12-08
 

@@ -7,11 +7,11 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/golang-backend.git",
-    "commit": "d6847ef9ed833776722747466db68895ab88daeb",
+    "commit": "9d695daf0788485b7b9dddfc7e240f816ae3abda",
     "dirty": false
   },
   "requirements": {
-    "go": "1.27.4"
+    "go": "1.27.5"
   },
   "identity": "github.com/RidhuanDEV/golang-backend",
   "files": {
@@ -22,10 +22,10 @@
     "CHANGELOG.md": "c812b3e622529cd225604e9b88d8c52d03fbd46af6620f0927ef962fa556ce86",
     "CLAUDE.md": "ed42cb303ffd907647162b0e772a733e9ec57f8ac38dd60ce19a353c0e64f3b0",
     "CONTRIBUTING.md": "97377a0d74425950653ed93bedbaffe3c8a0572c5f225604ab561d243dfff320",
-    "Dockerfile": "94cc1d452e32300260e6632d74bd0614c21f7629da36304580828a96a7990615",
+    "Dockerfile": "cd2f9767f0e9d03d990f2535a4e1bf0a2aa06b065e7f34952f74cff1c4969a29",
     "LICENSE": "2d21540dd2845c397a2fa78c35db091877bdfdf174c4a7df59b3f6e7b79f88af",
     "Makefile": "4b3b1802777202b466fd750dba2a740a60b35eba997973f35e4b6d6cbcb56143",
-    "README.md": "53c6af17a59c6edce24533db598667b45783b6f02861dee1c0a44ef307c8a2fa",
+    "README.md": "161fe45f5b436c08e3057dec426495c8bfb5053602d2cbaf3cbbf8c73df33df8",
     "SECURITY.md": "7800a78e052298145d343f6e332800a68e32220d730ce9d9d7f64efa3911d6b0",
     "cmd/api/main.go": "ca85f3aa2a5fa3c40c6be88329a23efbba2b7a42524926eba6a9b0986192596d",
     "cmd/api/main_test.go": "c483f6a223c3b96a4468401d75222c1011faf9704a21a168d75075e1c8bc54a8",
@@ -46,14 +46,14 @@
     "contracts/go-endpoint-extensions.json": "5e60010e8ca69e28eb4eb08e466fadf4f9b0ab37df6e1c4a3ddedcb7f2710acf",
     "docs/HARDENING-UPGRADE.md": "e5a54a531d628867607afff012c6b7dd91780b40a3cf0aee9d10aa2f207240dc",
     "docs/OPERATIONS.md": "369f8077e8e8387da647337a178465790f9919b448a2bfa380e434da43dbea22",
-    "docs/REFERENCE.md": "ac707b860301efd0560fe9fdc9cef9c2eaab6f321eb5f00cb689054d1b65d240",
+    "docs/REFERENCE.md": "4fdb9d2d510d1a492371065c9d2ab94c734bf8dc98a205898de412e37c7dab94",
     "docs/contract-parity.md": "ebfee123c753b5a16ebfebccbbdb2d3f432ecd7dc54c39071b913f68cad1c016",
     "docs/module-guide.md": "57d9ce2279798e6285754a760ab0aa89bf49fc90f7a57cdb07f446e4be39b8c7",
     "docs/testing.md": "6fdfb7623941091af4fb743934eb05e94a449b35b10859fffb85526566a6a7de",
     "gitattributes.template": "a0a7d068fd4921bf72c55eefa51e5b5866ed0437f409a338431ae6f2adcadfa1",
     "gitignore.template": "6691c06e2c87af7dac2e177350140cd77e093524a0b2cf2044821a9ad67fbaf1",
-    "go.mod": "19645d173f58976b2191511349c455facea917b1ec57e2cdd8e6d8bfbd1fe903",
-    "go.sum": "de90e68c28c133c3d2e38fcbebd91849320168fd626d130bfb5e8ec30eec5b6f",
+    "go.mod": "09ccace5c4abbdec99c9ba3526a1334e026c7894b6b46d2c037c3ba42d9d47aa",
+    "go.sum": "a08a5faa51053afc95ec6a8e117f174b9d7660eba124bd74896e31b34de9dab2",
     "internal/app/services.go": "b2b8e78060b13a2030903210e747997fab6f54cfc57a3d8a531362468e2cdee0",
     "internal/audit/audit.go": "9abbe94fba652280bd89049f19256775a90cf87364e3e2eaf2fb2967af36fd8f",
     "internal/audit/audit_test.go": "9253f7b36b0232d898545e4fc9ac61d2c9f0f860022d6bac9fca78029de399db",
@@ -177,7 +177,7 @@
     "scripts/compose.verify.yaml": "b49d9c491493b893290c1ec410f5802765a0f1e8e367d3df9de5daa461235b94",
     "scripts/init-bucket.sh": "4dd62855a4d9d354f31bffea2d89e4a57b554705e189e440b1c72fea97c87d96",
     "scripts/initproject-smoke-input.txt": "97e8276d9a70540717223283a8bd853e5e2c2a7a5889315d2bf416f982aba5ad",
-    "scripts/minio.Dockerfile": "cb0c775296ec58c523c255bd9fc225f831003ce9469d00d59ddf310316bc99da",
+    "scripts/minio.Dockerfile": "604a644083e77d6b746eefe516f68159e1ac8799fb7d3efa018529f6f88a2da6",
     "scripts/mysql-entrypoint.sh": "7ddb1c2a7f0a8654a71b00d39dc7deb940886b880572577fce57460448d4f7ab",
     "scripts/mysql-init-user.sh": "657b96c3bb1d73184d3cdfeed99056d1ad54b0a073bef9ba932436a4b852470c",
     "scripts/otel-collector.yaml": "ec14cf8f3ceeca6bb4c6754b4de13097f98babb9ca7874e36bd3fdc3f5ae3c82",
