@@ -15,7 +15,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libpq-dev libzi
     && patchelf --set-interpreter "$loader" --force-rpath --set-rpath /opt/php/lib /opt/php/bin/php \
     && for extension in /opt/php/ext/*.so; do patchelf --force-rpath --set-rpath /opt/php/lib "$extension"; done \
     && printf '%s\n' 'extension_dir=/opt/php/ext' 'extension=pdo_pgsql' 'extension=pdo_mysql' 'extension=mbstring' 'extension=zip' 'memory_limit=1G' 'date.timezone=UTC' > /opt/php/conf/php.ini
-FROM mcr.microsoft.com/dotnet/sdk:10.0.401 AS dotnet-consumer
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405@sha256:aff8e56307cc2389d1b07d60a2d9512402361d445be6e24630e1edf89ae50bcd AS dotnet-consumer
 RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm

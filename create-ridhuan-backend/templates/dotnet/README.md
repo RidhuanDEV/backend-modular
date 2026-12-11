@@ -25,7 +25,7 @@ Read this in [Bahasa Indonesia](README.id.md).
 
 | Run mode | You need |
 | --- | --- |
-| Manual | .NET SDK 10.0.401; PowerShell 7 on Windows or Python 3 for the local env loader, plus an application-owned database |
+| Manual | .NET SDK 10.0.405; PowerShell 7 on Windows or Python 3 for the local env loader, plus an application-owned database |
 | Docker | Docker Engine/Desktop using Linux containers and Docker Compose v2; host application SDKs are not required |
 | Optional features | Redis for shared quotas/cache; S3 storage and SMTP only when enabled |
 

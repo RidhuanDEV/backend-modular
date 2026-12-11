@@ -1,6 +1,6 @@
 # Installed dependencies
 
-.NET 10 LTS SDK 10.0.401/runtime 10.0.12 installed using official Microsoft script, resolved from [release metadata](https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json). The Docker runtime image uses ASP.NET Core 10.0.15. All package restore sources restricted to nuget.org. No substitute library implementations. Versions from Directory.Packages.props; transitive graph from per-project packages.lock.json.
+.NET 10 LTS SDK 10.0.405/runtime 10.0.16, verified against [release metadata](https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json). The Docker runtime image uses ASP.NET Core 10.0.16. All package restore sources restricted to nuget.org. No substitute library implementations. Versions from Directory.Packages.props; transitive graph from per-project packages.lock.json.
 
 | Package | Version | Publisher | License from installed nuspec | Source |
 | --- | --- | --- | --- | --- |
@@ -8,6 +8,7 @@
 | Microsoft.EntityFrameworkCore.Relational | 10.0.15 | Microsoft | MIT | [NuGet metadata](https://www.nuget.org/packages/Microsoft.EntityFrameworkCore.Relational/10.0.15) |
 | AWSSDK.S3 | 4.1.4 | AWS | Apache-2.0 | [NuGet metadata](https://www.nuget.org/packages/AWSSDK.S3/4.1.4) |
 | MailKit | 4.18.2 | Jeffrey Stedfast / .NET Foundation contributors | MIT | [NuGet metadata](https://www.nuget.org/packages/MailKit/4.18.2) |
+| Microsoft.Bcl.Cryptography | 10.0.16 (transitive pin) | Microsoft | MIT | [NuGet metadata](https://www.nuget.org/packages/Microsoft.Bcl.Cryptography/10.0.16) |
 | System.Security.Cryptography.Pkcs | 10.0.15 (pinned) | Microsoft | MIT | [NuGet metadata](https://www.nuget.org/packages/System.Security.Cryptography.Pkcs/10.0.15) |
 | MSTest | 4.5.3 | Microsoft | MIT | [NuGet metadata](https://www.nuget.org/packages/MSTest/4.5.3) |
 | Microsoft.AspNetCore.Authentication.JwtBearer | 10.0.15 | Microsoft | MIT | [NuGet metadata](https://www.nuget.org/packages/Microsoft.AspNetCore.Authentication.JwtBearer/10.0.15) |

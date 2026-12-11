@@ -134,7 +134,7 @@ The complete options and Compose port settings are listed in [.env.example](../.
 
 ## Run without Docker
 
-Install .NET SDK 10.0.401 as pinned by `global.json`, and provide a reachable PostgreSQL database. Redis and S3-compatible storage are needed only when their features are enabled. Set the connection string and secrets in your process environment or `.env`, then run:
+Install .NET SDK 10.0.405 as pinned by `global.json`, and provide a reachable PostgreSQL database. Redis and S3-compatible storage are needed only when their features are enabled. Set the connection string and secrets in your process environment or `.env`, then run:
 
 ```powershell
 pwsh -File scripts/run.ps1 restore --locked-mode
@@ -169,7 +169,7 @@ Forwarded headers are ignored unless trusted proxy IPs are configured. Credentia
 
 ## Compatibility
 
-The template targets [.NET 10 LTS](https://dotnet.microsoft.com/en-us/platform/support/policy), currently supported through November 14, 2028. `global.json` pins SDK 10.0.401 with `rollForward: disable` to make builds reproducible; another SDK patch must be installed to build this checkout. Runtime images pin ASP.NET Core 10.0.15. PostgreSQL 18.3 and Redis 8.6.1 are the versions used by the Compose/CI fixtures, not declared minimums for every external deployment. Recheck the supported product versions before upgrading.
+The template targets [.NET 10 LTS](https://dotnet.microsoft.com/en-us/platform/support/policy), currently supported through November 14, 2028. `global.json` pins SDK 10.0.405 with `rollForward: disable` to make builds reproducible; another SDK patch must be installed to build this checkout. Runtime images pin ASP.NET Core 10.0.16. PostgreSQL 18.3 and Redis 8.6.1 are the versions used by the Compose/CI fixtures, not declared minimums for every external deployment. Recheck the supported product versions before upgrading.
 
 ## Contribute and report security issues
 

@@ -18,7 +18,7 @@ Starter backend bertipe untuk tim yang membangun API baru dengan **ASP.NET Core 
 
 | Mode | Kebutuhan |
 | --- | --- |
-| Manual | SDK .NET 10.0.401, database aplikasi, PowerShell 7 atau Python 3 untuk env loader |
+| Manual | SDK .NET 10.0.405, database aplikasi, PowerShell 7 atau Python 3 untuk env loader |
 | Docker | Docker Engine/Desktop dengan Linux containers dan Compose v2 |
 | Opsional | Redis, SMTP, atau S3 ketika fitur terkait diaktifkan |
 

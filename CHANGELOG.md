@@ -4,6 +4,12 @@ All notable changes to **`backend-modular`** and **`create-ridhuan-backend`** ar
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and `create-ridhuan-backend` adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.4] - 2026-12-11
+
+### Security
+
+- Patch the ASP.NET Core template's transitive `Microsoft.Bcl.Cryptography` dependency and .NET runtime to 10.0.16 for CVE-2026-128145. Pin the SDK and container build fixtures to the matching 10.0.405 release.
+
 ## [1.8.3] - 2026-12-08
 
 ### Fixed

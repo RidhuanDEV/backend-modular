@@ -137,7 +137,7 @@ Daftar lengkap ada di [.env.example](../.env.example) dan [panduan operasi](../d
 
 ## Menjalankan tanpa Docker
 
-Pasang .NET SDK 10.0.401 sesuai `global.json`, siapkan PostgreSQL yang dapat diakses, lalu jalankan:
+Pasang .NET SDK 10.0.405 sesuai `global.json`, siapkan PostgreSQL yang dapat diakses, lalu jalankan:
 
 ```powershell
 pwsh -File scripts/run.ps1 restore --locked-mode
@@ -172,7 +172,7 @@ Forwarded header diabaikan kecuali IP proxy tepercaya diatur. CORS credentialed 
 
 ## Kompatibilitas
 
-Target template adalah [.NET 10 LTS](https://dotnet.microsoft.com/en-us/platform/support/policy), yang saat ini didukung hingga 14 November 2028. `global.json` mempin SDK 10.0.401 dengan `rollForward: disable`; pasang patch SDK tersebut untuk build yang konsisten. Image runtime mempin ASP.NET Core 10.0.15. PostgreSQL 18.3 dan Redis 8.6.1 adalah versi fixture Compose/CI yang diuji, bukan klaim versi minimum semua deployment eksternal.
+Target template adalah [.NET 10 LTS](https://dotnet.microsoft.com/en-us/platform/support/policy), yang saat ini didukung hingga 14 November 2028. `global.json` mempin SDK 10.0.405 dengan `rollForward: disable`; pasang patch SDK tersebut untuk build yang konsisten. Image runtime mempin ASP.NET Core 10.0.16. PostgreSQL 18.3 dan Redis 8.6.1 adalah versi fixture Compose/CI yang diuji, bukan klaim versi minimum semua deployment eksternal.
 
 ## Kontribusi, pelaporan keamanan, dan lisensi
 
