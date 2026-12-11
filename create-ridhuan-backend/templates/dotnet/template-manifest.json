@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/NET-backend.git",
-    "commit": "ceeedfe3e1753b28c0b4e2242f901c4b099fb3e9",
+    "commit": "52d3b84cb48ee7f626bf867df4bdeffdc2e96ba7",
     "dirty": false
   },
   "requirements": {
@@ -124,12 +124,12 @@
     "src/ModularBackend.Infrastructure/Persistence/Migrations/20260929052522_AddNotifications.cs": "f308e6e6202d70ad030d732a904ca84fa16fb3e450727ce031512bca79892f81",
     "src/ModularBackend.Infrastructure/Persistence/Migrations/20261002041841_Hardening.Designer.cs": "59d9175a9decfecbbea44db48dcee552f45964243f3697b6351e4637d1ba57e5",
     "src/ModularBackend.Infrastructure/Persistence/Migrations/20261002041841_Hardening.cs": "bca7252c92cf6f377bf716b005dc04c36cee3548c12389526700868a864a07fa",
-    "src/ModularBackend.Infrastructure/Persistence/Migrations/BackendDbContextModelSnapshot.cs": "952f9afe045046b262cf75661d179466785c3889a83bfe0ba6b41afaf7e118a4",
+    "src/ModularBackend.Infrastructure/Persistence/Migrations/BackendDbContextModelSnapshot.cs": "743a37c33696f58b66ac90b700016bd8df8cdefcc62a7e05abea68e7f9ebd777",
     "src/ModularBackend.Infrastructure/Persistence/MySqlMigrations/20261001053005_InitialMySqlSchema.Designer.cs": "963ace0446326e6ba15391f885d950e86ad940d65d06662790bd5bed2166fe8b",
     "src/ModularBackend.Infrastructure/Persistence/MySqlMigrations/20261001053005_InitialMySqlSchema.cs": "a917769f0bc2d6e663b1cf77ab3e3f3e248bd03f8064c2cecc06d4629ad5a847",
     "src/ModularBackend.Infrastructure/Persistence/MySqlMigrations/20261002041927_Hardening.Designer.cs": "be26886f231abca2c9c56b087ac2be8f1af97a596a8734cb5b59d7809d06a144",
     "src/ModularBackend.Infrastructure/Persistence/MySqlMigrations/20261002041927_Hardening.cs": "aa4f17d89c718dbdb8f9f8b61660dcd6063b94536196fa03d84228c88717d42a",
-    "src/ModularBackend.Infrastructure/Persistence/MySqlMigrations/MySqlBackendDbContextModelSnapshot.cs": "215e1f18431dc0fd6d043d321116c41c0d692c8cf94c80e0701f985b650b7704",
+    "src/ModularBackend.Infrastructure/Persistence/MySqlMigrations/MySqlBackendDbContextModelSnapshot.cs": "26d92254a58c3a0cc6199567e208b980f4ab6089b2358efae65908eda8bed190",
     "src/ModularBackend.Infrastructure/Persistence/NotificationStore.cs": "b10787f4953e6990517ebaab7e45854376e79f8bd3aeff3071622d4e62497bcf",
     "src/ModularBackend.Infrastructure/Security/SecurityServices.cs": "fc3855bc53c94edc60023734c79026882144e3190c2ca57afc14c36170a03386",
     "src/ModularBackend.Infrastructure/Storage/ObjectStorage.cs": "d006a3792d7f72b2461682010a8cd3122a01b6dbc8b27e002c3ef8b894e20b6c",

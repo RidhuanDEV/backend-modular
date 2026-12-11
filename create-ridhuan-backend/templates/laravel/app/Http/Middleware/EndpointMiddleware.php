@@ -41,6 +41,7 @@ use Throwable;
 
 final class EndpointMiddleware
 {
+    // prettier-ignore
     public function __construct(
         private readonly EndpointRegistry $registry,
         private readonly Quota $quota,
@@ -52,9 +53,8 @@ final class EndpointMiddleware
         // @feature:audit:end
         // @feature:otel:start
         private readonly Telemetry $telemetry,
-    ) {
         // @feature:otel:end
-    }
+    ) {}
 
     /** @param Closure(Request): Response $next */
     public function handle(Request $request, Closure $next): Response

@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-springboot.git",
-    "commit": "094d5884a875df0e699f99f9dfa98edce02955d8",
+    "commit": "3ac3a0a57478400daa0b00905e32574634372bda",
     "dirty": false
   },
   "requirements": {
@@ -55,14 +55,14 @@
     "scripts/run.sh": "81c7a0459200a9a6c4e956ca740ce6672489fc18b6e4462cef9769a333718de6",
     "scripts/verify-dependencies.ps1": "5462c8d70edc01b9154577cff01357c87f6f9d158aab9ac1f8b4d64232bd9500",
     "scripts/verify-stage.ps1": "9409589b90e6e5666a1fbcf3007c1c201dc72cc706c600f04bcb00e29013cfda",
-    "src/main/java/com/example/backend/BackendApplication.java": "a73a1232bac1d42c7f5e7580d9d88729c3e19adb2e5d5e4b8722084bda16b1b0",
+    "src/main/java/com/example/backend/BackendApplication.java": "163a902b534682db98b52fe86a77985300c3afe6ef3932b5dfc58f756f059808",
     "src/main/java/com/example/backend/auth/AuthController.java": "53c335e6e84802dd89ba6a7941b4240ba5d33127a804d8263a86775818b08d3d",
     "src/main/java/com/example/backend/auth/AuthDto.java": "423f50d0d38137e6ae9554491fee5b0c61fa091073df713c6d6e2c367ea07bf1",
     "src/main/java/com/example/backend/auth/AuthService.java": "7a4b6c0940f2656ba23869b9d8b2b03decb84ea1d1bcbac89136677330510298",
     "src/main/java/com/example/backend/auth/Passwords.java": "dc7270a0126233976a12c72e86ccde8ac436006d8b3c59af7ba799b4eaeb9026",
     "src/main/java/com/example/backend/auth/RefreshCookies.java": "15e0466697086a7dadfb5a70f1dfbaf7c56f449909f732518871d6d0d27da60b",
     "src/main/java/com/example/backend/auth/package-info.java": "11c8438c40c859fcea679fcb31a27bd9d98f0d96b595927615c7769be5d38738",
-    "src/main/java/com/example/backend/config/DotenvInitializer.java": "43c5cb85d4bcd003a2e0f3659dfde0f3b84cf30c6806a7a7caab0aa54a59a170",
+    "src/main/java/com/example/backend/config/DotenvInitializer.java": "dcb0eddc10d70fb07a6e68c23c7b6846a06e0716a0e3f28b55e95bbad714a222",
     "src/main/java/com/example/backend/config/LocalEnvironment.java": "07fc6ee4007b96469b9a0095d5d9f9a85bd5b4c5d5457b5d0b57d86abb6dde42",
     "src/main/java/com/example/backend/config/OpenApiConfiguration.java": "b678860ef1e3ad173219fad85de1e01d1565b72ad7f250776c2e899aa1b99500",
     "src/main/java/com/example/backend/config/PlatformConfiguration.java": "f9fab86754d4d4cd78d9679024cfa73fe4cd625fa8b8bc10a75c52878565ef8a",

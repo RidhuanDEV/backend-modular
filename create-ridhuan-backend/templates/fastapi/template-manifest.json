@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-fastapi.git",
-    "commit": "ecbd306b31d12a0df427f763c505706f9742be18",
+    "commit": "b7ce16ca1f5ae53e1863f4fd642344c02ef6b4f4",
     "dirty": false
   },
   "requirements": {
@@ -47,7 +47,7 @@
     "migrations/postgresql/versions/0002_notification_sequence.py": "21e19225c24bbce79ac6efddc31ecdc407d2bb5130e5ee8c73c8075c9bbe1e59",
     "migrations/postgresql/versions/0003_session_families_and_email_outbox.py": "1aac1ca42377fe491300c6ef8901446420e02cf9bb2b8164b79aeadd29fd92f6",
     "migrations/script.py.mako": "34d6b7b9f64100da1c2854833cdb20f53cf0ea6c7500f0953ad3cf02b5857976",
-    "pyproject.toml": "df8e1f845a742b4db31d6d97f9918c6460ab752b07db5d950ec4d45dcbac2851",
+    "pyproject.toml": "001ccd6ed6b34c75c48c4173da8f301db2e9f77001b444328d7eb3b763e0c48d",
     "scripts/init-bucket.sh": "4dd62855a4d9d354f31bffea2d89e4a57b554705e189e440b1c72fea97c87d96",
     "scripts/minio.Dockerfile": "1f41a7baa0a917fb32ee82b8b4523cb144077a7a61469cb580cc4000a876013f",
     "scripts/mysql-entrypoint.sh": "7ddb1c2a7f0a8654a71b00d39dc7deb940886b880572577fce57460448d4f7ab",
@@ -127,6 +127,6 @@
     "tests/unit/test_contract.py": "1866ddf1909e95e83787648d10168c5485683b88fff93b60a7edc505a2d5c4dc",
     "tests/unit/test_mail.py": "f69e6ef304744f356d2d88c509ccbc78e6ab5898ddc9758d5c3da78f3f3481bb",
     "tests/unit/test_session.py": "2d37520696c241008f30260a5778926a114053dd2f81065524b5abccea01306c",
-    "uv.lock": "4088509a2aab125362158a955e0ba1399a4ae9e6df0f600a3569f3c093f7d7dd"
+    "uv.lock": "cdbb6d77b92c8b694206a695724df1b164e1fc464d5b872c283724dd94cd6dd2"
   }
 }

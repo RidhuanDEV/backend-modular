@@ -569,9 +569,23 @@ export async function applyFeaturePruning(
     const full = join(targetDir, rel);
     const text = await readFile(full, "utf8");
     const stripped = stripFeatureMarkers(text, enabledSet, rel);
-    if (stripped.changed) {
-      await writeFile(full, stripped.content);
+    if (!stripped.changed) continue;
+
+    let output = stripped.content;
+    const emptyMysqlMigration =
+      name === "migration.sql" && rel.startsWith("prisma/mysql/migrations/") &&
+      output.split("\n").every((line) => {
+        const sql = line.trim();
+        return sql === "" || sql === "--" || sql.startsWith("-- ") ||
+          sql.startsWith("--\t") || sql.startsWith("#");
+      });
+    if (emptyMysqlMigration) {
+      // Prisma must send an executable statement even if every feature in this migration was skipped.
+      const newline = text.includes("\r\n") ? "\r\n" : "\n";
+      const separator = output.endsWith("\n") || output === "" ? "" : newline;
+      output += `${separator}DO 0;${newline}`;
     }
+    await writeFile(full, output);
   }
 
   // Remove the internal template-features.json manifest from generated user output.

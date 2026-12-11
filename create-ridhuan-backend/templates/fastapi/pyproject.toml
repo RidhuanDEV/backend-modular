@@ -24,7 +24,7 @@ dependencies = [
 
 [project.optional-dependencies]
 postgresql = ["psycopg[binary]>=3.2,<4"]
-mysql = ["aiomysql>=0.2,<1"]
+mysql = ["aiomysql[rsa]>=0.2,<1"]
 
 [dependency-groups]
 dev = [

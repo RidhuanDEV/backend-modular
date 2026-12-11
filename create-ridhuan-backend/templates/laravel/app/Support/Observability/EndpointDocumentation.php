@@ -153,26 +153,46 @@ final class EndpointDocumentation implements OperationTransformer
         // @feature:auth || notifications:end
         if (
             $definition->authenticated ||
-            // @feature:auth:start
-            in_array($name, ['auth.login', 'auth.refresh'], true)
-            // @feature:auth:end
+            in_array(
+                $name,
+                [
+                    // @feature:auth:start
+                    'auth.login',
+                    'auth.refresh',
+                    // @feature:auth:end
+                ],
+                true,
+            )
         ) {
             $statuses[] = 401;
         }
         if (
             $definition->permission !== null ||
-            // @feature:auth:start
-            in_array($name, ['auth.refresh', 'auth.logout'], true)
-            // @feature:auth:end
+            in_array(
+                $name,
+                [
+                    // @feature:auth:start
+                    'auth.refresh',
+                    'auth.logout',
+                    // @feature:auth:end
+                ],
+                true,
+            )
         ) {
             $statuses[] = 403;
         }
         if (
             str_contains($definition->path, '{') ||
             str_starts_with($name, 'docs.') ||
-            // @feature:notifications:start
-            $name === 'notification.create'
-            // @feature:notifications:end
+            in_array(
+                $name,
+                [
+                    // @feature:notifications:start
+                    'notification.create',
+                    // @feature:notifications:end
+                ],
+                true,
+            )
         ) {
             $statuses[] = 404;
         }
@@ -191,7 +211,6 @@ final class EndpointDocumentation implements OperationTransformer
         if (
             $name === 'ready.get' ||
             $definition->rate === 'auth' ||
-            // @feature:notifications || uploads:start
             in_array(
                 $name,
                 [
@@ -204,7 +223,6 @@ final class EndpointDocumentation implements OperationTransformer
                 ],
                 true,
             )
-            // @feature:notifications || uploads:end
         ) {
             $statuses[] = 503;
         }

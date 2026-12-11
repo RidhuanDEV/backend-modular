@@ -40,6 +40,10 @@ on:
         description: Publish the tested artifact (requires npm trusted publisher)
         type: boolean
         default: false
+      expected_integrity:
+        description: SHA-512 integrity of the package verified before publication
+        type: string
+        default: ''
       spring_scenarios:
         description: Reviewed affected Spring scenarios (comma-separated; empty uses the six portability cases)
         type: string
@@ -303,4 +307,20 @@ jobs:
           package-manager-cache: false
       - name: Publish the artifact tested by all jobs
         working-directory: .
-        run: npm publish ./artifact/create-ridhuan-backend-*.tgz --access public --provenance
+        env:
+          EXPECTED_INTEGRITY: ${{ inputs.expected_integrity }}
+        run: |
+          archive=(./artifact/create-ridhuan-backend-*.tgz)
+          if [[ ${#archive[@]} -ne 1 || ! -f "${archive[0]}" ]]; then
+            echo 'Expected exactly one CLI package archive.' >&2
+            exit 1
+          fi
+          node --input-type=module -e '
+            import { createHash } from "node:crypto";
+            import { readFileSync } from "node:fs";
+            const digest = createHash("sha512").update(readFileSync(process.argv[1])).digest("base64");
+            if (`sha512-${digest}` !== process.env.EXPECTED_INTEGRITY) {
+              throw new Error("Package integrity differs from the verified candidate.");
+            }
+          ' "${archive[0]}"
+          npm publish "${archive[0]}" --access public --provenance

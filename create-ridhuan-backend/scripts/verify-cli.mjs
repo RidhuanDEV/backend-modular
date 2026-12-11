@@ -817,6 +817,19 @@ try {
   assert(!exRedisGuide.includes("npm run seed"));
   assert(!exRedisGuide.includes("npm run worker"));
 
+  for (const id of ["express-typescript", "nestjs"]) {
+    const name = `${id}-minimal-mysql`;
+    run(process.execPath, [
+      executable, name, "--template", id, "--database", "mysql",
+      "--preset", "minimal", "--yes", "--no-install",
+    ]);
+    const migrations = join(scratch, name, "prisma/mysql/migrations");
+    const initial = await readFile(join(migrations, "20261001000000_init/migration.sql"), "utf8");
+    assert.equal(initial.trim(), "DO 0;", `${id} minimal MySQL initial migration`);
+    const hardening = await readFile(join(migrations, "20261002000000_hardening/migration.sql"), "utf8");
+    assert.equal(hardening.trim().split("\n").at(-1), "DO 0;", `${id} minimal MySQL hardening migration`);
+  }
+
   run(process.execPath, [
     executable,
     "mod-fastapi-min",
@@ -913,6 +926,19 @@ try {
   assert(!existsSync(join(netUpDir, "src/ModDotnetUploads.Api/Controllers/NotificationsController.cs")));
   assert(!existsSync(join(netUpDir, "template-features.json")));
   assert(!(await readFile(join(netUpDir, "src/ModDotnetUploads.Api/Program.cs"), "utf8")).includes("@feature:"));
+  for (const snapshotPath of [
+    "Migrations/BackendDbContextModelSnapshot.cs",
+    "MySqlMigrations/MySqlBackendDbContextModelSnapshot.cs",
+  ]) {
+    const snapshot = await readFile(join(netUpDir, "src/ModDotnetUploads.Infrastructure/Persistence", snapshotPath), "utf8");
+    for (const entity of ["Domain.User", "Domain.StoredFile", "Infrastructure.Persistence.CacheGeneration"]) {
+      assert(snapshot.includes(`modelBuilder.Entity("ModDotnetUploads.${entity}"`), `${snapshotPath}: missing ${entity}`);
+    }
+    for (const entity of ["ActivityLog", "EmailJob", "Notification", "NotificationCounter", "Permission", "Role", "RolePermission"]) {
+      assert(!snapshot.includes(`ModDotnetUploads.Domain.${entity}"`), `${snapshotPath}: retained disabled ${entity}`);
+    }
+    assert(!snapshot.includes('"RoleId"'), `${snapshotPath}: retained disabled role column`);
+  }
 
   run(process.execPath, [
     executable,

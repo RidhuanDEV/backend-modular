@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-laravel.git",
-    "commit": "b1f3cf86730598d0a2c2d28c36253f8b97d84882",
+    "commit": "f6819bf6c058c453c34035f0d000ad528bd782e6",
     "dirty": false
   },
   "requirements": {
@@ -54,7 +54,7 @@
     "app/Console/Commands/VerifyContract.php": "2d8428aafde32482bf725927c1fc2527eeb2d20f77f6b4aac38b6009bfafc710",
     "app/Http/Controllers/Controller.php": "09e5cac5a69959ccf23d756cda697b993df937c106655d124ff27ca5fe24a705",
     "app/Http/Middleware/ConfiguredProxies.php": "a7171547d03d9682356996022ebec1627af1eacbe249338106fd0e2169765c42",
-    "app/Http/Middleware/EndpointMiddleware.php": "fe554d97e6fe66d717b80dbc81376d5ab6a1e5456bc34fda638e222eb3266ddc",
+    "app/Http/Middleware/EndpointMiddleware.php": "f75ece4e7ec40bd77371117571269fd5749d0a80fd21c64d08b7ffe687c123c5",
     "app/Infrastructure/Database/HardeningBackfill.php": "4e4d1fbf40780374b9827d95a9206dfe44157ee611664b737bdfd107ce1c949d",
     "app/Infrastructure/Outbox/DeliveryChild.php": "4bcd940cabbf131d0c2a26f12b1a18f664586ce299150b60c367bed762521f54",
     "app/Infrastructure/Outbox/Lease.php": "0d8a48d5e750b98a9f006e210dab144c8b24419b702f943ec6d2a3198fc54317",
@@ -109,8 +109,8 @@
     "app/Modules/Uploads/Http/UploadController.php": "d7d1772fdceab7ecbb4e8e9dfab9783cbea88d30765f15130de7032b419ec279",
     "app/Modules/Uploads/Models/StoredFile.php": "552d8f10c835a7dd77dda8e981d0c0048d6b3ab7d6463d37c5776c327c7d262d",
     "app/Modules/Uploads/Services/UploadService.php": "26b5d20e46c72d8cad99d33694131f27582a5cc5a1b56f7879f34a49baecbf74",
-    "app/Modules/Users/Data/CreateUser.php": "70eee0189a9f8131f56f6261acfe57ddfbdaddfbba2029cc263d718f3c65fb16",
-    "app/Modules/Users/Data/UpdateUser.php": "b06e0ed5f1344ec08080090e163a64a11e93979c4e3289377285d225407da3a2",
+    "app/Modules/Users/Data/CreateUser.php": "6f665e35d9f238feaddedbb8a6955b9dee17bcb6922b8de3cec3382471abd2ab",
+    "app/Modules/Users/Data/UpdateUser.php": "c3ab2f98feda59c53fd0f5163729b3626bdb45555f1c2785e92678c4c97ab43e",
     "app/Modules/Users/Data/UserQuery.php": "2878caa86af08c3a69193ee4979f50bf20d16e014ed9c73ff1949d1efa4c6fa6",
     "app/Modules/Users/Http/Requests/CreateUserRequest.php": "6e5c9765849666ebfc28e6d6b9a92fa0e17ee7fa260acaa0bcb68502e2ad21c8",
     "app/Modules/Users/Http/Requests/ListUsersRequest.php": "daea7ea854fc4b7a911916ec930f62e558ccb1f7c78bc5e3046097d5a9fe078e",
@@ -134,7 +134,7 @@
     "app/Support/Http/Input.php": "33d68b10770aa2719c98e15732630943de15f9c8473478db381629b66a183fa8",
     "app/Support/Http/SecurityHeaders.php": "24ff2fc815065b3246596a6124a2755be6b6bc14d4d5de71d2cf1b2501b5f00e",
     "app/Support/Observability/DeclaredModelProperties.php": "f8aa44ce1ee77ba87225ab8f10017e6be7e02d5948db821107c7a04a4464dc51",
-    "app/Support/Observability/EndpointDocumentation.php": "67b0e3a0fd78649e32878ae10550012794f0ff75431c356a69a34ef03792cecd",
+    "app/Support/Observability/EndpointDocumentation.php": "931d074582be785379b78904f8796922d072277214c8b7e351d07869ac7faebd",
     "app/Support/Observability/OpenApi.php": "d15b6bb07c12cb160fe0e8f908b9de2a97ae5e8839aafc9b7034a539f0d9f381",
     "app/Support/Observability/RedactSensitiveProcessor.php": "a2545a312cef8e7fe1f60933de82bee19b1aa373fe1f297eb95e0c758a5aca0d",
     "app/Support/Observability/ResourceEnvelopeInference.php": "4f5f22f5f376ecbfebf2bff3703f2081069d20d3c5301db1e8e6b3166ff6bef4",
