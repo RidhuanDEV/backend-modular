@@ -135,6 +135,7 @@ jobs:
         if: matrix.template == 'fastapi'
         with:
           version: '0.13.13'
+          cache-suffix: consumer-${{ matrix.database }}
       - run: uv python install
         if: matrix.template == 'fastapi'
         working-directory: modular-fastapi
