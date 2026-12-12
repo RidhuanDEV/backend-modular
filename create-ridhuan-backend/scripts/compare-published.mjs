@@ -1,4 +1,4 @@
-import { frameworkIds } from "../src/frameworks.mjs";
+import { frameworkList } from "../src/frameworks.mjs";
 // Compares the create-ridhuan-backend release on npm with this checkout.
 //
 //   node scripts/compare-published.mjs [--version 1.7.0] [--local-tarball path.tgz]
@@ -36,10 +36,9 @@ const version = option("--version") ?? pkg.version;
 const onlyTemplate = option("--template");
 const onlyDatabase = option("--database");
 const keep = argv.includes("--keep");
-const templates = frameworkIds.filter((id) => !onlyTemplate || id === onlyTemplate);
-const databases = ["postgresql", "mysql"].filter(
-  (db) => !onlyDatabase || db === onlyDatabase,
-);
+const templates = frameworkList.filter(({ id, providers }) =>
+  (!onlyTemplate || id === onlyTemplate) && (!onlyDatabase || providers.includes(onlyDatabase)));
+if (!templates.length) throw new Error("No matching framework and database combination");
 // Never compared: VCS metadata and anything installed or built after generation.
 const skippedDirectories = new Set([
   ".git",
@@ -281,8 +280,9 @@ try {
     join(scratch, "consumer-published"),
   );
   const localCli = await install(localTarball, join(scratch, "consumer-local"));
-  for (const template of templates) {
-    for (const database of databases) {
+  for (const { id: template, providers } of templates) {
+    for (const database of providers) {
+      if (onlyDatabase && database !== onlyDatabase) continue;
       const name = `cmp-${template}-${database}`;
       const outputs = {};
       for (const [side, cli] of [

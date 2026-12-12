@@ -72,3 +72,18 @@ test("shared feature files are valid but migrations have one owner", () => {
   assert.throws(() => check({ auth: { files: ["src/absent/**"] } }), /missing or unsafe/);
   assert.throws(() => check({ auth: { files: [], migrations: { sqlite: [] } } }), /unsupported migration/);
 });
+
+test("partial manifests filter presets and reject unsupported or cyclic dependencies", async () => {
+  const { featureCapabilities, resolveFeatures } = await import("../dist/features.js");
+  const manifest = { schemaVersion: 1, features: { auth: { requires: [] } } };
+  assert.deepEqual(featureCapabilities(manifest), { features: ["auth"], presets: ["minimal"] });
+  assert.deepEqual(resolveFeatures(["auth"], manifest).features, ["auth"]);
+  assert.throws(() => resolveFeatures(["redis"], manifest), /Unsupported feature/);
+  manifest.features.rbac = { requires: ["auth"] };
+  assert.deepEqual(featureCapabilities(manifest).presets, ["minimal", "auth-rbac"]);
+  assert.deepEqual(resolveFeatures(["rbac"], manifest).autoAdded, ["auth"]);
+  manifest.features.auth.requires = ["rbac"];
+  assert.throws(() => resolveFeatures(["auth"], manifest), /Circular feature dependency/);
+  delete manifest.features.auth;
+  assert.throws(() => resolveFeatures(["rbac"], manifest), /Unsupported feature/);
+});

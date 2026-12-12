@@ -20,6 +20,7 @@ import {
   ALL_FEATURES,
   FEATURE_CATALOG,
   FEATURE_PRESETS,
+  featureCapabilities,
   readFeatureManifest,
   resolveFeatures,
 } from "./features.js";
@@ -35,6 +36,7 @@ import type {
   DatabaseProvider,
   FeatureId,
   FeaturePreset,
+  PromptOption,
   ProjectAnswers,
   SetupMode,
   UploadStorageType,
@@ -161,7 +163,8 @@ export async function runCli(): Promise<void> {
   const source = join(root, "templates", template);
   const manifest = await readManifest(source, template);
   const featureManifest = await readFeatureManifest(source);
-  const providers = manifest.databaseProviders.filter(db => descriptor.providers.includes(db));
+  const supportedProviders: readonly DatabaseProvider[] = descriptor.providers;
+  const providers = manifest.databaseProviders.filter(db => supportedProviders.includes(db));
   const preferred = providers[0];
   if (!preferred) throw new Error("No compatible database provider for " + descriptor.label);
   const databaseProvider: DatabaseProvider =
@@ -190,50 +193,54 @@ export async function runCli(): Promise<void> {
       );
     }
   } else {
+    const { features, presets } = featureCapabilities(featureManifest);
     let requested: FeatureId[];
     if (args.features !== undefined) {
       requested = [...args.features];
       explicitCustomFeatures = true;
     } else if (args.preset !== undefined) {
+      if (!presets.includes(args.preset))
+        throw new Error(descriptor.label + " does not support preset " + args.preset);
       requested = [...FEATURE_PRESETS[args.preset]];
     } else if (automatic) {
-      requested = [...ALL_FEATURES];
+      requested = features;
     } else {
-      const profile = await selectPrompt<FeaturePreset | "custom">(
+      const choices: PromptOption<FeaturePreset | "custom">[] = [
+        {
+          label: "Auth + RBAC",
+          value: "auth-rbac",
+          hint: "Recommended — JWT/refresh auth, users, roles & permissions",
+        },
+        {
+          label: "Minimal API",
+          value: "minimal",
+          hint: "Health, OpenAPI docs, DB migrations & structured logging only",
+        },
+        {
+          label: "Full Enterprise Suite",
+          value: "full",
+          hint: "Auth, RBAC, audit, Redis, uploads, notifications, email worker & OTel",
+        },
+        {
+          label: "Custom (Pick features...)",
+          value: "custom",
+          hint: "Choose any combination with automatic dependency resolution",
+        },
+      ];
+      const profile = await selectPrompt(
         "Feature profile",
-        [
-          {
-            label: "Auth + RBAC",
-            value: "auth-rbac",
-            hint: "Recommended — JWT/refresh auth, users, roles & permissions",
-          },
-          {
-            label: "Minimal API",
-            value: "minimal",
-            hint: "Health, OpenAPI docs, DB migrations & structured logging only",
-          },
-          {
-            label: "Full Enterprise Suite",
-            value: "full",
-            hint: "Auth, RBAC, audit, Redis, uploads, notifications, email worker & OTel",
-          },
-          {
-            label: "Custom (Pick features...)",
-            value: "custom",
-            hint: "Choose any combination with automatic dependency resolution",
-          },
-        ],
+        choices.filter(({ value }) => value === "custom" ? features.length > 0 : presets.includes(value)),
       );
       if (profile === "custom") {
         explicitCustomFeatures = true;
         requested = await multiSelectPrompt<FeatureId>(
           "Select backend features",
-          FEATURE_CATALOG.map((item) => ({
+          FEATURE_CATALOG.filter(item => features.includes(item.id)).map((item) => ({
             label: item.label,
             value: item.id,
             hint: item.hint,
           })),
-          ["auth", "rbac"],
+          FEATURE_PRESETS["auth-rbac"].filter(id => features.includes(id)),
         );
       } else {
         requested = [...FEATURE_PRESETS[profile]];

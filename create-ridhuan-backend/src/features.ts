@@ -98,6 +98,13 @@ export function isFeaturePreset(value: string): value is FeaturePreset {
   return value === "minimal" || value === "auth-rbac" || value === "full";
 }
 
+export function featureCapabilities(manifest: TemplateFeatureManifest) {
+  const features = ALL_FEATURES.filter(id => manifest.features[id] !== undefined);
+  const presets = Object.keys(FEATURE_PRESETS).filter(isFeaturePreset)
+    .filter(name => FEATURE_PRESETS[name].every(id => features.includes(id)));
+  return { features, presets };
+}
+
 export function parseFeaturesFlag(raw: string): FeatureId[] {
   const trimmed = raw.trim();
   if (trimmed === "" || trimmed === "none" || trimmed === "core") return [];
@@ -129,6 +136,8 @@ export function resolveFeatures(
   const visiting = new Set<FeatureId>();
 
   const visit = (id: FeatureId): void => {
+    if (manifest && !manifest.features[id])
+      throw new Error("Unsupported feature in selected template: " + id);
     if (resolved.has(id)) return;
     if (visiting.has(id)) {
       throw new Error(`Circular feature dependency detected involving "${id}"`);
