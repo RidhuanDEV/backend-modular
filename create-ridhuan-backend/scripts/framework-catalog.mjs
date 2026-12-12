@@ -27,7 +27,7 @@ export function validateCatalog(catalog) {
         entry.providers.some(db => !["postgresql", "mysql"].includes(db)))
       throw new Error(id + ": invalid providers");
     if (![...entry.guides, ...entry.paths].every(safePath) ||
-        !["AGENTS.md", "CLAUDE.md"].every(file => entry.guides.includes(file)) ||
+        !["AGENTS.md", "CLAUDE.md", "docs/GUIDEBOOK.md"].every(file => entry.guides.includes(file)) ||
         !["template-features.json", entry.composeFile].every(file => entry.paths.includes(file)))
       throw new Error(id + ": invalid snapshot paths or missing guides");
   }

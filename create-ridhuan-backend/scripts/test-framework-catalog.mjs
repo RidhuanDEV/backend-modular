@@ -57,7 +57,7 @@ test("reject collisions, unsafe paths, missing guides and empty provider matrice
   assert.throws(() => validateCatalog({}), /default framework/);
   for (const patch of [{ id: "golang" }, { aliases: ["go"] }, { aliases: ["bad/name"] },
     { source: "../other" }, { source: "NESTJS" }, { providers: [] }, { providers: ["sqlite"] },
-    { providers: ["mysql", "mysql"] }, { order: 0 }, { guides: [] },
+    { providers: ["mysql", "mysql"] }, { order: 0 }, { guides: [] }, { guides: ["AGENTS.md", "CLAUDE.md"] },
     ...["../file", "/root", "C:\\temp", "a//b"].map(path => ({paths: [...frameworks.laravel.paths, path]}))]) {
     assert.throws(() => validateCatalog({ ...frameworks, laravel: { ...frameworks.laravel, ...patch } }));
   }

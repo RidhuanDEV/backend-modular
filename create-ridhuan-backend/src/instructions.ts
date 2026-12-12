@@ -151,6 +151,7 @@ export function gettingStarted(
       .map(([key, value]) => `${key} ${value}`)
       .join(", ")}.\n\n` +
     `Setup choices are in the ignored .env. Restart/redeploy after changing them. Bootstrap passwords were generated; inspect .env locally.\n\n` +
+    `See the [developer guide](docs/GUIDEBOOK.md) for the PaymentHistory exercise and the [codebase map](AGENTS.md#codebase-map) for reusable helpers. Check the exercise prerequisites against the features listed above.\n\n` +
     `## Manual\n\nProvide ${answers.databaseProvider} and the enabled Redis/S3 services first. Use an empty database owned by this application.\n\n\`\`\`sh\n${manual}\n\`\`\`\n\n` +
     `On Windows use pwsh -File scripts/run.ps1 for .NET; on Linux/macOS use python3 scripts/run.py. Go projects inside an unrelated workspace can run with GOWORK=off set in the current terminal.\n\n` +
     `## Docker Compose\n\nDocker Engine and Compose v2 are required; host Node/Go/.NET/Python/Java/PHP build tools are optional. Redis/S3 development profiles follow COMPOSE_PROFILES.\n\n\`\`\`sh\n${docker}\n\`\`\`\n\n` +

@@ -1,19 +1,18 @@
-# CLAUDE.md — Modular Express TypeScript
+# CLAUDE.md — Express TypeScript
 
-Use the [codebase map](AGENTS.md#codebase-map) to find module naming conventions, entry points, and reusable helpers.
+Read the [engineering contract](AGENTS.md) before editing. Use its [codebase map](AGENTS.md#codebase-map) for names, entry points and reusable helpers. Follow the [module workflow](AGENTS.md#module-workflow) when extending a feature.
 
-Read [AGENTS.md](AGENTS.md) first; it defines the full engineering contract for this Express 5 + TypeScript + Prisma + Zod backend.
+## Start
 
-## Key Directories
+Use the [developer guide](docs/GUIDEBOOK.md) and [README](README.md) for setup. If `backend-template.json` exists, check its database and enabled features before choosing commands. Keep generated secrets private.
 
-- `src/app.ts`, `src/server.ts` — Express composition root and HTTP lifecycle
-- `src/modules/` — Feature routes, controllers, Zod schemas, services, and repositories
-- `src/core/`, `src/config/`, `src/docs/` — Auth, RBAC, audit, cache, jobs, SSE, env config, and OpenAPI compiler
-- `src/scripts/` — Explicit seed, OpenAPI generator, CRUD scaffold, email outbox worker, and upload cleanup
-- `prisma/` — Separate PostgreSQL (`prisma/migrations/`) and MySQL (`prisma/mysql/`) migration histories
-- `tests/` — Unit, contract, and real-database integration suites
+## Add a module
+
+Trace the route through its Zod schema, controller, service, Prisma repository and response mapper. Reuse `endpointPolicy` and `projectFields`. Follow the [PaymentHistory walkthrough](docs/GUIDEBOOK.md#paymenthistory-walkthrough) in an isolated project. Confirm the required features exist before wiring a private route.
 
 ## Verification Commands
+
+Use the [verification checklist](docs/GUIDEBOOK.md#verification) for the example. These commands cover the full source checkout. On a reduced project, run only applicable checks and report any gaps.
 
 ```sh
 npm run format:check

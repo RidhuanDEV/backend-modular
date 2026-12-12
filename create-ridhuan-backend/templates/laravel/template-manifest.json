@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-laravel.git",
-    "commit": "eae13f7b0f7fed46f6579c722014877a379ccd7a",
+    "commit": "b2100b1d1823733eaa68b9b885a4059c2e118591",
     "dirty": false
   },
   "requirements": {
@@ -32,13 +32,13 @@
     ".env.mysql.example": "00b6611ab1cc755b419db72d29563b55937fed3f05c6894edf475b64cb004e8a",
     ".prettierignore": "94cb46beb8f562e74a0619aa7c9df22ff92afa206d09a6bd75137d7ef5eb830b",
     ".prettierrc.json": "cebeb031c68f5d518eadb83552f46808eb6355e35db2297c376fd8ad437cc584",
-    "AGENTS.md": "83814ecb1ed5282f6e57b0391596bbed27574ed003e724a1f218fb8a08c8d07f",
-    "CLAUDE.md": "e90eebc4ba98ba37310cc4c297695f2471a3539dbfab6194882f3788541bf238",
+    "AGENTS.md": "fb02a66d4808e74893e6c7bd5d07bfb1fa4d81369f8fbcfcb0c84eee30706bfc",
+    "CLAUDE.md": "7778e14c09dcd82fa91fd42b586383a6de9b637c4ce3762993c8ad9fdf93ed19",
     "CONTRIBUTING.md": "d62bf1e11250084619402a4b2443f5df41176ecd25f9b27163034616592936b3",
     "DEPENDENCIES.md": "edb241b4029e844d545aa17197af37e60375a53c73e26936e1b3b3b486524ed3",
     "Dockerfile": "e56c051ef5c76704b4350fe711a5407c9aa63c808ee57cbba3e54bbed4fe264f",
     "LICENSE": "53ba2c47c406c564e6263f36c300ff2e2affb2fbc102c7becc34a412904eb6c3",
-    "README.md": "b683b74f3386a7bba42437ea03ad186991628a697de41f4d23fdb698dd9c333f",
+    "README.md": "7f7be70a39bba75fb39e372e509497976e84835f33a737a2820cc7ad396cc9e2",
     "SECURITY.md": "7f49ca56f3938da7a241a5784b1ab698ebc9927c5c20b8fe9908ca3eaf2a4b31",
     "app/Console/Commands/BackendCleanup.php": "d599e2c80d46f2d7cc526688e44921c29d4b2b08172dd71949f1e74bab8b3c7b",
     "app/Console/Commands/BackendInitialize.php": "af59cc781bc48d2bf9b6d21805baebc039c0ff6a70bb11634955e9b1b2bb185e",
@@ -172,6 +172,7 @@
     "database/migrations/postgresql/2026_10_03_000002_add_hardening.php": "7b75e1d0d5a43607fd0df0b1ad52f10fb7e78990e0776f7e18cd5c7c15ad39b4",
     "docs/ARCHITECTURE.md": "7acda96352403c79ac76c337926269620c01196ca1c6da9689f36111768cd659",
     "docs/DEPLOYMENT.md": "a1f5d1b1df10faaab84fce2e0992e3de26b37d537ca9774b4e5046ad8d93d149",
+    "docs/GUIDEBOOK.md": "a8e01bab7b8d9186ced8468ce3d019ce4ec0ecfd1e72251a4b25991cbdfe2923",
     "docs/HARDENING-UPGRADE.md": "881c8aaa6b60d31348bf8d3bf48264ae7e9717f4ee1a909c99a288e15958e6c3",
     "docs/REFERENCE.md": "9f4c90a700db5589aacf767eadcbe869ce154ba819c13ebe02b42c86abda1455",
     "docs/SETUP.md": "d1914ee0b93db4a2d79345e2ddb1953c17bc4ea238cc36b90c76293a3ca1b02c",

@@ -1,20 +1,18 @@
-# CLAUDE.md — Modular .NET Backend
+# CLAUDE.md — ASP.NET Core
 
-Use the [codebase map](AGENTS.md#codebase-map) to find module naming conventions, entry points, and reusable helpers.
+Read the [engineering contract](AGENTS.md) before editing. Use its [codebase map](AGENTS.md#codebase-map) for names, entry points and reusable helpers. Follow the [module workflow](AGENTS.md#module-workflow) when extending a feature.
 
-Follow [AGENTS.md](AGENTS.md) for the complete engineering, security, database, caching, concurrency, SSE, email, and container contract.
+## Start
 
-## Key Directories
+Use the [developer guide](docs/GUIDEBOOK.md) and [README](README.md) for setup. If `backend-template.json` exists, check its database and enabled features before choosing commands. Keep generated secrets private.
 
-- `src/ModularBackend.Domain/` — Pure domain entities (zero framework/infrastructure dependencies)
-- `src/ModularBackend.Application/` — Use cases, DTO contracts, and explicit ports
-- `src/ModularBackend.Infrastructure/` — EF Core (`Persistence/Migrations`, `Persistence/MySqlMigrations`), Redis, MailKit, S3, OTel
-- `src/ModularBackend.Api/` — Controllers, middleware, OpenAPI setup, and DI composition
-- `tools/` — Explicit CLI runners (`Migrator`, `Seeder`, `Worker`, `UploadCleanup`, `Initializer`)
-- `tests/` — `ModularBackend.UnitTests`, `ModularBackend.ContractTests`, `ModularBackend.IntegrationTests`
-- `contracts/`, `artifacts/openapi/`, `docs/` — Endpoint registry, build-exported OpenAPI specs, and guides
+## Add a module
+
+Trace the endpoint attribute, controller, application port and provider adapter. Reuse `EndpointRegistry` and pass `CancellationToken` through async calls. Follow the [PaymentHistory walkthrough](docs/GUIDEBOOK.md#paymenthistory-walkthrough) in an isolated project. Confirm the required features exist before wiring a private route.
 
 ## Verification Commands
+
+Use the [verification checklist](docs/GUIDEBOOK.md#verification) for the example. These commands cover the full source checkout. On a reduced project, run only applicable checks and report any gaps.
 
 ```sh
 dotnet restore --locked-mode

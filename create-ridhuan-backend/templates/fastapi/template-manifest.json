@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-fastapi.git",
-    "commit": "f05df6002d393143648bf07dca28e135570dcde2",
+    "commit": "78643602809d538c6c74c4c437929346bbeeb7d3",
     "dirty": false
   },
   "requirements": {
@@ -20,13 +20,13 @@
     ".env.example": "ec14c982d66d9c46600463d523ac1ed0fc509873ab96727c754343852603fc15",
     ".env.mysql.example": "717c7f83929f0cc4597be15c2ebcefc5e6662f3078544b9eef80eb22d90870e3",
     ".python-version": "57de572f10b591d6dcd9e25db9f59db260aa11f7afa3d6a4ddec4f00bb5f8838",
-    "AGENTS.md": "d67edaaf0a46d7a1260d40618334e96293a7ee466557a9c910a68e8711178582",
-    "CLAUDE.md": "51b9521e26abe8e818b9b9361ff4b70f338d7b2608986f4b63fa1bdee583e442",
+    "AGENTS.md": "a13ecdb8a58ccdea38a76b1a91d55f6b6493d7983e655c7f401cc56daf112a3e",
+    "CLAUDE.md": "d0610cc21bd35ebbd20d0e559806ddf50aee3cd9300b93bda1cf8a77feab5b93",
     "CONTRIBUTING.md": "a43f962eaa3b98553135ca8e82575a225df982c41be79d9305c96e1afc35ecce",
     "DEPENDENCIES.md": "f8d15aae72aa8767145650270ad2715f20101f5c462d8e9cd68f8e083da08313",
     "Dockerfile": "072a86bf158469ab5f2ea53f70a231e2786f88dce35d06ff7f24d8636baaf48e",
     "LICENSE": "ddfe898146ca7cb8acb2caf6f202b555e911cd4be97d76078f817687b8850fc4",
-    "README.md": "6edd38779895a90810f7cedbfef6b5168fdaa5d583286925da176f580064992e",
+    "README.md": "dcd3b70b98cfe755789095e57e05c2bde9550c88866940e74df87afaf4f0e155",
     "SECURITY.md": "46de0682c08f4d31930d5fd20ff82dd58bca0ffda7a79719188dfb1e87e5be6f",
     "alembic.ini": "50d7dd4772609d4eb324fa6965b39619b0fceae4e9921ee7d4e910dfb654ade6",
     "compose.mysql.yaml": "3f03275e3ebc77ed14abb464dd08740d146884257810f18b4d54721248cd055d",
@@ -34,6 +34,7 @@
     "compose.yaml": "4360df521946ab56eb61416b044cc9e6270858c6447aaff6bbb9df0da43a3eff",
     "contracts/behavior-differences.md": "ff5d166580c216bce1c2ce3d95320d6f482836f530380d842beb01bfe9310eb4",
     "contracts/endpoints.json": "014eb5d7b28ea140ceef716d58eab189eab9a6c6df5055acc4b8c161b7709ffb",
+    "docs/GUIDEBOOK.md": "be9a5663b6b7fd04844151d89339f193b0d0472afcd65d4912d35cf1b5ceb6f1",
     "docs/HARDENING-UPGRADE.md": "148a7a6fecd258a78cd7321ce799a53bd7aa40008d9a55c4bcbc7602c0ec57cd",
     "docs/OPERATIONS.md": "6a6b53390b45bc36110eb244d352affc39719809c868c692adcc18ac4e55da1a",
     "docs/REFERENCE.md": "b3e1da2fadf97b85814a8ee1f4c2c7cfc97497be1ac4ddb5ca610fd679670c0d",

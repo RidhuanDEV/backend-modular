@@ -1,18 +1,18 @@
-# CLAUDE.md — Modular Go Backend
+# CLAUDE.md — Go
 
-Use the [codebase map](AGENTS.md#codebase-map) to find module naming conventions, entry points, and reusable helpers.
+Read the [engineering contract](AGENTS.md) before editing. Use its [codebase map](AGENTS.md#codebase-map) for names, entry points and reusable helpers. Follow the [module workflow](AGENTS.md#module-workflow) when extending a feature.
 
-Read [AGENTS.md](AGENTS.md) first; it defines the full engineering contract for this Go 1.27 + Chi + Huma v2 + sqlc + Goose backend.
+## Start
 
-## Key Directories
+Use the [developer guide](docs/GUIDEBOOK.md) and [README](README.md) for setup. If `backend-template.json` exists, check its database and enabled features before choosing commands. Keep generated secrets private.
 
-- `cmd/api/`, `cmd/migrate/`, `cmd/seed/`, `cmd/worker/`, `cmd/cleanup-uploads/` — Explicit runtime and operational entrypoints
-- `internal/app/` — Concrete dependency wiring and graceful shutdown lifecycle
-- `internal/httpapi/` — Huma v2 operations, typed transport DTOs, endpoint registry (`registry.go`), and contract/parity tests
-- `internal/db/` — Separate Goose migrations (`migrations/`, `mysql/`), parameterized SQL (`queries/`), and generated `sqlc/` adapters
-- `internal/<feature>/` — Domain use cases (`auth`, `user`, `role`, `permission`, `audit`, `notification`, `upload`, `cache`, `jobs`, `storage`)
+## Add a module
+
+Start with the operation registry and handler, then follow the use case into provider queries. Reuse `Server.enforce`, `fault.UUID` and `Connection.Transaction`. Follow the [PaymentHistory walkthrough](docs/GUIDEBOOK.md#paymenthistory-walkthrough) in an isolated project. Confirm the required features exist before wiring a private route.
 
 ## Verification Commands
+
+Use the [verification checklist](docs/GUIDEBOOK.md#verification) for the example. These commands cover the full source checkout. On a reduced project, run only applicable checks and report any gaps.
 
 ```sh
 make verify                   # gofmt check + go vet ./... + go test ./...

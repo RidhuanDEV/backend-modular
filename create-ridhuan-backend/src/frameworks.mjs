@@ -1,7 +1,7 @@
 // Shared by snapshot preparation before tsc and by the published CLI after tsc.
 // Declaration order is the interactive menu order. CLI help and CI use order.
 const providers = /** @type {const} */ (["postgresql", "mysql"]);
-const guides = /** @type {const} */ (["AGENTS.md", "CLAUDE.md"]);
+const guides = /** @type {const} */ (["AGENTS.md", "CLAUDE.md", "docs/GUIDEBOOK.md"]);
 
 export const frameworks = /** @type {const} */ ({
   "springboot": {

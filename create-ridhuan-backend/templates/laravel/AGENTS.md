@@ -22,6 +22,15 @@ Use PascalCase PHP classes and matching filenames under the Composer namespace, 
 
 Authoritative engineering contract for this PHP 8.5 / Laravel 13 modular backend (PostgreSQL & MySQL). Read `README.md`, `docs/ARCHITECTURE.md`, `docs/REFERENCE.md`, and `contracts/endpoints.json` before editing.
 
+## Module workflow
+
+1. Read the [developer guide](docs/GUIDEBOOK.md) and the nearest existing module. In a generated project, use `backend-template.json` to identify the selected database and features. Preserve the generated `.env`.
+2. Follow `EndpointRegistry` through the request, controller, service and resource. Reuse `BackendRequest`, `Input` and `Api`. Use `PaymentHistory` for the module, `payment_history` for the module ID and camelCase methods.
+3. Follow the [PaymentHistory walkthrough](docs/GUIDEBOOK.md#paymenthistory-walkthrough) in an isolated project with its prerequisites. Keep generated routes offline until permissions, ownership checks and response fields have tests. Preview the diff before repeating a generator.
+4. Review the endpoint contract and both migration histories in the source repo. Run the [verification steps](docs/GUIDEBOOK.md#verification) for the chosen provider. Report the commands, results, skipped checks and rollback path.
+
+The rules below apply to features present in this checkout. For a reduced project, use the codebase map above and check the available commands before running the full-template examples.
+
 ## 1. Governance, Typing & Bootstrap (`/shadow-monarch`, `/shadow-bootstrap`)
 
 - **Strict PHP 8.5 & Static Analysis Rules:** Declare `declare(strict_types=1);` in every PHP file with explicit parameter, property, and return types. Narrow framework `mixed` values at boundaries, keep DTOs `readonly`, and pass Larastan/PHPStan at `level: max` (`phpstan.neon`) with zero baseline files or global suppressions. Keep Prettier PHP formatting clean (`npm run format:check`).

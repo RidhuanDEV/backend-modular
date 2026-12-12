@@ -1,19 +1,18 @@
-# CLAUDE.md — Modular FastAPI
+# CLAUDE.md — FastAPI
 
-Read [AGENTS.md](AGENTS.md) first; it defines the full engineering contract for this FastAPI + Pydantic v2 + Async SQLAlchemy 2 + Alembic backend.
+Read the [engineering contract](AGENTS.md) before editing. Use its [codebase map](AGENTS.md#codebase-map) for names, entry points and reusable helpers. Follow the [module workflow](AGENTS.md#module-workflow) when extending a feature.
 
-Use the [codebase map](AGENTS.md#codebase-map) to find module naming conventions, entry points, and reusable helpers.
+## Start
 
-## Key Directories
+Use the [developer guide](docs/GUIDEBOOK.md) and [README](README.md) for setup. If `backend-template.json` exists, check its database and enabled features before choosing commands. Keep generated secrets private.
 
-- `src/app/main.py` — Composition root and ASGI lifespan management
-- `src/app/api/` — Route policy registry (`registry.py`), dependencies, middleware, and response envelopes
-- `src/app/modules/` — Feature routers, Pydantic DTOs, services, repositories, and SQLAlchemy models
-- `src/app/core/`, `src/app/database/`, `src/app/platform/` — Settings, security, async engine, audit, Redis, storage, rate limit, and SMTP
-- `src/app/cli/` — Explicit `backend` CLI (`serve`, `migrate`, `seed`, `worker`, `cleanup`, `openapi`, `check-migrations`)
-- `migrations/`, `contracts/`, `tests/` — Separate PostgreSQL/MySQL Alembic histories, contracts, and unit/DB suites
+## Add a module
+
+Follow `Policy` and `RequestContext` from router to service and repository. Reuse `DTO` and `Success` for the public response. Follow the [PaymentHistory walkthrough](docs/GUIDEBOOK.md#paymenthistory-walkthrough) in an isolated project. Confirm the required features exist before wiring a private route.
 
 ## Verification Commands
+
+Use the [verification checklist](docs/GUIDEBOOK.md#verification) for the example. These commands cover the full source checkout. On a reduced project, run only applicable checks and report any gaps.
 
 ```sh
 uv run --locked python scripts/verify.py   # ruff check + ruff format --check + pyright + unit tests + openapi

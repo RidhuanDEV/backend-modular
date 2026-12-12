@@ -1,18 +1,18 @@
-# CLAUDE.md — Modular Spring Boot
+# CLAUDE.md — Spring Boot
 
-Use the [codebase map](AGENTS.md#codebase-map) to find module naming conventions, entry points, and reusable helpers.
+Read the [engineering contract](AGENTS.md) before editing. Use its [codebase map](AGENTS.md#codebase-map) for names, entry points and reusable helpers. Follow the [module workflow](AGENTS.md#module-workflow) when extending a feature.
 
-Follow [AGENTS.md](AGENTS.md) for the complete engineering, security, database, caching, concurrency, SSE, email, and container contract.
+## Start
 
-## Key Directories
+Use the [developer guide](docs/GUIDEBOOK.md) and [README](README.md) for setup. If `backend-template.json` exists, check its database and enabled features before choosing commands. Keep generated secrets private.
 
-- Java package root under `src/main/java/` — Find `BackendApplication.java` in the configured package. Feature packages sit alongside `config`, `operations`, and `platform`.
-- `src/main/resources/` — `application*.yaml`, `contracts/`, and Flyway migrations (`db/migration/postgresql`, `db/migration/mysql`)
-- `contracts/endpoints.json` — Authoritative endpoint inventory verified against `EndpointRegistry` at startup
-- `src/test/` — Unit, stream, storage, and Testcontainers dual-provider integration tests (`CoreTest`, `SchemaTest`, `SystemsTest`)
-- `scripts/`, `docs/` — Verification runners (`verify-stage.ps1`, `verify-dependencies.ps1`), Docker helpers, and guides
+## Add a module
+
+Start at `EndpointRegistry`, then inspect the controller, service and repository. Reuse `EndpointPolicy` and `Api.Success` for the contract. Follow the [PaymentHistory walkthrough](docs/GUIDEBOOK.md#paymenthistory-walkthrough) in an isolated project. Confirm the required features exist before wiring a private route.
 
 ## Verification Commands
+
+Use the [verification checklist](docs/GUIDEBOOK.md#verification) for the example. These commands cover the full source checkout. On a reduced project, run only applicable checks and report any gaps.
 
 ```sh
 ./mvnw -B -Dmaven.test.skip=true package   # Windows: .\mvnw.cmd -B "-Dmaven.test.skip=true" package

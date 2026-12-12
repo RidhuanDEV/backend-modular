@@ -29,6 +29,15 @@ Find the package root containing `BackendApplication.java` under `src/main/java/
 
 Authoritative engineering contract for this Java 25 / Spring Boot 4.1.1 modular backend (PostgreSQL & MySQL). Read `README.md`, `docs/ARCHITECTURE.md`, `docs/REFERENCE.md`, and `contracts/endpoints.json` before editing.
 
+## Module workflow
+
+1. Read the [developer guide](docs/GUIDEBOOK.md) and the nearest existing module. In a generated project, use `backend-template.json` to identify the selected database and features. Preserve the generated `.env`.
+2. Start at `EndpointRegistry`, then inspect the controller, service and repository. Reuse `EndpointPolicy` and `Api.Success` for the contract. Resolve the configured package root before editing. Use lowercase packages and PascalCase classes.
+3. Follow the [PaymentHistory walkthrough](docs/GUIDEBOOK.md#paymenthistory-walkthrough) in an isolated project with its prerequisites. Keep generated routes offline until permissions, ownership checks and response fields have tests. Preview the diff before repeating a generator.
+4. Review the endpoint contract and both migration histories in the source repo. Run the [verification steps](docs/GUIDEBOOK.md#verification) for the chosen provider. Report the commands, results, skipped checks and rollback path.
+
+The rules below apply to features present in this checkout. For a reduced project, use the codebase map above and check the available commands before running the full-template examples.
+
 ## 1. Governance, Typing & Bootstrap (`/shadow-monarch`, `/shadow-bootstrap`)
 
 - **Strict Java 25 & Null-Safety Rules:** Build with JDK 25 and the checked-in Maven Wrapper (`./mvnw` / `.\mvnw.cmd`). Keep `-Xlint:unchecked,rawtypes`, `-Werror`, Error Prone, and NullAway in JSpecify mode (`OnlyNullMarked=true`, `JSpecifyMode=true`) enabled with zero raw generics, unchecked casts, or warning suppressions. Keep Spotless (`google-java-format`) clean.

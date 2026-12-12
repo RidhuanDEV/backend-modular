@@ -21,6 +21,15 @@ Use the existing `<feature>.<role>.ts` naming pattern. Use singular feature name
 
 This repository is a standalone, modular **Express 5 + TypeScript + Prisma + Zod** backend supporting **PostgreSQL** and **MySQL**. Every AI agent and contributor must follow these rules.
 
+## Module workflow
+
+1. Read the [developer guide](docs/GUIDEBOOK.md) and the nearest existing module. In a generated project, use `backend-template.json` to identify the selected database and features. Preserve the generated `.env`.
+2. Trace the route through its Zod schema, controller, service, Prisma repository and response mapper. Reuse `endpointPolicy` and `projectFields`. Use `payment-history.routes.ts` for the route file and camelCase for functions.
+3. Follow the [PaymentHistory walkthrough](docs/GUIDEBOOK.md#paymenthistory-walkthrough) in an isolated project with its prerequisites. Keep generated routes offline until permissions, ownership checks and response fields have tests. Preview the diff before repeating a generator.
+4. Review the endpoint contract and both migration histories in the source repo. Run the [verification steps](docs/GUIDEBOOK.md#verification) for the chosen provider. Report the commands, results, skipped checks and rollback path.
+
+The rules below apply to features present in this checkout. For a reduced project, use the codebase map above and check the available commands before running the full-template examples.
+
 ## 1. Engineering Discipline & Bootstrap (`/shadow-monarch`, `/shadow-bootstrap`)
 
 - **Strict TypeScript:** Keep `npx tsc --noEmit` and `npm run lint` clean. Never use `any`, unsafe assertions (`as Type`, `!`), or untyped catches; allow `unknown` strictly at external boundaries and narrow immediately via Zod or type guards.

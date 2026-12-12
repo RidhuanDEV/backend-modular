@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/NET-backend.git",
-    "commit": "84cdc12cf257694872b043187425535d8f023793",
+    "commit": "91433d7907f8dd755c03e6ca4fec6197a6d40a69",
     "dirty": false
   },
   "requirements": {
@@ -23,9 +23,9 @@
     ".env.mysql.example": "b6f9520ab404dd7d105185567e862528ee626bf483a88d15d01ead1667df68e3",
     ".template.config/backend-template.json": "8bab9620de0632280e328edebd2a4fa788665526529fea40b2fdb5c7deddd269",
     ".template.config/template.json": "99be5e833334e4b8b75866f0c04062ffc8d019c855e7b24346e14503a9eb53b0",
-    "AGENTS.md": "2bce2a5aa03b910956be47e926bee82a83e8cb1719f2c58d9996bb60761eed9e",
+    "AGENTS.md": "ee96b65e61e8653dd70758932b6b94181691ffa6cdc5eba3f3e896ca78751c8c",
     "CHANGELOG.md": "857ea759472d8c15f9d17f98a5c238e27bf157a0e0760640fdee1279cea8c701",
-    "CLAUDE.md": "c9a6ec5ec9b06d5d3185c5da588f32b10af7eda505d14fdfc0a9f699433b1bf1",
+    "CLAUDE.md": "015ccd1e2399b542f69d4572deb3e1968c90f83d7436060ad149d7007f8854a3",
     "CONTRIBUTING.md": "29ba284d95965f128b6f15d446d8cda4aea5be2039aa18e0dd903417c4abd4dc",
     "DEPENDENCIES.md": "d3a64e111d5411fef52caa6552d8bf55ddc5a141bef1bfcde12463cf796f4f2f",
     "Directory.Build.props": "52a373435a28b5485869db3a1dd890ef7b9f5dc828f850d09ede1b15f9cb3784",
@@ -35,7 +35,7 @@
     "ModularBackend.slnx": "6c1f120967ccb55edea507f56db9cef71ac8b88e5351e3badadf6a4cde47c66e",
     "NuGet.Config": "252b20b8e388c27d76f3b0a043ca6a8f378a79e810f88bf93f45bce7c8ae5327",
     "README.id.md": "e761f280371e744a039f005048916e1c574c49f5ff4fa07f9d86068c4102ee56",
-    "README.md": "7465ee59ca59824783186b0a1391fe94bd57f19f9f138aee539a720052d96d43",
+    "README.md": "0bab87a9b4d0b887bef62fd29b519c3253345f5fc77965151435d6e2152498b3",
     "SECURITY.md": "a100efe96feac3d17148283b31c993df9c1aa461c2a1d6513e5dd0cbe1aabb36",
     "compose.mysql.yaml": "7cddadb62645f78538ae71c3feb06f37e59ba8d16af2bc3dd08c93dfdaf533d0",
     "compose.override.yaml.example": "0e20b046559d4ab4294d4a167b2d32f185d808c6a6b09eecbca0c9a2d3857d22",
@@ -45,6 +45,7 @@
     "docs/ACCEPTANCE-REPORT.md": "2dd2ef1ae71a997ebdfc4977e8a6b199b76e52bd620f0412988b70e30bab83dd",
     "docs/ADDING-MODULES.md": "fb5c5ca7bf04d5296b3aa85df4250ae5ea1da4c4df9702ec369dba90f2add70a",
     "docs/CONTRACTS.md": "6e864a1c9a42efa725224dbff8b6585674728da9db3851e27191eccfa5c9e0fd",
+    "docs/GUIDEBOOK.md": "c759d65c2de7ccc6c50088ae947df768599a003db2fd25d1d889d762dc545d13",
     "docs/HARDENING-UPGRADE.md": "c639201b2613233d10d6c93fc6bd5ae9f8c71831d25b761d1652db2f72789f50",
     "docs/OPERATIONS.md": "29d1e9a88c2ea393ee89f9740c45902b48c747187e1f97ae2a8fc8df24d680bc",
     "docs/REFERENCE.id.md": "ba18a66b72157e7bf0f42740cc75054cbd36733a7e3dc7b2a99f3183b49cde99",

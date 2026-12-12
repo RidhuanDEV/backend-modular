@@ -38,6 +38,23 @@ function run(name, args, cwd = scratch, expected = 0) {
 async function verifyAgentGuides(project, id) {
   const agents = await readFile(join(project, "AGENTS.md"), "utf8");
   const claude = await readFile(join(project, "CLAUDE.md"), "utf8");
+  const guide = await readFile(join(project, "docs", "GUIDEBOOK.md"), "utf8");
+  const readme = await readFile(join(project, "README.md"), "utf8");
+  const start = await readFile(join(project, "GETTING-STARTED.md"), "utf8");
+  const headings = guide.split(/\r?\n/).filter(line => line.startsWith("## "));
+  assert.deepEqual(headings, ["## Start", "## PaymentHistory walkthrough", "## Verification", "## Operations"], id);
+  assert(guide.includes("(../AGENTS.md#codebase-map)") && guide.includes("(../README.md)"), id);
+  assert(agents.includes("## Module workflow") && claude.includes("(AGENTS.md#module-workflow)"), id);
+  assert(start.includes("(docs/GUIDEBOOK.md)") && start.includes("(AGENTS.md#codebase-map)"), id);
+  for (const text of [agents, claude, readme]) {
+    assert(text.includes("(docs/GUIDEBOOK.md#paymenthistory-walkthrough)"), id + ": missing module walkthrough link");
+  }
+  for (const text of [agents, claude]) {
+    assert(text.includes("(docs/GUIDEBOOK.md#verification)"), id + ": missing verification link");
+  }
+  for (const term of ["401", "403", ...frameworks[id].providers]) {
+    assert(guide.toLowerCase().includes(term), id + ": incomplete example coverage for " + term);
+  }
   const sections = agents.replaceAll("\r\n", "\n").split("\n## ");
   const map = sections.find((section) => section.startsWith("Codebase Map\n"));
   assert(map, `${id}: AGENTS.md is missing its codebase map`);
@@ -1011,7 +1028,9 @@ try {
   let guideCount = 0;
   for (const { id, providers, guideCase: { selection, retained, removed } } of frameworkList) {
     for (const database of providers) {
-      for (const [profile, flags] of [["minimal", ["--preset", "minimal"]], ["limited", selection]]) {
+      const profiles = [["minimal", ["--preset", "minimal"]], ["limited", selection]];
+      if (!selection.includes("auth-rbac")) profiles.push(["auth-rbac", ["--preset", "auth-rbac"]]);
+      for (const [profile, flags] of profiles) {
         guideCount++;
         const name = `guide-${id}-${database}-${profile}`;
         run(process.execPath, [executable, name, "--template", id, "--database", database, ...flags, "--yes", "--no-install"]);
@@ -1021,7 +1040,7 @@ try {
       }
     }
   }
-  console.log("Agent guide paths and CLAUDE.md links passed for all " + guideCount + " minimal and limited scaffolds");
+  console.log("Guidebook, AGENTS.md and CLAUDE.md passed for " + (fixtures.length + guideCount) + " scaffolds");
   console.log("Dynamic composable feature pruning E2E checks passed across all " + frameworkIds.length + " templates");
   if (keep) console.log(`Consumer fixture: ${scratch}`);
 } finally {

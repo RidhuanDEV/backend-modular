@@ -1,18 +1,18 @@
-# CLAUDE.md — Modular Laravel
+# CLAUDE.md — Laravel
 
-Use the [codebase map](AGENTS.md#codebase-map) to find module naming conventions, entry points, and reusable helpers.
+Read the [engineering contract](AGENTS.md) before editing. Use its [codebase map](AGENTS.md#codebase-map) for names, entry points and reusable helpers. Follow the [module workflow](AGENTS.md#module-workflow) when extending a feature.
 
-Follow [AGENTS.md](AGENTS.md) for the complete engineering, security, database, caching, concurrency, SSE, email, and container contract.
+## Start
 
-## Key Directories
+Use the [developer guide](docs/GUIDEBOOK.md) and [README](README.md) for setup. If `backend-template.json` exists, check its database and enabled features before choosing commands. Keep generated secrets private.
 
-- `app/Modules/` — Feature modules (`Auth`, `Users`, `Roles`, `Permissions`, `Notifications`, `Uploads`, `System`) with FormRequests, readonly DTOs, services, models, policies, and Resources
-- `app/Infrastructure/`, `app/Support/`, `app/Console/` — Storage/messaging/OTel adapters, endpoint registry, and explicit Artisan commands
-- `database/migrations/{postgresql,mysql}/`, `database/seeders/` — Separate provider migrations and explicit idempotent seeding
-- `routes/`, `contracts/endpoints.json`, `public/` — Registry-backed routes, authoritative endpoint inventory, and private-safe docroot
-- `scripts/`, `tests/`, `docs/` — Verification scripts (`verify.mjs`), PHPUnit suites, and operating guides
+## Add a module
+
+Follow `EndpointRegistry` through the request, controller, service and resource. Reuse `BackendRequest`, `Input` and `Api`. Follow the [PaymentHistory walkthrough](docs/GUIDEBOOK.md#paymenthistory-walkthrough) in an isolated project. Confirm the required features exist before wiring a private route.
 
 ## Verification Commands
+
+Use the [verification checklist](docs/GUIDEBOOK.md#verification) for the example. These commands cover the full source checkout. On a reduced project, run only applicable checks and report any gaps.
 
 ```sh
 composer build                               # autoload + backend:verify-contract + backend:openapi-export

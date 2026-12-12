@@ -25,6 +25,15 @@ Check `backend-template.json` in generated projects before using code owned by o
 
 This repository is a standalone, modular **Go 1.27 + Chi + Huma v2 + sqlc + Goose** backend supporting **PostgreSQL** and **MySQL**. Every AI agent and contributor must follow these rules.
 
+## Module workflow
+
+1. Read the [developer guide](docs/GUIDEBOOK.md) and the nearest existing module. In a generated project, use `backend-template.json` to identify the selected database and features. Preserve the generated `.env`.
+2. Start with the operation registry and handler, then follow the use case into provider queries. Reuse `Server.enforce`, `fault.UUID` and `Connection.Transaction`. Keep package names lowercase and use a matching `_test.go` file for each behavior.
+3. Follow the [PaymentHistory walkthrough](docs/GUIDEBOOK.md#paymenthistory-walkthrough) in an isolated project with its prerequisites. Keep generated routes offline until permissions, ownership checks and response fields have tests. Preview the diff before repeating a generator.
+4. Review the endpoint contract and both migration histories in the source repo. Run the [verification steps](docs/GUIDEBOOK.md#verification) for the chosen provider. Report the commands, results, skipped checks and rollback path.
+
+The rules below apply to features present in this checkout. For a reduced project, use the codebase map above and check the available commands before running the full-template examples.
+
 ## 1. Engineering Discipline & Bootstrap (`/shadow-monarch`, `/shadow-bootstrap`)
 
 - **Strict Go Typing & Vet:** Keep `go vet ./...` and `gofmt` clean across `cmd/` and `internal/`. Model contracts with explicit structs and typed errors; avoid untyped `any` or unchecked type assertions outside narrow decoding boundaries.

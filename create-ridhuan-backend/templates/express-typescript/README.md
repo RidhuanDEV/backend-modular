@@ -78,7 +78,7 @@ Provider selection does not convert existing data. Never apply one framework's m
 
 ## Docker quick start
 
-For a fresh source checkout, copy `.env.example` (or `.env.mysql.example` for MySQL) to `.env` and fill in the secrets described above. If the CLI already created `.env`, keep it. Laravel needs an independent APP_KEY and JWT_SECRET; the native initializer or CLI can generate them.
+For a fresh source checkout, copy `.env.example` (or `.env.mysql.example` for MySQL) to `.env` and fill in the secrets described above. If the CLI already created `.env`, keep it.
 
 ### PostgreSQL
 
@@ -158,6 +158,8 @@ The included outbox worker handles retries and lease recovery. SMTP is **at leas
 Uploads validate configured size and file signatures. Local/S3 storage and SQL cannot share one transaction; compensation and grace-period cleanup reduce orphaned objects. Cleanup is a separate command, dry-run first, never an API startup task. See the reference and upgrade guide for download semantics, retention, and cleanup commands.
 
 ## Add a module
+
+Follow the [PaymentHistory walkthrough](docs/GUIDEBOOK.md#paymenthistory-walkthrough) for an owner-scoped read example. Check the [codebase map](AGENTS.md#codebase-map) before adding helpers. The [developer guide](docs/GUIDEBOOK.md) covers verification and rollback.
 
 ```sh
 npm run make:crud product

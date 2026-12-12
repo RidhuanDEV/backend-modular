@@ -145,6 +145,8 @@ Uploads validate configured size and file signatures. Local/S3 storage and SQL c
 
 ## Add a module
 
+Follow the [PaymentHistory walkthrough](docs/GUIDEBOOK.md#paymenthistory-walkthrough) for an owner-scoped read example. Check the [codebase map](AGENTS.md#codebase-map) before adding helpers. The [developer guide](docs/GUIDEBOOK.md) covers verification and rollback.
+
 ```sh
 java -jar target/app.jar --app.mode=generate-module --module.name=Invoice
 ```
