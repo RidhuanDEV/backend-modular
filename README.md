@@ -1,5 +1,9 @@
 # Backend Modular
 
+[Experimental Rust pilot](https://github.com/RidhuanDEV/modular-rust) · [CLI opt-in instructions](create-ridhuan-backend/README.md) · [Architecture decision](modular-rust/docs/ADR-001.md)
+
+Rust supports the minimal manual profile with PostgreSQL or MySQL. The seven stable templates remain the default choices.
+
 **Choose your framework. Generate one backend. Run it your way.**
 
 [![Main CI](https://github.com/RidhuanDEV/backend-modular/actions/workflows/cli-templates.yml/badge.svg?branch=main&event=push)](https://github.com/RidhuanDEV/backend-modular/actions/workflows/cli-templates.yml)

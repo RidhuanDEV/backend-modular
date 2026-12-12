@@ -24,6 +24,7 @@ import {
   readFeatureManifest,
   resolveFeatures,
 } from "./features.js";
+import { scaffoldRust } from "./scaffold/rust.js";
 import { applyFeaturePruning } from "./scaffold/prune.js";
 import { defaultFramework } from "./frameworks.mjs";
 import { scaffoldAdapters } from "./scaffold/adapters.js";
@@ -131,7 +132,9 @@ function validateAnswers(answers: ProjectAnswers): void {
 }
 
 export async function runCli(): Promise<void> {
-  const args = parseCliArgs(process.argv.slice(2));
+  const argv = process.argv.slice(2);
+  if (argv.includes("--experimental")) return scaffoldRust(root, argv);
+  const args = parseCliArgs(argv);
   const metadata: unknown = JSON.parse(
     await readFile(join(root, "package.json"), "utf8"),
   );

@@ -77,6 +77,7 @@ export function validateGoModule(module: string): void {
 }
 export const helpText = `Usage: create-ridhuan-backend [project-name] [options]
   --template, -t <${frameworkIds.join("|")}>
+  --experimental --template rust   Minimal Axum pilot, manual setup only
   --preset <minimal|auth-rbac|full>  Feature preset (modular templates)
   --features <csv>          Custom features: auth,rbac,audit,redis,uploads,notifications,email-worker,otel
   --java-package <package>  Java namespace (Spring Boot only)

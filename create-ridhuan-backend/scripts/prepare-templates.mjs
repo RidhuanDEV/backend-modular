@@ -1,4 +1,4 @@
-import { frameworks as descriptors } from "../src/frameworks.mjs";
+import { frameworks, experimentalFrameworks } from "../src/frameworks.mjs";
 import { validateCatalog, validateFeaturePaths } from "./framework-catalog.mjs";
 import { execFileSync } from "node:child_process";
 import { mkdir, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
@@ -11,7 +11,11 @@ const allowedDirty = process.argv.includes("--allow-dirty");
 const only = process.argv.includes("--only")
   ? process.argv[process.argv.indexOf("--only") + 1]
   : undefined;
-validateCatalog(descriptors);
+validateCatalog(frameworks);
+for (const id of Object.keys(experimentalFrameworks)) {
+  if (Object.hasOwn(frameworks, id)) throw new Error(id + ": experimental ID already stable");
+}
+const descriptors = { ...frameworks, ...experimentalFrameworks };
 if (only && !Object.hasOwn(descriptors, only))
   throw new Error("Unknown template selection");
 const git = (source, ...args) =>
@@ -138,7 +142,12 @@ for (const [id, descriptor] of Object.entries(descriptors)) {
   }
   let requirements;
   let identity = descriptor.identity;
-  if (id === "golang") {
+  if (id === "rust") {
+    const cargo = await readFile(join(target, "Cargo.toml"), "utf8");
+    const rust = /^rust-version = "([^"]+)"$/m.exec(cargo)?.[1];
+    if (!rust) throw new Error("Missing Rust toolchain requirement");
+    requirements = { rust };
+  } else if (id === "golang") {
     const module = await readFile(join(target, "go.mod"), "utf8");
     identity = /^module (.+)$/m.exec(module)?.[1];
     requirements = { go: /^go (.+)$/m.exec(module)?.[1] };

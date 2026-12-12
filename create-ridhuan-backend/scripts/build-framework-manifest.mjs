@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
-import { defaultFramework, frameworks } from "../dist/frameworks.mjs";
+import { defaultFramework, frameworks, experimentalFrameworks } from "../dist/frameworks.mjs";
 import { featureCapabilities, readFeatureManifest, resolveFeatures } from "../dist/features.js";
 import { readManifest } from "../dist/templates.js";
 import { scaffoldAdapters } from "../dist/scaffold/adapters.js";
@@ -10,9 +10,11 @@ import { validateCatalog, validateFeaturePaths } from "./framework-catalog.mjs";
 const root = resolve(import.meta.dirname, "..");
 validateCatalog(frameworks);
 const entries = [];
-for (const entry of Object.values(frameworks)) {
+const experimental = [];
+for (const entry of [...Object.values(frameworks), ...Object.values(experimentalFrameworks)]) {
   const { id, label, aliases, defaultPort, guides, providers } = entry;
-  if (typeof scaffoldAdapters[id] !== "function") throw new Error(id + ": missing scaffold adapter");
+  const pilot = Object.hasOwn(experimentalFrameworks, id);
+  if (!pilot && typeof scaffoldAdapters[id] !== "function") throw new Error(id + ": missing scaffold adapter");
   const directory = join(root, "templates", id);
   const snapshot = await readManifest(directory, id);
   const manifest = await readFeatureManifest(directory);
@@ -23,9 +25,9 @@ for (const entry of Object.values(frameworks)) {
   const { features, presets } = featureCapabilities(manifest);
   resolveFeatures(features, manifest);
   const digest = createHash("sha256").update(await readFile(join(directory, "template-manifest.json"))).digest("hex");
-  entries.push({ id, label, aliases, defaultPort, guides, providers, features, presets,
+  (pilot ? experimental : entries).push({ id, label, aliases, defaultPort, guides, providers, features, presets,
     requirements: snapshot.requirements, source: snapshot.source, manifestSha256: digest });
 }
 
 await writeFile(join(root, "dist/framework-manifest.json"),
-  JSON.stringify({ schemaVersion: 1, defaultFramework, frameworks: entries }, null, 2) + "\n");
+  JSON.stringify({ schemaVersion: 1, defaultFramework, frameworks: entries, experimental }, null, 2) + "\n");

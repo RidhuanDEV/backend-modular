@@ -4,6 +4,8 @@ Create a backend project with your preferred framework and database. The CLI cop
 
 Choose **Express, NestJS, Go, ASP.NET Core, FastAPI, Spring Boot, or Laravel**, with **PostgreSQL or MySQL**. Each generated project includes authentication, permissions, audit logging, notifications, uploads, and API documentation.
 
+**Experimental Rust pilot** · With a build from this branch, run `node dist/bin/index.js pilot-api --experimental --template rust --database postgresql --preset minimal` from the CLI directory. Choose `mysql` for MySQL. Rust 1.100.1 and a C toolchain are needed for builds. Pass `--no-install` to defer Cargo fetch. Supply DATABASE_URL privately and follow GETTING-STARTED.md. The Cargo package stays named modular-rust to preserve the lockfile. The public catalog is loopback-only. Auth, RBAC, feature flags and Docker generation are unavailable. Unsupported options fail before project creation.
+
 **Start here:** [Get the CLI](#get-the-cli) → [Create a project](#create-a-project) → [Run your application](#run-your-application).
 
 | Looking for… | Go to |

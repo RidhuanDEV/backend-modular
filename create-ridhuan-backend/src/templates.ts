@@ -17,7 +17,7 @@ export function objectRecord(value: unknown, description: string): Record<string
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(`Invalid ${description}`);
   return value as Record<string, unknown>;
 }
-export async function readManifest(source: string, id: TemplateId): Promise<TemplateManifest> {
+export async function readManifest(source: string, id: TemplateManifest["id"]): Promise<TemplateManifest> {
   const value: unknown = JSON.parse(await readFile(join(source, "template-manifest.json"), "utf8"));
   const manifest = objectRecord(value, "template manifest");
   const provenance = objectRecord(manifest.source, "template source");
@@ -35,7 +35,7 @@ export async function readManifest(source: string, id: TemplateId): Promise<Temp
       typeof provenance.repository !== "string" || typeof provenance.dirty !== "boolean" ||
       !(typeof provenance.commit === "string" && /^[a-f0-9]{40}$/.test(provenance.commit) || manifest.schemaVersion === 2 && provenance.commit === null && provenance.dirty === true)) throw new Error("Invalid template provenance");
   for (const [key, requirement] of Object.entries(requirements)) {
-    if (!["node", "go", "dotnet", "python", "uv", "java", "maven", "php", "composer", "phpExtensions"].includes(key) || (key === "phpExtensions" ? !Array.isArray(requirement) || requirement.some((item: unknown) => typeof item !== "string" || !/^[a-z][a-z0-9_]*$/.test(item)) : typeof requirement !== "string")) throw new Error("Invalid runtime requirement");
+    if (!["node", "rust", "go", "dotnet", "python", "uv", "java", "maven", "php", "composer", "phpExtensions"].includes(key) || (key === "phpExtensions" ? !Array.isArray(requirement) || requirement.some((item: unknown) => typeof item !== "string" || !/^[a-z][a-z0-9_]*$/.test(item)) : typeof requirement !== "string")) throw new Error("Invalid runtime requirement");
   }
   if (id === "springboot" && (requirements.java !== "25" || typeof requirements.maven !== "string" || !/^3\.9\.\d+$/.test(requirements.maven))) throw new Error("Invalid Java/Maven requirements");
   if (id === "laravel" && (typeof requirements.php !== "string" || typeof requirements.composer !== "string" || !Array.isArray(requirements.phpExtensions))) throw new Error("Invalid PHP/Composer requirements");
@@ -47,6 +47,7 @@ export async function readManifest(source: string, id: TemplateId): Promise<Temp
   return { schemaVersion: manifest.schemaVersion, databaseProviders, id, identity: manifest.identity,
     source: { repository: provenance.repository, commit: typeof provenance.commit === "string" ? provenance.commit : null, dirty: provenance.dirty },
     requirements: {
+      ...(typeof requirements.rust === "string" ? { rust: requirements.rust } : {}),
       ...(typeof requirements.java === "string" ? { java: requirements.java } : {}),
       ...(typeof requirements.maven === "string" ? { maven: requirements.maven } : {}),
       ...(typeof requirements.php === "string" ? { php: requirements.php } : {}),

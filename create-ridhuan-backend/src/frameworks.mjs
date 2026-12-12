@@ -3,6 +3,15 @@
 const providers = /** @type {const} */ (["postgresql", "mysql"]);
 const guides = /** @type {const} */ (["AGENTS.md", "CLAUDE.md", "docs/GUIDEBOOK.md"]);
 
+export const experimentalFrameworks = /** @type {const} */ ({
+  rust: {
+    id: "rust", label: "Rust Axum", source: "modular-rust", identity: "modular-rust",
+    providers, guides, defaultPort: 8080, aliases: [],
+    paths: [".gitattributes", ".gitignore", "Cargo.toml", "Cargo.lock", "build.rs", "LICENSE",
+      "README.md", "src", "migrations", "docs", "scripts/smoke.py", "template-features.json"],
+  },
+});
+
 export const frameworks = /** @type {const} */ ({
   "springboot": {
     id: "springboot", order: 5, aliases: ["spring", "java"],

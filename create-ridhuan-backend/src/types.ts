@@ -90,6 +90,7 @@ export interface ProjectAnswers {
   readonly goModulePath?: string;
 }
 export interface RuntimeRequirements {
+  readonly rust?: string;
   readonly java?: string;
   readonly maven?: string;
   readonly php?: string;
@@ -104,7 +105,7 @@ export interface RuntimeRequirements {
 export interface TemplateManifest {
   readonly schemaVersion: 1 | 2;
   readonly databaseProviders: readonly DatabaseProvider[];
-  readonly id: TemplateId;
+  readonly id: TemplateId | keyof typeof import("./frameworks.mjs").experimentalFrameworks;
   readonly source: { readonly repository: string; readonly commit: string | null; readonly dirty: boolean };
   readonly requirements: RuntimeRequirements;
   readonly identity: string;

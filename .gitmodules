@@ -23,3 +23,6 @@
 [submodule "modular-springboot"]
 	path = modular-springboot
 	url = https://github.com/RidhuanDEV/modular-springboot.git
+[submodule "modular-rust"]
+	path = modular-rust
+	url = https://github.com/RidhuanDEV/modular-rust.git

@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 2,
+  "id": "rust",
+  "databaseProviders": [
+    "postgresql",
+    "mysql"
+  ],
+  "source": {
+    "repository": "https://github.com/RidhuanDEV/modular-rust.git",
+    "commit": "6c53ec1f396a1e4b99655d5af3fb7b2d39b83f4f",
+    "dirty": false
+  },
+  "requirements": {
+    "rust": "1.100"
+  },
+  "identity": "modular-rust",
+  "files": {
+    "AGENTS.md": "cf002efcf0dd06346bcffb04b3dc6fc4322c8dada89924530ac52714c32715a4",
+    "CLAUDE.md": "c51ea7872e625ce2063942cebb4643f073392a94942bb9113e9e59e5210d610f",
+    "Cargo.lock": "b4b4aa23edb9907d9d6eee233b07dccc06c1a00d574bccb1deda095653eda1be",
+    "Cargo.toml": "2a93f23f035a5831691b4fd0343fd58689360474f975d4fde4c811a5a0d867eb",
+    "LICENSE": "ddfe898146ca7cb8acb2caf6f202b555e911cd4be97d76078f817687b8850fc4",
+    "README.md": "9ad079dd1bb14e06106d9dbe505586c07023d1f70da7f149aa89634872ac0a2e",
+    "build.rs": "9a929cd0994408a0c221a230650f1b2ca125a70fe34e2161eea4d472c60f437c",
+    "docs/ADR-001.md": "23fd8544a42d9f291d66e15be41fef3a50854f0530d75f79552636d16e76f759",
+    "docs/GUIDEBOOK.md": "f5dbdb96cc91a1b8ef6b422c6ab5cac21e49ddb2a39d407db8355fd8618d9c50",
+    "docs/openapi.json": "f1a1b0cbc9d288bad21517db914f9feef2d630717409293d5f2bc90b181fe9f9",
+    "gitattributes.template": "d60f352d0db1404c70afb4bb8b2ca3fd1c610572aa40720e8a0b7baa7885418c",
+    "gitignore.template": "095d7392cee42fe9248608027245cc78d23883f60b0b8f11ebb516f0582f0347",
+    "migrations/mysql/0001_catalog.sql": "8921ee56928242bf99f722b95dd7cbe62140d6995a5aa45aa82570b2a3b2c002",
+    "migrations/postgresql/0001_catalog.sql": "8921ee56928242bf99f722b95dd7cbe62140d6995a5aa45aa82570b2a3b2c002",
+    "scripts/smoke.py": "688f2b44991cff6957763922fe7259f1ee261a3eb720e97b5e0ed97be76bd8d4",
+    "src/lib.rs": "8feb9651f339a6ae9db9d032f3f6727e32b3f56c4e33603c545dbdb3240ed056",
+    "src/main.rs": "0fc4f8ab46db47e186ed6896b68c910331e438e3f466a76d4f3479aa0c3cd1b4",
+    "src/store.rs": "aa88b340427c55f8d51c3373c74d5b382ccb273e33064ea28d2427cb720eda21",
+    "template-features.json": "6131d72a53454e55b0ae10150f57c9ecba8b75987762e1fcfc1f2e5fa345b85f"
+  }
+}

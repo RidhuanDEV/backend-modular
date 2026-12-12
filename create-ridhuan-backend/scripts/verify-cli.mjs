@@ -168,7 +168,7 @@ try {
   const catalog = JSON.parse(await readFile(join(installed, "dist/framework-manifest.json"), "utf8"));
   assert.equal(catalog.schemaVersion, 1);
   assert.deepEqual(catalog.frameworks.map(entry => entry.id).sort(), [...frameworkIds].sort());
-  for (const entry of catalog.frameworks) {
+  for (const entry of [...catalog.frameworks, ...catalog.experimental]) {
     const snapshot = await readFile(join(installed, "templates", entry.id, "template-manifest.json"));
     assert.equal(entry.manifestSha256, createHash("sha256").update(snapshot).digest("hex"));
   }
@@ -214,7 +214,7 @@ try {
   for (const file of ["package.json", "README.md", "LICENSE"])
     checkPrivateValues(await readFile(join(installed, file), "utf8"));
   let snapshotFiles = 0;
-  for (const id of frameworkIds) {
+  for (const id of [...frameworkIds, ...catalog.experimental.map(item => item.id)]) {
     const template = join(installed, "templates", id);
     const manifest = JSON.parse(
       await readFile(join(template, "template-manifest.json"), "utf8"),
@@ -271,6 +271,40 @@ try {
     scratch,
     "node_modules/create-ridhuan-backend/dist/bin/index.js",
   );
+  assert.deepEqual(catalog.experimental.map(item => item.id), ["rust"]);
+  const [rust] = catalog.experimental;
+  assert.deepEqual(rust.providers, ["postgresql", "mysql"]);
+  assert.deepEqual(rust.presets, ["minimal"]);
+  assert.deepEqual(rust.features, []);
+  for (const database of rust.providers) {
+    const name = "pilot-" + database;
+    const args = [executable, name, "--experimental", "--template", "rust", "--database", database, "--no-install"];
+    run(process.execPath, args);
+    const project = join(scratch, name);
+    const meta = JSON.parse(await readFile(join(project, "backend-template.json"), "utf8"));
+    assert.equal(meta.databaseProvider, database);
+    assert.equal(meta.experimental, true);
+    assert.deepEqual(meta.features, []);
+    assert.deepEqual(meta.source, rust.source);
+    for (const file of [...rust.guides, "Cargo.lock", ".gitignore", ".gitattributes", "docs/openapi.json",
+      "src/store.rs", "scripts/smoke.py", "migrations/" + database + "/0001_catalog.sql"]) {
+      assert(existsSync(join(project, file)), file);
+    }
+    assert((await readFile(join(project, "GETTING-STARTED.md"), "utf8")).includes("DB_PROVIDER=" + database));
+    await writeFile(join(project, "README.md"), "preserve edits");
+    run(process.execPath, args, scratch, 1);
+    assert.equal(await readFile(join(project, "README.md"), "utf8"), "preserve edits");
+  }
+  for (const flags of [
+    ["--features", "auth"], ["--preset", "full"], ["--preset", "auth-rbac"],
+    ["--database", "sqlite"], ["--redis"], ["--mode", "docker"],
+    ["--preset", "full", "--preset", "minimal"],
+  ]) {
+    run(process.execPath, [executable, "unsupported-rust", "--experimental", "--template", "rust", ...flags], scratch, 1);
+    assert(!existsSync(join(scratch, "unsupported-rust")));
+  }
+  run(process.execPath, [executable, "opt-in-required", "--template", "rust", "--yes", "--no-install"], scratch, 1);
+  assert(!existsSync(join(scratch, "opt-in-required")));
   for (const database of ["postgresql", "mysql"]) {
     for (const [option, maximum] of [
       ["--db-user", database === "mysql" ? 32 : 63],
