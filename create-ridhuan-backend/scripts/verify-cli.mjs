@@ -1,9 +1,12 @@
 import { frameworkIds, frameworkList, frameworks } from "../src/frameworks.mjs";
 import assert from "node:assert/strict";
+import { qualityPlan, digest } from "./quality-matrix.mjs";
 import { verifyDeployments } from "./verify-deployments.mjs";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import {
+  appendFile,
+  copyFile,
   mkdtemp,
   readFile,
   writeFile,
@@ -413,6 +416,16 @@ try {
       unchanged,
     );
   }
+  const plan = qualityPlan(catalog);
+  const verified = new Set();
+  function record(project, marker) {
+    assert(project, "Unexpected generated project");
+    assert.equal(marker.template, project.backend);
+    assert.equal(marker.databaseProvider, project.database);
+    assert.deepEqual(marker.features, project.features);
+    assert(!verified.has(project));
+    verified.add(project);
+  }
   const fixtures = frameworkList.flatMap(({id, fixture, defaultPort, providers}) =>
     providers.map(database => [id, database === "mysql" ? fixture + "-mysql" : fixture, defaultPort, database]),
   );
@@ -510,6 +523,7 @@ try {
         );
     assert(!files.includes("node_modules"));
     await verifyAgentGuides(project, id);
+    record(plan.find(row => row.backend === id && row.database === database && row.profile === "full"), marker);
     assert(
       !files.includes("template-manifest.json"),
       `${id}/${database}: stale template-manifest.json must not remain in generated project`,
@@ -1071,22 +1085,34 @@ try {
       "@feature:",
     ),
   );
-  let guideCount = 0;
-  for (const { id, providers, guideCase: { selection, retained, removed } } of frameworkList) {
-    for (const database of providers) {
-      const profiles = [["minimal", ["--preset", "minimal"]], ["limited", selection]];
-      if (!selection.includes("auth-rbac")) profiles.push(["auth-rbac", ["--preset", "auth-rbac"]]);
-      for (const [profile, flags] of profiles) {
-        guideCount++;
-        const name = `guide-${id}-${database}-${profile}`;
-        run(process.execPath, [executable, name, "--template", id, "--database", database, ...flags, "--yes", "--no-install"]);
-        const map = await verifyAgentGuides(join(scratch, name), id);
-        assert(!map.includes(removed), `${name}: disabled feature is still documented`);
-        assert.equal(map.includes(retained), profile === "limited", `${name}: selected feature guidance is incorrect`);
-      }
-    }
+  for (const row of plan) {
+    const { backend: id, database, profile, flags } = row;
+    if (profile === "full") continue;
+    const { retained, removed } = frameworks[id].guideCase;
+    const name = `guide-${id}-${database}-${profile}`;
+    run(process.execPath, [executable, name, "--template", id, "--database", database, ...flags, "--yes", "--no-install"]);
+    const map = await verifyAgentGuides(join(scratch, name), id);
+    assert(!map.includes(removed), `${name}: disabled feature is still documented`);
+    assert.equal(map.includes(retained), profile === "limited", `${name}: selected feature guidance is incorrect`);
+    record(row, JSON.parse(await readFile(join(scratch, name, "backend-template.json"), "utf8")));
   }
-  console.log("Guidebook, AGENTS.md and CLAUDE.md passed for " + (fixtures.length + guideCount) + " scaffolds");
+  assert.equal(verified.size, plan.length);
+  console.log("Guidebook, AGENTS.md and CLAUDE.md passed for " + verified.size + " scaffolds");
+  if (process.env.RECORD_QUALITY === "true") {
+    assert(pack && process.env.GITHUB_SHA && process.env.GITHUB_STEP_SUMMARY);
+    const { version } = JSON.parse(await readFile(join(installed, "package.json"), "utf8"));
+    const integrity = digest(await readFile(tarball));
+    const report = { version, commit: process.env.GITHUB_SHA, integrity, attempt: process.env.GITHUB_RUN_ATTEMPT,
+      cases: plan.map(row => ({ ...row, scaffold: "PASS", runtime: "NOT_RUN" })) };
+    await writeFile(join(root, "quality.json"), JSON.stringify(report, null, 2) + "\n", { flag: "wx" });
+    await copyFile(tarball, join(root, pack.filename));
+    await appendFile(process.env.GITHUB_STEP_SUMMARY, [
+      "## Generated projects", "", report.commit, "", integrity, "",
+      "| Backend | Database | Profile | Scaffold and guides | Runtime in this job |",
+      "| --- | --- | --- | --- | --- |",
+      ...report.cases.map(row => `| ${row.backend} | ${row.database} | ${row.profile} | PASS | NOT_RUN |`), "",
+    ].join("\n"));
+  }
   console.log("Dynamic composable feature pruning E2E checks passed across all " + frameworkIds.length + " templates");
   if (keep) console.log(`Consumer fixture: ${scratch}`);
 } finally {

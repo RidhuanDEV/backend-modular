@@ -17,6 +17,7 @@ A typed backend starter for teams building a new API with **PostgreSQL or MySQL*
 - Local or S3-compatible file storage with validation and explicit cleanup.
 - Optional Redis caching and shared rate limiting.
 - Separate provider migration histories, explicit seeding, health probes, and API docs.
+- Migrations allow 10 seconds for Hikari connection acquisition during startup. The API, seed and worker retain 2 seconds. Set `SPRING_DATASOURCE_HIKARI_CONNECTIONTIMEOUT` to override the pool budget in milliseconds. This does not set a SQL execution deadline. Check database availability and handshake latency before increasing it.
 - Docker Compose and tests against real PostgreSQL/MySQL databases.
 
 ## Requirements

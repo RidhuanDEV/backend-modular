@@ -64,6 +64,14 @@ import org.springframework.web.method.HandlerMethod;
 import tools.jackson.databind.json.JsonMapper;
 
 class CoreTest {
+  @Test
+  void onlyMigrationGetsAnExtendedJdbcLoginBudget() {
+    assertEquals(10_000, BackendApplication.connectionTimeoutMs("migrate"));
+    for (String mode : List.of("http", "email-worker", "seed", "other")) {
+      assertEquals(2_000, BackendApplication.connectionTimeoutMs(mode));
+    }
+  }
+
   @TempDir Path temp;
 
   private Settings settings(Map<String, String> overrides) {

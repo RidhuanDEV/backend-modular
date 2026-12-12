@@ -17,7 +17,7 @@ spring:
     password: ${DB_PASSWORD:}
     hikari:
       maximum-pool-size: 16
-      connection-timeout: 2000
+      connection-timeout: ${app.jdbc-acquire-timeout-ms:2000}
       initialization-fail-timeout: 1
   jpa:
     open-in-view: false

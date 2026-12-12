@@ -10,6 +10,10 @@ import org.springframework.core.env.MapPropertySource;
 
 @SpringBootApplication
 public class BackendApplication {
+  static int connectionTimeoutMs(String mode) {
+    return "migrate".equals(mode) ? 10_000 : 2_000;
+  }
+
   public static void main(String[] args) throws Exception {
     TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
     if (OfflineCommands.run(args)) return;
@@ -29,6 +33,8 @@ public class BackendApplication {
     String mode = OfflineCommands.mode(args);
     application.setDefaultProperties(
         Map.of(
+            "app.jdbc-acquire-timeout-ms",
+            connectionTimeoutMs(mode),
             "spring.main.web-application-type",
             mode.equals("http") ? "servlet" : "none",
             "spring.jpa.hibernate.ddl-auto",

@@ -20,7 +20,7 @@ export const frameworks = /** @type {const} */ ({
     label: "Spring Boot Java", hint: "Spring MVC, JPA, Flyway, JWT, RBAC",
     defaultPort: 8080, containerPort: 8080, dbPort: 5432, redisPort: 6379, storagePort: 9000,
     storageHost: "minio:9000", storageProfile: "s3", composeFile: "compose.yaml",
-    install: { command: "mvnw", args: ["-B", "-DskipTests", "dependency:go-offline"] },
+    install: { command: "mvnw", args: ["-B", "-DskipTests", "dependency:go-offline", "spotless:apply"] },
     composeStage: "spring-compose",
     fixture: "custom-java",
     guideCase: {
