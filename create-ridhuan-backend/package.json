@@ -51,7 +51,7 @@
   },
   "scripts": {
     "prepare:templates": "node ./scripts/prepare-templates.mjs",
-    "build": "node scripts/clean-build.mjs && tsc",
+    "build": "node scripts/clean-build.mjs && tsc && node scripts/build-framework-manifest.mjs",
     "prepack": "npm run prepare:templates && npm run build",
     "test": "node ./scripts/verify-cli.mjs",
     "test:consumer": "node scripts/verify-consumer.mjs",

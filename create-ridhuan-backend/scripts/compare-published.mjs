@@ -1,3 +1,4 @@
+import { frameworkIds } from "../src/frameworks.mjs";
 // Compares the create-ridhuan-backend release on npm with this checkout.
 //
 //   node scripts/compare-published.mjs [--version 1.7.0] [--local-tarball path.tgz]
@@ -35,15 +36,7 @@ const version = option("--version") ?? pkg.version;
 const onlyTemplate = option("--template");
 const onlyDatabase = option("--database");
 const keep = argv.includes("--keep");
-const templates = [
-  "express-typescript",
-  "nestjs",
-  "golang",
-  "dotnet",
-  "fastapi",
-  "springboot",
-  "laravel",
-].filter((id) => !onlyTemplate || id === onlyTemplate);
+const templates = frameworkIds.filter((id) => !onlyTemplate || id === onlyTemplate);
 const databases = ["postgresql", "mysql"].filter(
   (db) => !onlyDatabase || db === onlyDatabase,
 );

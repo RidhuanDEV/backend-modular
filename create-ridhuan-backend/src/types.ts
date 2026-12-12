@@ -1,4 +1,4 @@
-export type TemplateId = "express-typescript" | "nestjs" | "golang" | "dotnet" | "fastapi" | "springboot" | "laravel";
+export type TemplateId = keyof typeof import("./frameworks.mjs").frameworks;
 export type DatabaseProvider = "postgresql" | "mysql";
 export type UploadStorageType = "local" | "s3";
 export type SetupMode = "manual" | "docker";

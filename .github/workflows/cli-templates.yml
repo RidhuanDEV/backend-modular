@@ -62,6 +62,9 @@ defaults:
     working-directory: create-ridhuan-backend
 jobs:
   package:
+    outputs:
+      consumer: ${{ steps.catalog.outputs.consumer }}
+      compose: ${{ steps.catalog.outputs.compose }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -78,6 +81,19 @@ jobs:
       - name: Verify bundled templates match submodules
         run: test -z "$(git status --porcelain -- templates/)" || (echo "Bundled templates drifted from submodules; run npm run prepare:templates." && git status --short -- templates/ && exit 1)
       - run: npm run build
+      - run: node --test scripts/test-framework-catalog.mjs
+      - name: Generate consumer and Compose matrices
+        id: catalog
+        env:
+          VERIFICATION: ${{ inputs.verification || 'full' }}
+        run: |
+          node --input-type=module -e '
+            import { frameworks } from "./src/frameworks.mjs";
+            import { ciMatrices } from "./scripts/framework-catalog.mjs";
+            for (const [key, value] of Object.entries(ciMatrices(frameworks, process.env.VERIFICATION))) {
+              console.log(key + "=" + JSON.stringify(value));
+            }
+          ' >> "$GITHUB_OUTPUT"
       - run: npm run test:hardening:runner
       - run: node --test scripts/test-spring-scenario-selection.mjs
       - run: npm test
@@ -94,10 +110,7 @@ jobs:
     strategy:
       fail-fast: false
       max-parallel: 2
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-        template: [express-typescript, nestjs, golang, dotnet, fastapi, springboot, laravel]
-        database: [postgresql, mysql]
+      matrix: ${{ fromJSON(needs.package.outputs.consumer) }}
     runs-on: ${{ matrix.os }}
     env:
       CLI_RUNTIME_TEST: ${{ matrix.os == 'ubuntu-latest' && 'true' || 'false' }}
@@ -233,9 +246,7 @@ jobs:
       fail-fast: false
       # Each matrix job has its own runner; cap concurrency without sharing RAM.
       max-parallel: 3
-      matrix:
-        template: ${{ fromJSON(inputs.verification == 'spring-compose' && '["springboot"]' || inputs.verification == 'laravel-compose' && '["laravel"]' || inputs.verification == 'nestjs-compose' && '["nestjs"]' || '["express-typescript","nestjs","golang","dotnet","fastapi","springboot","laravel"]') }}
-        database: [postgresql, mysql]
+      matrix: ${{ fromJSON(needs.package.outputs.compose) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -1,5 +1,7 @@
+import { frameworks as descriptors } from "../src/frameworks.mjs";
+import { validateCatalog, validateFeaturePaths } from "./framework-catalog.mjs";
 import { execFileSync } from "node:child_process";
-import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { resolve, join, sep } from "node:path";
 
@@ -9,185 +11,7 @@ const allowedDirty = process.argv.includes("--allow-dirty");
 const only = process.argv.includes("--only")
   ? process.argv[process.argv.indexOf("--only") + 1]
   : undefined;
-const descriptors = {
-  springboot: { source: "modular-springboot", identity: "com.example.backend", paths: [".gitattributes", ".dockerignore", ".env.example", ".gitignore", "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "SECURITY.md", "LICENSE", "README.md", "DEPENDENCIES.md", "pom.xml", "mvnw", "mvnw.cmd", ".mvn/wrapper", "Dockerfile", "compose.yaml", "compose.override.yaml.example", "src", "contracts", "docs", "scripts"] },
-  laravel: { source: "modular-laravel", identity: "modular-laravel", paths: [".gitattributes", ".dockerignore", ".env.example", ".gitignore", "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "SECURITY.md", "LICENSE", "README.md", "DEPENDENCIES.md", "composer.json", "composer.lock", "package.json", "package-lock.json", ".prettierrc.json", ".prettierignore",
-      "artisan", "app", "bootstrap/app.php", "bootstrap/providers.php", "bootstrap/cache/.gitignore", "config", "database", "routes", "public/index.php", "public/.htaccess", "resources/views", "stubs", "storage/.gitignore", "Dockerfile", "compose.yaml", "compose.override.yaml.example", "contracts", "docs", "scripts", "tests", "phpunit.xml", "phpstan.neon", "pint.json"] },
-  "express-typescript": {
-    source: "modular-express-typescript-starter-postgre",
-    identity: "backend",
-    paths: [
-      ".gitattributes",
-      ".dockerignore",
-      ".env.example",
-      ".gitignore",
-      ".prettierignore",
-      ".prettierrc.json",
-      "AGENTS.md",
-      "CLAUDE.md",
-      "CONTRIBUTING.md",
-      "SECURITY.md",
-      "LICENSE",
-      "Dockerfile",
-      "docker-compose.yml",
-      "docker-compose.override.yml",
-      "package.json",
-      "package-lock.json",
-      "prisma.config.ts",
-      "tsconfig.json",
-      "eslint.config.js",
-      "postman/api.collection.json",
-      "README.md",
-      "DEVELOPER-GUIDE.md",
-      "docs",
-      "src",
-      "prisma",
-      "tests",
-      "scripts/minio.Dockerfile",
-      "scripts/init-bucket.sh",
-      "scripts/mysql-entrypoint.sh",
-      "scripts/mysql-init-user.sh",
-      "scripts/postgres-init-app-role.sh",
-      "scripts/otel-collector.yaml",
-    ],
-  },
-  nestjs: {
-    source: "nestjs",
-    identity: "modular-nestjs",
-    paths: [
-      ".gitattributes",
-      ".dockerignore",
-      ".env.example",
-      ".gitignore",
-      ".prettierignore",
-      ".prettierrc.json",
-      "AGENTS.md",
-      "CLAUDE.md",
-      "CONTRIBUTING.md",
-      "SECURITY.md",
-      "Dockerfile",
-      "LICENSE",
-      "README.md",
-      "compose.override.yaml.example",
-      "compose.yaml",
-      "contracts",
-      "docs",
-      "scripts",
-      "nest-cli.json",
-      "package.json",
-      "package-lock.json",
-      "prisma.config.ts",
-      "prisma",
-      "src",
-      "tsconfig.build.json",
-      "tsconfig.json",
-      "tsconfig.test.json",
-    ],
-  },
-  golang: {
-    source: "modular-golang",
-    paths: [
-      ".gitattributes",
-      ".dockerignore",
-      ".env.example",
-      ".gitignore",
-      "AGENTS.md",
-      "CLAUDE.md",
-      "LICENSE",
-      "compose.override.yaml.example",
-      "compose.yaml",
-      "CONTRIBUTING.md",
-      "Dockerfile",
-      "go.mod",
-      "go.sum",
-      "Makefile",
-      "README.md",
-      "SECURITY.md",
-      "sqlc.yaml",
-      "CHANGELOG.md",
-      "contracts",
-      "docs",
-      "internal",
-      "scripts",
-      "cmd/api",
-      "cmd/migrate",
-      "cmd/seed",
-      "cmd/cleanup-uploads",
-      "cmd/initproject",
-      "cmd/worker",
-      "cmd/generate-db-instrumentation",
-    ],
-  },
-  dotnet: {
-    source: "modular-NET",
-    identity: "ModularBackend",
-    paths: [
-      ".template.config",
-      "contracts",
-      "docs",
-      "scripts",
-      "src",
-      "tests",
-      "tools",
-      "templates",
-      ".dockerignore",
-      ".editorconfig",
-      ".csharpierrc.json",
-      ".csharpierignore",
-      ".env.example",
-      ".gitattributes",
-      ".gitignore",
-      "AGENTS.md",
-      "CLAUDE.md",
-      "CHANGELOG.md",
-      "compose.override.yaml.example",
-      "compose.yaml",
-      "CONTRIBUTING.md",
-      "DEPENDENCIES.md",
-      "Directory.Build.props",
-      "Directory.Packages.props",
-      "Dockerfile",
-      "dotnet-tools.json",
-      "global.json",
-      "LICENSE",
-      "ModularBackend.slnx",
-      "NuGet.Config",
-      "README.id.md",
-      "README.md",
-      "SECURITY.md",
-    ],
-  },
-  fastapi: {
-    source: "modular-fastapi",
-    identity: "modular-fastapi",
-    paths: [
-      ".gitattributes",
-      ".dockerignore",
-      ".env.example",
-      ".gitignore",
-      "AGENTS.md",
-      "CLAUDE.md",
-      "CONTRIBUTING.md",
-      "SECURITY.md",
-      "LICENSE",
-      "README.md",
-      "DEPENDENCIES.md",
-      "pyproject.toml",
-      "uv.lock",
-      ".python-version",
-      "alembic.ini",
-      "Dockerfile",
-      "compose.yaml",
-      "compose.override.yaml.example",
-      "migrations",
-      "src",
-      "tests",
-      "scripts",
-      "contracts",
-      "docs",
-    ],
-  },
-};
+validateCatalog(descriptors);
 if (only && !Object.hasOwn(descriptors, only))
   throw new Error("Unknown template selection");
 const git = (source, ...args) =>
@@ -201,6 +25,7 @@ const unsafe =
 for (const [id, descriptor] of Object.entries(descriptors)) {
   if (only && only !== id) continue;
   const source = resolve(root, "..", descriptor.source);
+  if (await realpath(source) !== source) throw new Error(id + ": linked source directory");
   const dirty = git(source, "status", "--porcelain").length > 0;
   let commit = null;
   try {
@@ -238,13 +63,7 @@ for (const [id, descriptor] of Object.entries(descriptors)) {
     throw new Error("Invalid snapshot path");
   await rm(target, { recursive: true, force: true });
   const selected = new Set();
-  for (const path of [
-    ...descriptor.paths,
-    ".env.mysql.example",
-    id === "express-typescript"
-      ? "docker-compose.mysql.yml"
-      : "compose.mysql.yaml",
-  ]) {
+  for (const path of [...descriptor.paths, ...descriptor.guides]) {
     const matching = [...tracked].filter(
       (file) => file === path || file.startsWith(path + "/"),
     );
@@ -252,15 +71,13 @@ for (const [id, descriptor] of Object.entries(descriptors)) {
       throw new Error(`${id}: required snapshot path absent: ${path}`);
     for (const file of matching) if (!unsafe.test(file)) selected.add(file);
   }
-  // Include optional dynamic feature manifest when present in the submodule.
-  if (tracked.has("template-features.json")) {
-    selected.add("template-features.json");
-  }
   for (const file of [...selected].sort()) {
     // A live nested .gitattributes would re-encode snapshot files on checkout and break their LF checksums.
     const output = file.replace(/(^|\/)\.(gitignore|gitattributes)$/, "$1$2.template");
+    const input = join(source, file);
+    if (await realpath(input) !== input) throw new Error(id + ": linked snapshot input " + file);
     await mkdir(join(target, output, ".."), { recursive: true });
-    const bytes = await readFile(join(source, file));
+    const bytes = await readFile(input);
     let normalized = bytes;
     if (!bytes.includes(0)) {
       try {
@@ -274,7 +91,7 @@ for (const [id, descriptor] of Object.entries(descriptors)) {
       }
     }
     await writeFile(join(target, output), normalized);
-    if (selected.has("template-features.json") && !bytes.includes(0)) {
+    if (!bytes.includes(0)) {
       const text = normalized.toString("utf8");
       if (text.includes("@feature:")) {
         const stack = [];
@@ -303,11 +120,12 @@ for (const [id, descriptor] of Object.entries(descriptors)) {
       }
     }
   }
-  if (selected.has("template-features.json")) {
+  {
     const manifestJson = JSON.parse(await readFile(join(target, "template-features.json"), "utf8"));
     if (manifestJson.schemaVersion !== 1 || !manifestJson.features || typeof manifestJson.features !== "object") {
       throw new Error(`${id}: invalid template-features.json schema`);
     }
+    validateFeaturePaths(descriptor, manifestJson.features, [...selected]);
   }
   // Compose bind-mounts missing host files as empty directories, which breaks container
   // startup at runtime; fail here instead when a referenced script is not in the snapshot.
@@ -377,7 +195,7 @@ for (const [id, descriptor] of Object.entries(descriptors)) {
       {
         schemaVersion: 2,
         id,
-        databaseProviders: ["postgresql", "mysql"],
+        databaseProviders: descriptor.providers,
         source: {
           repository: git(
             root,

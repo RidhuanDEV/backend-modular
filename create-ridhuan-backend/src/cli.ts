@@ -24,13 +24,9 @@ import {
   resolveFeatures,
 } from "./features.js";
 import { applyFeaturePruning } from "./scaffold/prune.js";
-import { scaffoldExpress } from "./scaffold/express.js";
-import { scaffoldNestjs } from "./scaffold/nestjs.js";
-import { scaffoldGolang } from "./scaffold/golang.js";
-import { scaffoldDotnet } from "./scaffold/dotnet.js";
-import { scaffoldSpringboot, defaultJavaPackage, validateJavaPackage } from "./scaffold/springboot.js";
-import { scaffoldLaravel } from "./scaffold/laravel.js";
-import { scaffoldFastapi } from "./scaffold/fastapi.js";
+import { defaultFramework } from "./frameworks.mjs";
+import { scaffoldAdapters } from "./scaffold/adapters.js";
+import { defaultJavaPackage, validateJavaPackage } from "./scaffold/springboot.js";
 import { objectRecord, readManifest, templateRegistry } from "./templates.js";
 import { command, preflight, installDependencies } from "./process.js";
 import { gettingStarted, nextSteps } from "./instructions.js";
@@ -152,7 +148,7 @@ export async function runCli(): Promise<void> {
   const template: TemplateId =
     args.template ??
     (automatic
-      ? "express-typescript"
+      ? defaultFramework
       : await selectPrompt(
           "Backend framework",
           Object.values(templateRegistry).map((item) => ({
@@ -165,16 +161,20 @@ export async function runCli(): Promise<void> {
   const source = join(root, "templates", template);
   const manifest = await readManifest(source, template);
   const featureManifest = await readFeatureManifest(source);
+  const providers = manifest.databaseProviders.filter(db => descriptor.providers.includes(db));
+  const preferred = providers[0];
+  if (!preferred) throw new Error("No compatible database provider for " + descriptor.label);
   const databaseProvider: DatabaseProvider =
     args.database ??
     (automatic
-      ? "postgresql"
-      : await selectPrompt<DatabaseProvider>("Database engine", [
-          { label: "PostgreSQL", value: "postgresql", hint: "Default" },
-          { label: "MySQL 8.4 LTS", value: "mysql" },
-        ]));
+      ? preferred
+      : await selectPrompt<DatabaseProvider>("Database engine", providers.map(value => ({
+          label: value === "mysql" ? "MySQL 8.4 LTS" : "PostgreSQL",
+          value,
+          ...(value === preferred ? { hint: "Default" } : {}),
+        }))));
   const databaseLabel = databaseProvider === "mysql" ? "MySQL" : "PostgreSQL";
-  if (!manifest.databaseProviders.includes(databaseProvider))
+  if (!providers.includes(databaseProvider))
     throw new Error(
       `${descriptor.label} snapshot does not support ${databaseProvider}.`,
     );
@@ -469,15 +469,7 @@ export async function runCli(): Promise<void> {
   process.stdout.write(
     `Creating ${projectName}; package ${answers.packageName}; namespace ${answers.namespace}\n`,
   );
-  const scaffold = {
-    "express-typescript": scaffoldExpress,
-    nestjs: scaffoldNestjs,
-    golang: scaffoldGolang,
-    dotnet: scaffoldDotnet,
-    fastapi: scaffoldFastapi,
-    springboot: scaffoldSpringboot,
-    laravel: scaffoldLaravel,
-  }[template];
+  const scaffold = scaffoldAdapters[template];
   emptyTarget(targetDirectory);
   await scaffold(source, answers);
   let lockfilePruned = false;

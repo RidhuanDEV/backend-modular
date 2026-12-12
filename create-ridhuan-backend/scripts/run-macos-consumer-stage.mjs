@@ -1,11 +1,12 @@
+import {frameworks} from "../src/frameworks.mjs";
 import {mkdtemp, writeFile, readFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join, resolve} from "node:path";
 import {collectProcessCase} from "./hardening-process.mjs";
 
 const root=resolve(import.meta.dirname,"..");
-const cases=["springboot","laravel","fastapi"].flatMap(template=>
-  ["postgresql","mysql"].map(database=>({
+const cases=Object.values(frameworks).filter(item=>item.macos).flatMap(({id:template,providers})=>
+  providers.map(database=>({
     id:`${template}-${database}`, executable:process.execPath,
     args:["scripts/verify-consumer.mjs",template,database], cwd:root,
     timeoutMs:45*60*1000

@@ -1,26 +1,11 @@
+import { frameworks } from "./frameworks.mjs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { DatabaseProvider, TemplateDescriptor, TemplateId, TemplateManifest, ProjectAnswers } from "./types.js";
 
-export const templateRegistry = {
-  springboot: { id: "springboot", label: "Spring Boot Java", hint: "Spring MVC, JPA, Flyway, JWT, RBAC", defaultPort: 8080, containerPort: 8080, dbPort: 5432, redisPort: 6379, storagePort: 9000, storageHost: "minio:9000", storageProfile: "s3", composeFile: "compose.yaml", install: { command: "mvnw", args: ["-B", "-DskipTests", "dependency:go-offline"] } },
-  laravel: { id: "laravel", label: "Laravel PHP", hint: "Eloquent, native migrations, JWT, RBAC", defaultPort: 8000, containerPort: 8080, dbPort: 5432, redisPort: 6379, storagePort: 9000, storageHost: "minio:9000", storageProfile: "s3", composeFile: "compose.yaml", httpService: "web", applicationService: "app", workerService: "worker", install: { command: "composer", args: ["install", "--no-interaction", "--prefer-dist"] } },
-  "express-typescript": { id: "express-typescript", label: "Express TypeScript", hint: "Prisma, Zod, JWT, RBAC",
-    defaultPort: 3000, containerPort: 3000, dbPort: 5432, redisPort: 6379, storagePort: 9000,
-    storageHost: "minio:9000", storageProfile: "minio", composeFile: "docker-compose.yml", install: { command: "npm", args: ["ci"] } },
-  nestjs: { id: "nestjs", label: "NestJS", hint: "Prisma, class-validator, JWT, RBAC",
-    defaultPort: 3000, containerPort: 3000, dbPort: 5432, redisPort: 6379, storagePort: 9000,
-    storageHost: "minio:9000", storageProfile: "s3", composeFile: "compose.yaml", install: { command: "npm", args: ["ci"] } },
-  golang: { id: "golang", label: "Golang", hint: "Chi, Huma, sqlc, Goose",
-    defaultPort: 8080, containerPort: 8080, dbPort: 5432, redisPort: 6379, storagePort: 9000,
-    storageHost: "minio:9000", storageProfile: "minio", composeFile: "compose.yaml", install: { command: "go", args: ["mod", "download"] } },
-  dotnet: { id: "dotnet", label: "ASP.NET Core", hint: "EF Core, Npgsql, JWT, RBAC",
-    defaultPort: 5080, containerPort: 8080, dbPort: 55432, redisPort: 56379, storagePort: 19000,
-    storageHost: "s3mock:9090", storageProfile: "s3", composeFile: "compose.yaml", install: { command: "dotnet", args: ["restore", "--locked-mode"] } },
-  fastapi: { id: "fastapi", label: "FastAPI", hint: "Pydantic, SQLAlchemy, Alembic, JWT, RBAC",
-    defaultPort: 8000, containerPort: 8000, dbPort: 5432, redisPort: 6379, storagePort: 9000,
-    storageHost: "minio:9000", storageProfile: "s3", composeFile: "compose.yaml", install: { command: "uv", args: ["sync", "--locked"] } },
-} as const satisfies Record<TemplateId, TemplateDescriptor>;
+export const templateRegistry = frameworks satisfies {
+  [Id in TemplateId]: TemplateDescriptor & { readonly id: Id };
+};
 
 export function usesLocalStorage(answers: Pick<ProjectAnswers, "templateId" | "uploadStorage" | "s3DockerEndpoint">): boolean {
   const endpoint = new URL(answers.s3DockerEndpoint);

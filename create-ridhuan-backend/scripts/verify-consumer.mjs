@@ -1,3 +1,4 @@
+import { frameworks } from "../src/frameworks.mjs";
 import { mkdtemp, writeFile, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve, join, sep } from "node:path";
@@ -5,13 +6,13 @@ import { verifyManual } from "./verify-manual.mjs";
 import { command } from "../dist/process.js";
 
 const id = process.argv[2];
-if (id === "springboot" || id === "laravel") {
+if (!Object.hasOwn(frameworks, id)) throw new Error("Supply a template ID");
+if (frameworks[id].nativeRunner) {
   const native = command(process.execPath, ["scripts/verify-" + id + "-consumer.mjs", ...process.argv.slice(3)], resolve(import.meta.dirname, ".."), true);
   process.exit(native.status ?? 1);
 }
-if (!["express-typescript", "nestjs", "golang", "dotnet", "fastapi"].includes(id)) throw new Error("Supply a template ID");
 const database = process.argv[3] ?? "postgresql";
-if (!["postgresql", "mysql"].includes(database)) throw new Error("Supply postgresql or mysql");
+if (!frameworks[id].providers.includes(database)) throw new Error("Supply postgresql or mysql");
 const root = resolve(import.meta.dirname, "..");
 const scratch = await mkdtemp(join(tmpdir(), `ridhuan ${id} consumer-`));
 const name = id === "dotnet" ? "Verified.Api" : "verified-api";

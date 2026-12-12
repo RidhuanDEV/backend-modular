@@ -1,3 +1,4 @@
+import { frameworkIds, frameworkList, frameworks } from "../src/frameworks.mjs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -84,6 +85,11 @@ async function verifyAgentGuides(project, id) {
   return map;
 }
 try {
+  for (const { id, aliases } of frameworkList) {
+    for (const alias of [id, ...aliases]) assert.equal(parseCliArgs(["-t", alias]).template, id);
+  }
+  for (const name of ["constructor", "__proto__", "toString"])
+    assert.throws(() => parseCliArgs(["-t", name]), /Unknown template/);
   const asset = process.env.CLI_TARBALL;
   const pack = asset
     ? undefined
@@ -97,6 +103,7 @@ try {
   if (pack) {
     const paths = pack.files.map((file) => file.path);
     assert(paths.includes("dist/bin/index.js"));
+    assert(paths.includes("dist/framework-manifest.json"));
     assert(
       !paths.some((path) =>
         /(^|\/)(?:\.env|node_modules|\.git|obj|\.venv|__pycache__)(\/|$)/.test(
@@ -104,15 +111,7 @@ try {
         ),
       ),
     );
-    for (const id of [
-      "express-typescript",
-      "nestjs",
-      "golang",
-      "dotnet",
-      "fastapi",
-    "springboot",
-    "laravel",
-    ])
+    for (const id of frameworkIds)
       for (const file of [
         "gitignore.template",
         "LICENSE",
@@ -139,16 +138,15 @@ try {
     tarball,
   ]);
   const installed = join(scratch, "node_modules/create-ridhuan-backend");
+  const catalog = JSON.parse(await readFile(join(installed, "dist/framework-manifest.json"), "utf8"));
+  assert.equal(catalog.schemaVersion, 1);
+  assert.deepEqual(catalog.frameworks.map(entry => entry.id).sort(), [...frameworkIds].sort());
+  for (const entry of catalog.frameworks) {
+    const snapshot = await readFile(join(installed, "templates", entry.id, "template-manifest.json"));
+    assert.equal(entry.manifestSha256, createHash("sha256").update(snapshot).digest("hex"));
+  }
   const privateValues = [];
-  for (const repository of [
-    "modular-express-typescript-starter-postgre",
-    "nestjs",
-    "modular-golang",
-    "modular-NET",
-    "modular-fastapi",
-    "modular-springboot",
-    "modular-laravel",
-  ]) {
+  for (const repository of frameworkList.map(item => item.source)) {
     let localEnv;
     try {
       localEnv = await readFile(join(root, "..", repository, ".env"), "utf8");
@@ -189,15 +187,7 @@ try {
   for (const file of ["package.json", "README.md", "LICENSE"])
     checkPrivateValues(await readFile(join(installed, file), "utf8"));
   let snapshotFiles = 0;
-  for (const id of [
-    "express-typescript",
-    "nestjs",
-    "golang",
-    "dotnet",
-    "fastapi",
-    "springboot",
-    "laravel",
-  ]) {
+  for (const id of frameworkIds) {
     const template = join(installed, "templates", id);
     const manifest = JSON.parse(
       await readFile(join(template, "template-manifest.json"), "utf8"),
@@ -360,22 +350,8 @@ try {
       unchanged,
     );
   }
-  const baseFixtures = [
-    ["express-typescript", "Custom.Express", 3000],
-    ["nestjs", "Custom.Nest", 3000],
-    ["golang", "custom-go", 8080],
-    ["dotnet", "Custom.Net", 5080],
-    ["fastapi", "custom-fastapi", 8000],
-    ["springboot", "custom-java", 8080],
-    ["laravel", "custom-php", 8000],
-  ];
-  const fixtures = baseFixtures.flatMap(([id, name, port]) =>
-    ["postgresql", "mysql"].map((database) => [
-      id,
-      database === "mysql" ? name + "-mysql" : name,
-      port,
-      database,
-    ]),
+  const fixtures = frameworkList.flatMap(({id, fixture, defaultPort, providers}) =>
+    providers.map(database => [id, database === "mysql" ? fixture + "-mysql" : fixture, defaultPort, database]),
   );
   for (const [id, name, port, database] of fixtures) {
     run(process.execPath, [
@@ -418,7 +394,7 @@ try {
     const compose = await readFile(
       join(
         project,
-        id === "express-typescript" ? "docker-compose.yml" : "compose.yaml",
+        frameworks[id].composeFile,
       ),
       "utf8",
     );
@@ -1032,18 +1008,11 @@ try {
       "@feature:",
     ),
   );
-  const guideCases = [
-    ["express-typescript", ["--features", "redis"], "src/config/redis.ts", "src/core/jobs/email-safety.ts"],
-    ["nestjs", ["--preset", "auth-rbac"], "src/modules/roles/roles.service.ts", "src/common/audit/audit.service.ts"],
-    ["golang", ["--preset", "auth-rbac"], "internal/role/privilege.go", "internal/audit/audit.go"],
-    ["dotnet", ["--features", "uploads,redis"], "Storage/ObjectStorage.cs", "Jobs/EmailWorker.cs"],
-    ["fastapi", ["--features", "email-worker"], "src/app/platform/jobs/worker.py", "src/app/platform/audit/service.py"],
-    ["springboot", ["--features", "notifications", "--java-package", "org.acme.guide"], "notifications/NotificationService.java", "platform/mail/EmailJobs.java"],
-    ["laravel", ["--features", "auth,audit"], "app/Support/Audit/Audit.php", "app/Infrastructure/Outbox/Outbox.php"],
-  ];
-  for (const [id, selection, retained, removed] of guideCases) {
-    for (const database of ["postgresql", "mysql"]) {
+  let guideCount = 0;
+  for (const { id, providers, guideCase: { selection, retained, removed } } of frameworkList) {
+    for (const database of providers) {
       for (const [profile, flags] of [["minimal", ["--preset", "minimal"]], ["limited", selection]]) {
+        guideCount++;
         const name = `guide-${id}-${database}-${profile}`;
         run(process.execPath, [executable, name, "--template", id, "--database", database, ...flags, "--yes", "--no-install"]);
         const map = await verifyAgentGuides(join(scratch, name), id);
@@ -1052,8 +1021,8 @@ try {
       }
     }
   }
-  console.log("Agent guide paths and CLAUDE.md links passed for all 28 minimal and limited scaffolds");
-  console.log("Dynamic composable feature pruning E2E checks passed across all 7 templates");
+  console.log("Agent guide paths and CLAUDE.md links passed for all " + guideCount + " minimal and limited scaffolds");
+  console.log("Dynamic composable feature pruning E2E checks passed across all " + frameworkIds.length + " templates");
   if (keep) console.log(`Consumer fixture: ${scratch}`);
 } finally {
   if (!keep) {

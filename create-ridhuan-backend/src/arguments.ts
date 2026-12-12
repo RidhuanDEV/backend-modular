@@ -1,12 +1,15 @@
+import { frameworkIds, frameworkList } from "./frameworks.mjs";
 import { parseArgs } from "node:util";
 import { isFeaturePreset, parseFeaturesFlag } from "./features.js";
 import type { CliArguments, TemplateId, DatabaseProvider } from "./types.js";
 
-const aliases: Readonly<Record<string, TemplateId>> = {
-  "express-typescript": "express-typescript", express: "express-typescript", ts: "express-typescript",
-  nestjs: "nestjs", nest: "nestjs", golang: "golang", go: "golang", dotnet: "dotnet", net: "dotnet", csharp: "dotnet",
-  springboot: "springboot", spring: "springboot", java: "springboot", laravel: "laravel", php: "laravel", fastapi: "fastapi", python: "fastapi", py: "fastapi",
-};
+const aliases = new Map<string, TemplateId>();
+for (const item of frameworkList) {
+  for (const name of [item.id, ...item.aliases]) {
+    if (aliases.has(name)) throw new Error("Duplicate framework alias: " + name);
+    aliases.set(name, item.id);
+  }
+}
 export function parsePort(value: string, name: string): number {
   if (!/^\d+$/.test(value) || Number(value) < 1 || Number(value) > 65535) throw new Error(`${name} must be an integer from 1 to 65535`);
   return Number(value);
@@ -21,8 +24,8 @@ export function parseCliArgs(args: readonly string[]): CliArguments {
     "s3-docker-endpoint": { type: "string" }, "s3-region": { type: "string" }, "s3-bucket": { type: "string" }, "s3-access-key": { type: "string" },
   } });
   if (positionals.length > 1) throw new Error("Provide exactly one project folder name");
-  const template = values.template === undefined ? undefined : aliases[values.template];
-  if (values.template !== undefined && template === undefined) throw new Error("Unknown template; choose express-typescript, nestjs, golang, dotnet, fastapi, springboot, or laravel");
+  const template = values.template === undefined ? undefined : aliases.get(values.template);
+  if (values.template !== undefined && template === undefined) throw new Error(`Unknown template; choose ${frameworkIds.slice(0, -1).join(", ")}, or ${frameworkIds.at(-1)}`);
   const databases: Readonly<Record<string, DatabaseProvider>> = { postgresql: "postgresql", postgres: "postgresql", pg: "postgresql", mysql: "mysql" };
   const database = values.database === undefined ? undefined : databases[values.database];
   if (values.database !== undefined && database === undefined) throw new Error("Database must be postgresql or mysql");
@@ -73,7 +76,7 @@ export function validateGoModule(module: string): void {
   if (!/^[a-zA-Z0-9][a-zA-Z0-9._~-]*(?:\/[a-zA-Z0-9][a-zA-Z0-9._~-]*)+$/.test(module) || module.includes("..")) throw new Error("Invalid Go module path");
 }
 export const helpText = `Usage: create-ridhuan-backend [project-name] [options]
-  --template, -t <express-typescript|nestjs|golang|dotnet|fastapi|springboot|laravel>
+  --template, -t <${frameworkIds.join("|")}>
   --preset <minimal|auth-rbac|full>  Feature preset (modular templates)
   --features <csv>          Custom features: auth,rbac,audit,redis,uploads,notifications,email-worker,otel
   --java-package <package>  Java namespace (Spring Boot only)

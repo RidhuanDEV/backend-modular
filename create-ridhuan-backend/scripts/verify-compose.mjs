@@ -1,3 +1,4 @@
+import { frameworks } from "../src/frameworks.mjs";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, writeFile, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -14,16 +15,13 @@ import { verifyWorkerRetention } from "./verify-worker-retention.mjs";
 import { randomUUID, X509Certificate } from "node:crypto";
 import { verifyDatabaseConnection } from "../dist/prompts/db-check.js";
 const id = process.argv[2];
-if (id === "springboot" || id === "laravel") {
+if (!Object.hasOwn(frameworks, id)) throw new Error("Supply a template ID");
+if (frameworks[id].nativeRunner) {
   const native = command(process.execPath, ["scripts/verify-" + id + "-compose.mjs", ...process.argv.slice(3)], resolve(import.meta.dirname, ".."), true);
   process.exit(native.status ?? 1);
 }
-if (
-  !["express-typescript", "nestjs", "golang", "dotnet", "fastapi"].includes(id)
-)
-  throw new Error("Supply a template ID");
 const database = process.argv[3] ?? "postgresql";
-if (!["postgresql", "mysql"].includes(database))
+if (!frameworks[id].providers.includes(database))
   throw new Error("Supply postgresql or mysql");
 const root = resolve(import.meta.dirname, ".."),
   scratch = await mkdtemp(join(tmpdir(), `ridhuan ${id} compose-`));
