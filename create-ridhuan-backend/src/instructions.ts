@@ -30,6 +30,23 @@ export function projectGuide(source: string, answers: ProjectAnswers): string {
     "Stop the application before changing its schema. Keep migrations for the active provider, verify backups and rehearse rollback on a disposable database.\n";
 }
 
+export function workerCommand(answers: ProjectAnswers, lockfilePruned: boolean): string {
+  switch (answers.templateId) {
+    case "springboot": return "java -jar target/app.jar --app.mode=email-worker";
+    case "laravel": return "php artisan notifications:work";
+    case "dotnet": {
+      const runner = process.platform === "win32" ? "pwsh -File scripts/run.ps1" : "python3 scripts/run.py";
+      return `${runner} run --project tools/${answers.namespace}.Worker`;
+    }
+    case "golang": return "go run ./cmd/worker";
+    case "fastapi": return lockfilePruned ? "uv run backend worker" : "uv run --locked backend worker";
+    case "express-typescript":
+    case "nestjs": return "npm run worker";
+  }
+}
+
+export const startWorker = "docker compose --profile background up --build -d --wait worker";
+
 export function nextSteps(
   answers: ProjectAnswers,
   noInstall: boolean,
@@ -44,6 +61,7 @@ export function nextSteps(
     if (answers.templateId === "springboot")
       steps.push("docker compose build app", "docker compose up -d --wait");
     else steps.push("docker compose up --build -d --wait");
+    if (hasEmailWorker && answers.deployment === "api-worker") steps.push(startWorker);
     if (hasAuth) {
       steps.push(
         answers.templateId === "springboot" || answers.templateId === "laravel"
@@ -141,22 +159,10 @@ export function nextSteps(
     steps.push(
       "# In a separate terminal, run the SMTP outbox worker (SMTP disabled => no-op):",
     );
-    if (answers.templateId === "springboot")
-      steps.push("java -jar target/app.jar --app.mode=email-worker");
-    else if (answers.templateId === "laravel")
-      steps.push("php artisan notifications:work");
-    else if (answers.templateId === "dotnet")
-      steps.push(
-        `${process.platform === "win32" ? "pwsh -File scripts/run.ps1" : "python3 scripts/run.py"} run --project tools/${answers.namespace}.Worker`,
-      );
-    else
-      steps.push(
-        answers.templateId === "golang"
-          ? "go run ./cmd/worker"
-          : answers.templateId === "fastapi"
-            ? `${uvRun} backend worker`
-            : "npm run worker",
-      );
+    steps.push(workerCommand(answers, lockfilePruned));
+  }
+  if (answers.deployment) {
+    steps.push("# Deployment plan: DEPLOYMENT.md");
   }
   return steps;
 }
@@ -177,6 +183,7 @@ export function gettingStarted(
   const featureSummary = answers.features.length > 0 ? answers.features.join(", ") : "core only";
   return (
     `# ${answers.projectName}\n\n${descriptor.label}; ${answers.databaseProvider}; features: \`${featureSummary}\`; template source revision \`${revision}\`${manifest.source.dirty ? " (development snapshot)" : ""}.\n\n` +
+    (answers.deployment ? `Deployment: [${answers.deployment}](DEPLOYMENT.md).\n\n` : "") +
     `Runtime requirements: ${Object.entries(manifest.requirements)
       .map(([key, value]) => `${key} ${value}`)
       .join(", ")}.\n\n` +
@@ -186,7 +193,7 @@ export function gettingStarted(
     `On Windows use pwsh -File scripts/run.ps1 for .NET; on Linux/macOS use python3 scripts/run.py. Go projects inside an unrelated workspace can run with GOWORK=off set in the current terminal.\n\n` +
     `## Docker Compose\n\nDocker Engine and Compose v2 are required; host Node/Go/.NET/Python/Java/PHP build tools are optional. Redis/S3 development profiles follow COMPOSE_PROFILES.\n\n\`\`\`sh\n${docker}\n\`\`\`\n\n` +
     `For a host API with container dependencies, run docker compose up -d ${answers.databaseProvider === "mysql" ? "mysql" : "postgres"}${answers.enableRedis ? " redis" : ""}${localS3 ? (descriptor.storageHost.startsWith("minio") ? " minio-init" : " s3mock") : ""}. Host connection settings are separate from container URLs.\n\n` +
-    `Migrations run once before new replicas; seed stays explicit. Compose includes a separate worker; SMTP disabled makes it a no-op. SMTP delivery is at least once: a crash after acceptance may deliver the same email again.\n\n` +
+    `Migrations run once before new replicas; seed stays explicit. ${answers.features.includes("email-worker") ? "Compose includes a separate worker; SMTP disabled makes it a no-op. SMTP delivery is at least once: a crash after acceptance may deliver the same email again." : "This selection omits the email worker."}\n\n` +
     `Cleanup is a separate scheduled command, dry-run by default. Read docs/HARDENING-UPGRADE.md for cleanup commands, retention, refresh session idle/absolute lifetimes, SSE cursors, worker lease/retry configuration and optional telemetry. No cleanup runs during HTTP startup.\n\n` +
     `Local/S3 upload, Redis rate limiting/cache and SMTP configuration follow README.md and .env.example. /live checks HTTP; /ready checks required dependencies.\n`
   );

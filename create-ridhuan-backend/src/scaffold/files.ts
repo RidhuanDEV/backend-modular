@@ -49,6 +49,7 @@ export async function copyTemplate(source: string, answers: ProjectAnswers): Pro
       {
         schemaVersion: 1,
         template: answers.templateId,
+        ...(answers.deployment ? { deployment: answers.deployment } : {}),
         databaseProvider: answers.databaseProvider,
         features: answers.features,
         source: manifest.source,

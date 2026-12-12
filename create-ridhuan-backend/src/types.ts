@@ -1,6 +1,7 @@
 export type TemplateId = keyof typeof import("./frameworks.mjs").frameworks;
 export type DatabaseProvider = "postgresql" | "mysql";
 export type UploadStorageType = "local" | "s3";
+export type Deployment = "modular-monolith" | "api-worker" | "microservice";
 export type SetupMode = "manual" | "docker";
 export type FeatureId =
   | "auth"
@@ -37,6 +38,7 @@ export interface PromptOption<T> {
   readonly inactiveColor?: string;
 }
 export interface CliArguments {
+  readonly deployment?: Deployment;
   readonly database?: DatabaseProvider;
   readonly projectName?: string;
   readonly template?: TemplateId;
@@ -63,6 +65,7 @@ export interface CliArguments {
   readonly version: boolean;
 }
 export interface ProjectAnswers {
+  readonly deployment?: Deployment;
   readonly databaseProvider: DatabaseProvider;
   readonly targetDirectory: string;
   readonly projectName: string;

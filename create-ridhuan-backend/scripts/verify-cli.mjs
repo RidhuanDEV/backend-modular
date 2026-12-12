@@ -1,5 +1,6 @@
 import { frameworkIds, frameworkList, frameworks } from "../src/frameworks.mjs";
 import assert from "node:assert/strict";
+import { verifyDeployments } from "./verify-deployments.mjs";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import {
@@ -272,6 +273,7 @@ try {
     "node_modules/create-ridhuan-backend/dist/bin/index.js",
   );
   assert.deepEqual(catalog.experimental.map(item => item.id), ["rust"]);
+  await verifyDeployments({ scratch, executable, catalog, run });
   const [rust] = catalog.experimental;
   assert.deepEqual(rust.providers, ["postgresql", "mysql"]);
   assert.deepEqual(rust.presets, ["minimal"]);

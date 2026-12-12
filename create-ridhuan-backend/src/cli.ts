@@ -24,6 +24,7 @@ import {
   readFeatureManifest,
   resolveFeatures,
 } from "./features.js";
+import { validateDeployment, writeDeployment } from "./deployment.js";
 import { scaffoldRust } from "./scaffold/rust.js";
 import { applyFeaturePruning } from "./scaffold/prune.js";
 import { defaultFramework } from "./frameworks.mjs";
@@ -263,6 +264,7 @@ export async function runCli(): Promise<void> {
       );
     }
   }
+  validateDeployment(args.deployment, selectedFeatures);
   const hasRedisFeature = selectedFeatures.includes("redis");
   const hasUploadsFeature = selectedFeatures.includes("uploads");
   const mode: SetupMode =
@@ -391,6 +393,7 @@ export async function runCli(): Promise<void> {
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1));
   const namespace = namespaceParts.join("");
   const answers: ProjectAnswers = {
+    ...(args.deployment ? { deployment: args.deployment } : {}),
     databaseProvider,
     targetDirectory,
     projectName,
@@ -500,6 +503,7 @@ export async function runCli(): Promise<void> {
     join(targetDirectory, "GETTING-STARTED.md"),
     gettingStarted(answers, manifest, lockfilePruned),
   );
+  await writeDeployment(answers, lockfilePruned);
   const guidePath = join(targetDirectory, "docs", "GUIDEBOOK.md");
   await writeFile(guidePath, projectGuide(await readFile(guidePath, "utf8"), answers));
   const readmePath = join(targetDirectory, "README.md");

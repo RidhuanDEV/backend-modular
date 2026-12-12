@@ -233,6 +233,7 @@ export function pruneComposeYaml(
   const kept: string[] = [];
   let inServices = false;
   let skippingService = false;
+  let inDependencies = false;
   let skippingDependsEntry = false;
   let dependsEntryIndent = 0;
 
@@ -240,6 +241,7 @@ export function pruneComposeYaml(
     const topLevelMatch = /^([A-Za-z0-9_-]+):\s*$/.exec(line);
     if (topLevelMatch !== null) {
       inServices = topLevelMatch[1] === "services";
+      inDependencies = false;
       skippingService = false;
       skippingDependsEntry = false;
       kept.push(line);
@@ -249,6 +251,7 @@ export function pruneComposeYaml(
       const serviceHeader = /^  ([A-Za-z0-9_-]+):\s*(?:#.*)?$/.exec(line);
       if (serviceHeader !== null) {
         const svcName = serviceHeader[1] ?? "";
+        inDependencies = false;
         skippingService = disabledServices.has(svcName);
         skippingDependsEntry = false;
         if (!skippingService) kept.push(line);
@@ -266,14 +269,17 @@ export function pruneComposeYaml(
       }
 
       // Remove disabled entries inside depends_on blocks (mapping or list form).
-      const depMapMatch = /^(\s{6,})([A-Za-z0-9_-]+):\s*(?:#.*)?$/.exec(line);
+      if (line.trim() && !line.trimStart().startsWith("#") && !line.startsWith("      ")) {
+        inDependencies = line.trim() === "depends_on:";
+      }
+      const depMapMatch = inDependencies ? /^( {6})([A-Za-z0-9_-]+):(?:\s|$)/.exec(line) : null;
       if (depMapMatch !== null && disabledServices.has(depMapMatch[2] ?? "")) {
         skippingDependsEntry = true;
         dependsEntryIndent = (depMapMatch[1] ?? "").length;
         continue;
       }
       const depListMatch = /^\s{6,}-\s+([A-Za-z0-9_-]+)\s*(?:#.*)?$/.exec(line);
-      if (depListMatch !== null && disabledServices.has(depListMatch[1] ?? "")) {
+      if (inDependencies && depListMatch !== null && disabledServices.has(depListMatch[1] ?? "")) {
         continue;
       }
     }

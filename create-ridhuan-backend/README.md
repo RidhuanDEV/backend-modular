@@ -6,6 +6,24 @@ Choose **Express, NestJS, Go, ASP.NET Core, FastAPI, Spring Boot, or Laravel**, 
 
 **Experimental Rust pilot** · With a build from this branch, run `node dist/bin/index.js pilot-api --experimental --template rust --database postgresql --preset minimal` from the CLI directory. Choose `mysql` for MySQL. Rust 1.100.1 and a C toolchain are needed for builds. Pass `--no-install` to defer Cargo fetch. Supply DATABASE_URL privately and follow GETTING-STARTED.md. The Cargo package stays named modular-rust to preserve the lockfile. The public catalog is loopback-only. Auth, RBAC, feature flags and Docker generation are unavailable. Unsupported options fail before project creation.
 
+## Deployment choices
+
+The seven stable frameworks accept `--deployment` independently of `--mode manual|docker` and the feature preset. Omitting it retains the existing startup behavior. For a local build, run the following from the CLI directory after building.
+
+```sh
+node dist/bin/index.js catalog --template golang --deployment modular-monolith --preset minimal --yes
+node dist/bin/index.js orders --template laravel --deployment api-worker --features email-worker --mode docker --yes
+node dist/bin/index.js inbox --template nestjs --deployment microservice --features notifications --yes
+```
+
+| Choice | Effect |
+| --- | --- |
+| `modular-monolith` | One application release. When selected, the native email worker retains its existing process and Compose behavior. |
+| `api-worker` | Requires `email-worker`. Start the API stack first. Run the background profile independently. The native worker keeps the same application outbox. |
+| `microservice` | Requires `notifications`. Adds a standalone Node.js comparison service that accepts authenticated observations from a local client. It cannot send mail or modify application data. |
+
+For explicit selections, read DEPLOYMENT.md and GETTING-STARTED.md in the generated project. The experimental Rust template supports only the minimal modular monolith. Its instructions are in GETTING-STARTED.md. Unsupported selections fail before creating a project. No deployment command provisions a production host.
+
 **Start here:** [Get the CLI](#get-the-cli) → [Create a project](#create-a-project) → [Run your application](#run-your-application).
 
 | Looking for… | Go to |

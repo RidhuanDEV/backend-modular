@@ -12,12 +12,14 @@ export async function scaffoldRust(root: string, args: readonly string[]): Promi
     args: [...args], allowPositionals: true, strict: true, tokens: true,
     options: {
       experimental: { type: "boolean" }, template: { type: "string", short: "t" },
-      database: { type: "string" }, preset: { type: "string" },
+      deployment: { type: "string" }, database: { type: "string" }, preset: { type: "string" },
       yes: { type: "boolean", short: "y" }, "no-install": { type: "boolean" },
     },
   });
   const names = tokens.filter(token => token.kind === "option").map(token => token.name);
   if (new Set(names).size !== names.length) throw new Error("Repeated experimental option");
+  if (values.deployment !== undefined && values.deployment !== "modular-monolith")
+    throw new Error("Rust only supports --deployment modular-monolith");
   const pilot = experimentalFrameworks.rust;
   if (!values.experimental || values.template !== pilot.id || (values.preset ?? "minimal") !== "minimal")
     throw new Error("Use --experimental --template rust --preset minimal");
@@ -47,6 +49,7 @@ export async function scaffoldRust(root: string, args: readonly string[]): Promi
     await writeFile(output, await readFile(join(source, path)), { flag: "wx" });
   }
   const metadata = { schemaVersion: 1, template: pilot.id, experimental: true,
+    ...(values.deployment ? { deployment: values.deployment } : {}),
     databaseProvider: database, features: [], source: manifest.source };
   await writeFile(join(target, "backend-template.json"), JSON.stringify(metadata, null, 2) + "\n", { flag: "wx" });
   const start = `# ${name} · Rust pilot\n\nSet DB_PROVIDER=${database} and provide DATABASE_URL through the environment. ` +

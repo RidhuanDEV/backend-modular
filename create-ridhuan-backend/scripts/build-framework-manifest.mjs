@@ -1,5 +1,6 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { copyFile, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { deploymentOptions } from "../dist/deployment.js";
 import { createHash } from "node:crypto";
 import { defaultFramework, frameworks, experimentalFrameworks } from "../dist/frameworks.mjs";
 import { featureCapabilities, readFeatureManifest, resolveFeatures } from "../dist/features.js";
@@ -9,6 +10,7 @@ import { validateCatalog, validateFeaturePaths } from "./framework-catalog.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 validateCatalog(frameworks);
+await copyFile(join(root, "src/OBSERVER.md"), join(root, "dist/OBSERVER.md"));
 const entries = [];
 const experimental = [];
 for (const entry of [...Object.values(frameworks), ...Object.values(experimentalFrameworks)]) {
@@ -25,7 +27,7 @@ for (const entry of [...Object.values(frameworks), ...Object.values(experimental
   const { features, presets } = featureCapabilities(manifest);
   resolveFeatures(features, manifest);
   const digest = createHash("sha256").update(await readFile(join(directory, "template-manifest.json"))).digest("hex");
-  (pilot ? experimental : entries).push({ id, label, aliases, defaultPort, guides, providers, features, presets,
+  (pilot ? experimental : entries).push({ id, label, aliases, defaultPort, guides, providers, features, presets, deployments: deploymentOptions(features),
     requirements: snapshot.requirements, source: snapshot.source, manifestSha256: digest });
 }
 

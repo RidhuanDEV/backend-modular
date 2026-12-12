@@ -1,5 +1,7 @@
 # Backend Modular
 
+[Deployment choices](create-ridhuan-backend/README.md#deployment-choices) · [Decision and rollback](docs/DEPLOYMENT.md)
+
 [Experimental Rust pilot](https://github.com/RidhuanDEV/modular-rust) · [CLI opt-in instructions](create-ridhuan-backend/README.md) · [Architecture decision](modular-rust/docs/ADR-001.md)
 
 Rust supports the minimal manual profile with PostgreSQL or MySQL. The seven stable templates remain the default choices.

@@ -99,6 +99,8 @@ jobs:
       - run: npm run test:hardening:runner
       - run: node --test scripts/test-spring-scenario-selection.mjs
       - run: npm test
+        env:
+          CHECK_DEPLOYMENT_COMPOSE: "true"
       - run: npm pack
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

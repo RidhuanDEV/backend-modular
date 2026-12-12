@@ -202,8 +202,10 @@ services:
       NODE_ENV: ${NODE_ENV:-development}
       DB_PROVIDER: mysql
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT_DOCKER:-http://otel-collector:4318}
+    # @feature:uploads:start
     volumes:
     - uploads_data:/app/uploads
+    # @feature:uploads:end
     depends_on:
       migrate:
         condition: service_completed_successfully

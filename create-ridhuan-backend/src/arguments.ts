@@ -18,7 +18,7 @@ export function parseCliArgs(args: readonly string[]): CliArguments {
   const { values, positionals } = parseArgs({ args: [...args], strict: true, allowPositionals: true, options: {
     template: { type: "string", short: "t" }, database: { type: "string" }, preset: { type: "string" }, features: { type: "string" }, yes: { type: "boolean", short: "y" },
     "no-install": { type: "boolean" }, help: { type: "boolean", short: "h" }, version: { type: "boolean", short: "v" },
-    port: { type: "string" }, mode: { type: "string" }, "db-host": { type: "string" }, "db-port": { type: "string" },
+    deployment: { type: "string", multiple: true }, port: { type: "string" }, mode: { type: "string" }, "db-host": { type: "string" }, "db-port": { type: "string" },
     "db-name": { type: "string" }, "db-user": { type: "string" }, redis: { type: "boolean" }, "no-redis": { type: "boolean" },
     storage: { type: "string" }, "go-module": { type: "string" }, "java-package": { type: "string" }, "s3-endpoint": { type: "string" },
     "s3-docker-endpoint": { type: "string" }, "s3-region": { type: "string" }, "s3-bucket": { type: "string" }, "s3-access-key": { type: "string" },
@@ -29,6 +29,10 @@ export function parseCliArgs(args: readonly string[]): CliArguments {
   const databases: Readonly<Record<string, DatabaseProvider>> = { postgresql: "postgresql", postgres: "postgresql", pg: "postgresql", mysql: "mysql" };
   const database = values.database === undefined ? undefined : databases[values.database];
   if (values.database !== undefined && database === undefined) throw new Error("Database must be postgresql or mysql");
+  if (values.deployment && values.deployment.length !== 1) throw new Error("Use --deployment only once");
+  const deployment = values.deployment?.[0];
+  if (deployment !== undefined && deployment !== "modular-monolith" && deployment !== "api-worker" && deployment !== "microservice")
+    throw new Error("Choose modular-monolith, api-worker or microservice for --deployment");
   const mode = values.mode;
   const storage = values.storage;
   if (mode !== undefined && mode !== "manual" && mode !== "docker") throw new Error("Mode must be manual or docker");
@@ -50,6 +54,7 @@ export function parseCliArgs(args: readonly string[]): CliArguments {
     ...(template === undefined ? {} : { template }),
     ...(preset === undefined ? {} : { preset }),
     ...(features === undefined ? {} : { features }),
+    ...(deployment === undefined ? {} : { deployment }),
     ...(mode === undefined ? {} : { mode }),
     ...(storage === undefined ? {} : { storage }),
     ...(values.port === undefined ? {} : { port: parsePort(values.port, "HTTP port") }),
@@ -84,6 +89,9 @@ export const helpText = `Usage: create-ridhuan-backend [project-name] [options]
   --database <postgresql|mysql>  Default: postgresql
   --yes, -y                 Use defaults without prompting
   --no-install              Generate files and defer tool/dependency checks
+  --deployment <modular-monolith|api-worker|microservice>
+                            Default: modular-monolith. Split needs email-worker.
+                            Microservice is a read-only notifications pilot.
   --mode <manual|docker>    Default: manual; Docker skips host dependency install
   --port <1..65535>         Manual HTTP and Compose host port
   --db-host <host> --db-port <port> --db-name <name> --db-user <user>

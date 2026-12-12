@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/golang-backend.git",
-    "commit": "ddb1fa62cefdbbfde4b738ab7b67123d2343a866",
+    "commit": "19a5cf0b802c4dfa25301ef8958945680c0078b1",
     "dirty": false
   },
   "requirements": {
@@ -37,9 +37,9 @@
     "cmd/migrate/main.go": "f61d75db9c10b06b78d76ef544381a60bc465bb2d7f2d0d87ab9e1196648cccf",
     "cmd/seed/main.go": "496a282b011c1c56b779567e0aabadbc58a20f82fb43a65fb78455a4f6d6809b",
     "cmd/worker/main.go": "aa2bd0a9383a1446b2a3f2933148c1469d902fdc8e53869a3c94f68b0fcbada8",
-    "compose.mysql.yaml": "e78d029475be6b1533cb01b5619cf835cbbb3696c609ae4443f75b6ede6efcd7",
+    "compose.mysql.yaml": "ef46c0a9b9e749915862f3a6810d10277665ab406638eb5901ff5c4da33f0782",
     "compose.override.yaml.example": "5bcc6b6021b6cd7b5060c47e2316f7787e8a292515a7db4e7647de01f72cff2e",
-    "compose.yaml": "edd4a884e1d75dfb324fa12e25949df381f822f7625990362bf79571bf37027c",
+    "compose.yaml": "5efbbfefdb91a926bafc4422841be3c6394f8d76a1bd96813cffa3c991650bcd",
     "contracts/express-endpoints.json": "b67cd754ea16ce4c6154fd8c865f3bd213792ab5e3741f0040fb70ac8f657558",
     "contracts/express-schemas.json": "5686280c726a73a2e3836f6a6257ae96d749c6f07d51a543860881d5a4122a37",
     "contracts/go-auth-schemas.json": "279832fe51e265f8272759628b65236f7cdb77b27bcbee13561fe70dd894c710",
