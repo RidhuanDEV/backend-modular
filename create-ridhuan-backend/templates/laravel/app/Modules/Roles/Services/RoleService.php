@@ -18,12 +18,11 @@ use Illuminate\Support\Facades\DB;
 final class RoleService
 {
     public function __construct(
-        private readonly AccessPolicy $policy,
         // @feature:audit:start
         private readonly Audit $audit,
-    ) {
         // @feature:audit:end
-    }
+        private readonly AccessPolicy $policy,
+    ) {}
 
     /** @return Collection<int, Role> */
     public function list(): Collection

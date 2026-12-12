@@ -14,7 +14,7 @@ const results = [];
 const cancellation = new AbortController();
 const runtime = process.argv.includes('--runtime') || process.env.CLI_RUNTIME_TEST === 'true';
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => cancellation.abort());
-const inventory = ['artifact-install', 'generation', 'locked-install', 'build', 'larastan', 'unit', 'generator', 'generator-multiword', 'generated-module-spec', 'generated-build', 'generated-analysis', 'generated-unit', 'archive-provenance', ...(runtime ? ['native-runtime', 'native-manual-generated-http'] : [])];
+const inventory = ['artifact-install', 'generation', 'full-lock', 'rbac-generation', 'rbac-role-lint', 'rbac-permission-lint', 'locked-install', 'build', 'larastan', 'unit', 'generator', 'generator-multiword', 'generated-module-spec', 'generated-build', 'generated-analysis', 'generated-unit', 'archive-provenance', ...(runtime ? ['native-runtime', 'native-manual-generated-http'] : [])];
 await writeFile(join(logs, 'inventory.json'), JSON.stringify({ provider, cases: inventory, timeoutMs: 1200000, cleanup: 'owned temp project only; no global Docker resources' }, null, 2));
 async function gate(id, name, args, cwd = project) {
   if (cancellation.signal.aborted) throw new Error('Consumer interrupted');
@@ -39,7 +39,19 @@ try {
   const npm = command('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund', resolve(tarball)], scratch);
   results.push({ id: 'artifact-install', exitCode: npm.status, error: npm.error?.message }); assert.equal(npm.status, 0, 'Artifact install failed');
   const cli = join(scratch, 'node_modules/create-ridhuan-backend/dist/bin/index.js');
-  assert(await gate('generation', process.execPath, [cli, 'verified-api', '--template', 'laravel', '--database', provider, '--yes', '--no-install'], scratch), 'Generation prerequisite failed');
+  assert(await gate('generation', process.execPath, [cli, 'verified-api', '--template', 'laravel', '--database', provider, '--preset', 'full', '--yes', '--no-install'], scratch), 'Generation prerequisite failed');
+  const sourceLock = await readFile(join(scratch, 'node_modules/create-ridhuan-backend/templates/laravel/composer.lock'), 'utf8');
+  const generatedLock = await readFile(join(project, 'composer.lock'), 'utf8');
+  const sourceHash = JSON.parse(sourceLock)['content-hash'];
+  const generatedHash = JSON.parse(generatedLock)['content-hash'];
+  assert.notEqual(generatedHash, sourceHash);
+  assert.equal(generatedLock, sourceLock.replace(sourceHash, generatedHash), 'Only the project content hash may change');
+  assert(await gate('full-lock', 'composer', ['validate', '--no-check-publish']), 'Stale full project lock');
+  const rbac = join(scratch, 'rbac-api');
+  assert(await gate('rbac-generation', process.execPath, [cli, 'rbac-api', '--template', 'laravel', '--database', provider, '--preset', 'auth-rbac', '--yes', '--no-install'], scratch));
+  assert.deepEqual(JSON.parse(await readFile(join(rbac, 'backend-template.json'), 'utf8')).features, ['auth', 'rbac']);
+  await gate('rbac-role-lint', 'php', ['-l', 'app/Modules/Roles/Services/RoleService.php'], rbac);
+  await gate('rbac-permission-lint', 'php', ['-l', 'app/Modules/Permissions/Services/PermissionService.php'], rbac);
   assert(await gate('locked-install', 'composer', ['install', '--no-interaction', '--prefer-dist']), 'Install prerequisite failed');
   await gate('build', 'composer', ['build']); await gate('larastan', 'composer', ['analyse']); await gate('unit', 'php', ['vendor/bin/phpunit', '--testsuite', 'Unit']);
   if (await gate('generator', 'php', ['artisan', 'make:backend-module', 'Invoice'])) {
@@ -61,8 +73,7 @@ try {
     await gate('generated-build', 'composer', ['build']); await gate('generated-analysis', 'composer', ['analyse']); await gate('generated-unit', 'php', ['vendor/bin/phpunit', '--testsuite', 'Unit']);
     const spec = JSON.parse(await readFile(join(project, 'storage/app/openapi.json'), 'utf8')); assert(spec.paths['/api/invoices'], 'Generated native route absent from OpenAPI');
   }
-  const sourceLock = await readFile(join(scratch, 'node_modules/create-ridhuan-backend/templates/laravel/composer.lock'));
-  assert.deepEqual(await readFile(join(project, 'composer.lock')), sourceLock, 'Consumer changed dependency lock');
+  assert.equal(await readFile(join(project, 'composer.lock'), 'utf8'), generatedLock, 'Consumer changed dependency lock');
   const identity = JSON.parse(await readFile(join(project, 'composer.json'), 'utf8')); assert.equal(identity.name, 'app/verified-api');
   const env = await readFile(join(project, '.env'), 'utf8'); const key = /^APP_KEY=(.*)$/m.exec(env)?.[1]; const jwt = /^JWT_SECRET=(.*)$/m.exec(env)?.[1]; assert(key?.startsWith('base64:')); assert(jwt && key !== jwt); assert.match(env, /^RATE_LIMIT_STORE=file$/m); assert.match(env, /^APP_PORT=8000$/m);
   const manifest = JSON.parse(await readFile(join(scratch, 'node_modules/create-ridhuan-backend/templates/laravel/template-manifest.json'), 'utf8'));

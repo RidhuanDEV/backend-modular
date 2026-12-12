@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-laravel.git",
-    "commit": "2864412012eea1cbdd4d62be86bc56fcd2e36ef8",
+    "commit": "eae13f7b0f7fed46f6579c722014877a379ccd7a",
     "dirty": false
   },
   "requirements": {
@@ -92,7 +92,7 @@
     "app/Modules/Permissions/Http/Requests/UpdateNameRequest.php": "ac396f76be960996918c9998e98bca3054e5a10f92884d50aaad20ee7f068c3b",
     "app/Modules/Permissions/Http/Resources/PermissionResource.php": "9b20e58576b8be43c279701b07e68a98cfc1d920dfab0ea9fef565fb6fa21625",
     "app/Modules/Permissions/Models/Permission.php": "394982848fed35e7e70ef9aab0cb1137f75fae0727c9a1b83aa0a276708ddd20",
-    "app/Modules/Permissions/Services/PermissionService.php": "0ca69e8713792aae6a524770e72528c46146bf8f0e764c9382643e3a21da09fb",
+    "app/Modules/Permissions/Services/PermissionService.php": "8044bd2926cd7811bf546d71d3148784a143f2f6c2bc5df0f34ad4c232ca3348",
     "app/Modules/Roles/Http/Requests/AssignPermissionsRequest.php": "36b8febe0617a6f951c675b57003a2966a0d95599b2af19861c8d510a5d502af",
     "app/Modules/Roles/Http/Requests/CreateNameRequest.php": "1b801a40f5ba0cc611181736e1346d1a98507a4246b23dafa32a376032842a3b",
     "app/Modules/Roles/Http/Requests/UpdateNameRequest.php": "750a246da6b3910f4b1213bd3bd3403dd552624ca20a50fecaa2927b4a336ced",
@@ -100,7 +100,7 @@
     "app/Modules/Roles/Http/RoleController.php": "18b0de0fe1a919ae0500a9b7b060b31139341db37e7d0fbe7c79bae8fc4237d9",
     "app/Modules/Roles/Models/Role.php": "ce846c3c6a2d8f55dca6f79d729c3309d2e952f99f331a6d5e024635f05e6428",
     "app/Modules/Roles/Models/RolePermission.php": "9c04a35e43f21b1ccc144468d092d7cea441f0228e552f0d540d5e9add7d01cc",
-    "app/Modules/Roles/Services/RoleService.php": "50d43964f37ba6568e8a0eceb83f7427c8566976dfea79af5b143511ede2d026",
+    "app/Modules/Roles/Services/RoleService.php": "799582702adcb2190520c8d92457339cc100cd07428debd8a11513bf8017137c",
     "app/Modules/System/Http/DocsController.php": "2d295ecc4c4aab5f46aa3a7e50ecf76bb4380edf104e9be756079defe98562db",
     "app/Modules/System/Http/SystemController.php": "db15852aacf163ef65152125a3ad658f3f4c3ecd0c5104feb827319fb64602a1",
     "app/Modules/Uploads/Http/Requests/DownloadRequest.php": "0131ec18f5e42f3e3d8915bf30574701ec47bd3de69f9128ff6ae6ff48292215",

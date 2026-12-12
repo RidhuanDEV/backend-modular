@@ -1,10 +1,20 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { objectRecord, templateRegistry } from "../templates.js";
 import type { ProjectAnswers, ScaffoldResult } from "../types.js";
 import { composeProfiles, databaseEnv, environmentFile, replaceEnv } from "./env.js";
 import { copyTemplate } from "./files.js";
+
+// Composer\Package\Locker::getContentHash sorts top-level keys only. Check the
+// bundled hash before renaming so a stale template can never be marked fresh.
+function composerContentHash(metadata: Record<string, unknown>): string {
+  const keys = ["conflict", "extra", "minimum-stability", "name", "prefer-stable", "provide",
+    "replace", "repositories", "require", "require-dev", "version"];
+  const relevant = Object.fromEntries(keys.map(key => [key, metadata[key]]));
+  const encoded = JSON.stringify(relevant).replaceAll("/", "\\/");
+  return createHash("md5").update(encoded).digest("hex");
+}
 
 export async function scaffoldLaravel(source: string, answers: ProjectAnswers): Promise<ScaffoldResult> {
   const descriptor = templateRegistry[answers.templateId];
@@ -29,9 +39,14 @@ export async function scaffoldLaravel(source: string, answers: ProjectAnswers): 
   await copyTemplate(source, answers);
   const path = join(answers.targetDirectory, "composer.json");
   const metadata = objectRecord(JSON.parse(await readFile(path, "utf8")), "Composer project");
+  const lockPath = join(answers.targetDirectory, "composer.lock");
+  const lockText = await readFile(lockPath, "utf8");
+  const lock = objectRecord(JSON.parse(lockText), "Composer lock");
+  const originalHash = composerContentHash(metadata);
+  if (lock["content-hash"] !== originalHash) throw new Error("Laravel template Composer lock is stale");
   metadata.name = `app/${name}`;
   await writeFile(path, `${JSON.stringify(metadata, null, 4)}\n`);
-  // Composer's content hash excludes project name: the dependency lock stays intact.
+  await writeFile(lockPath, lockText.replace(originalHash, composerContentHash(metadata)));
   for (const directory of ["bootstrap/cache", "storage/app/private/uploads", "storage/framework/cache/data", "storage/framework/cache/locks", "storage/framework/sessions", "storage/framework/views", "storage/logs"]) {
     await mkdir(join(answers.targetDirectory, directory), { recursive: true });
   }
