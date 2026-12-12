@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
 import { join, resolve, sep } from "node:path";
 import { command } from "../dist/process.js";
+import { ALL_FEATURES } from "../dist/features.js";
 import {
   parseCliArgs,
   parsePort,
@@ -41,6 +42,15 @@ async function verifyAgentGuides(project, id) {
   const guide = await readFile(join(project, "docs", "GUIDEBOOK.md"), "utf8");
   const readme = await readFile(join(project, "README.md"), "utf8");
   const start = await readFile(join(project, "GETTING-STARTED.md"), "utf8");
+  const { features, databaseProvider } = JSON.parse(await readFile(join(project, "backend-template.json"), "utf8"));
+  assert(guide.includes(`**Active database** \`${databaseProvider}\` · **Enabled features** ${features.join(", ") || "none"}\n`), id);
+  const full = ALL_FEATURES.every(feature => features.includes(feature));
+  assert.equal(guide.includes("Do not mount a route"), !full, id);
+  if (!full) {
+    assert(guide.includes(`payment-lab --template ${id} --database ${databaseProvider} --preset full`), id);
+    assert.equal(guide.includes("This project has no RBAC"), !features.includes("rbac"), id);
+    assert.equal(guide.split("```").length, 3, id + ": reduced guide leaked full example");
+  }
   const headings = guide.split(/\r?\n/).filter(line => line.startsWith("## "));
   assert.deepEqual(headings, ["## Start", "## PaymentHistory walkthrough", "## Verification", "## Operations"], id);
   assert(guide.includes("(../AGENTS.md#codebase-map)") && guide.includes("(../README.md)"), id);

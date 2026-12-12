@@ -1,5 +1,35 @@
 import { templateRegistry, usesLocalStorage } from "./templates.js";
+import { ALL_FEATURES } from "./features.js";
 import type { ProjectAnswers, TemplateManifest } from "./types.js";
+
+export function projectGuide(source: string, answers: ProjectAnswers): string {
+  const { features, databaseProvider } = answers;
+  const missing = ALL_FEATURES.filter(id => !features.includes(id));
+  const start = "## Start\n";
+  const guide = source.replaceAll("\r\n", "\n");
+  const [title, body, extra] = guide.split(start);
+  if (!title || !body || extra !== undefined) throw new Error("Invalid developer guide");
+  const context = `**Active database** \`${databaseProvider}\` · **Enabled features** ${features.join(", ") || "none"}\n\n`;
+  if (missing.length === 0) return title + start + "\n" + context + body.trimStart();
+
+  const access = features.includes("rbac")
+    ? "Check the existing roles endpoint with no token (401), a user without the permission (403) and an authorized role (200)."
+    : "This project has no RBAC. Keep permission-protected routes unregistered. Test 401 and 403 in the full fixture.";
+  return title + start + "\n" + context +
+    "Use [GETTING-STARTED](../GETTING-STARTED.md) for the selected provider and install mode. " +
+    "Keep the generated .env private. See the [README](../README.md) and [codebase map](../AGENTS.md#codebase-map).\n\n" +
+    "## PaymentHistory walkthrough\n\n" +
+    `The exercise requires a separate full fixture. Missing features: ${missing.join(", ")}. ` +
+    "Do not mount a route or run the generator in this project. From a separate workspace, choose an unused directory and run\n\n" +
+    `\`\`\`sh\nnpx create-ridhuan-backend payment-lab --template ${answers.templateId} --database ${databaseProvider} --preset full\n\`\`\`\n\n` +
+    "Follow docs/GUIDEBOOK.md inside payment-lab using an isolated database and synthetic records.\n\n" +
+    "## Verification\n\n" +
+    `Check /health, /live and /ready. ${access} ` +
+    "Test ownership with two different users in the full fixture. Never use one migration history for both PostgreSQL and MySQL.\n\n" +
+    "## Operations\n\n" +
+    "Stop the application before changing its schema. Keep migrations for the active provider, verify backups and rehearse rollback on a disposable database.\n";
+}
+
 export function nextSteps(
   answers: ProjectAnswers,
   noInstall: boolean,

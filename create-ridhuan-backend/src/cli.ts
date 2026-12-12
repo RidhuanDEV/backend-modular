@@ -30,7 +30,7 @@ import { scaffoldAdapters } from "./scaffold/adapters.js";
 import { defaultJavaPackage, validateJavaPackage } from "./scaffold/springboot.js";
 import { objectRecord, readManifest, templateRegistry } from "./templates.js";
 import { command, preflight, installDependencies } from "./process.js";
-import { gettingStarted, nextSteps } from "./instructions.js";
+import { gettingStarted, nextSteps, projectGuide } from "./instructions.js";
 import { serializeEnvValue } from "./scaffold/env.js";
 import type {
   DatabaseProvider,
@@ -497,6 +497,8 @@ export async function runCli(): Promise<void> {
     join(targetDirectory, "GETTING-STARTED.md"),
     gettingStarted(answers, manifest, lockfilePruned),
   );
+  const guidePath = join(targetDirectory, "docs", "GUIDEBOOK.md");
+  await writeFile(guidePath, projectGuide(await readFile(guidePath, "utf8"), answers));
   const readmePath = join(targetDirectory, "README.md");
   await writeFile(
     readmePath,

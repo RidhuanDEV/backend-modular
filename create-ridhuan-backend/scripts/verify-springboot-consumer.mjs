@@ -1,3 +1,4 @@
+import { verifyModuleExample } from "./verify-module-example.mjs";
 import assert from "node:assert/strict";
 import {writeFileSync} from "node:fs";
 import { mkdtemp, readFile, writeFile, rm, readdir } from "node:fs/promises";
@@ -38,6 +39,7 @@ try{
   try{process.env.SPRING_SCENARIOS="generated-invoice-real-provider-migration-permission-crud,registry-openapi-dto-rbac,auth-sliding-replay-logout-concurrency,cross-template-parity,outbox-snapshot-delivery-fencing";await verifySpringbootRuntime(database,"manual");}
   finally{if(previous===undefined)delete process.env.SPRING_SCENARIOS;else process.env.SPRING_SCENARIOS=previous;}
  }
+ await verifyModuleExample(project, "springboot");
  console.log("Spring tarball/native generator "+database+": "+(results.every(r=>r.exitCode===0)?"PASS":"FAIL"));
 }finally{
  for(const result of results.filter(item=>item.exitCode!==0)) {

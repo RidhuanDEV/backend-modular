@@ -24,6 +24,7 @@ type Limiter struct {
 	redis *redis.Client
 	// @feature:redis:end
 	namespace string
+	now       func() time.Time
 	mu        sync.Mutex
 	memory    map[string]bucket
 }
@@ -39,6 +40,7 @@ func New(
 		redis: client,
 		// @feature:redis:end
 		namespace: namespace,
+		now:       time.Now,
 		memory:    map[string]bucket{},
 	}
 }
@@ -55,7 +57,7 @@ func (l *Limiter) Allow(ctx context.Context, group, key string, rate config.Rate
 	// @feature:otel:end
 	_ = ctx
 	window := time.Duration(rate.WindowMS) * time.Millisecond
-	windowID := time.Now().UnixMilli() / rate.WindowMS
+	windowID := l.now().UnixMilli() / rate.WindowMS
 	fullKey := fmt.Sprintf("%s:ratelimit:%s:%s:%d", l.namespace, group, key, windowID)
 	// @feature:redis:start
 	if l.redis != nil {
@@ -71,7 +73,7 @@ func (l *Limiter) Allow(ctx context.Context, group, key string, rate config.Rate
 	l.prune()
 	b := l.memory[fullKey]
 	if b.Count == 0 {
-		b.Expires = time.Now().Add(window)
+		b.Expires = l.now().Add(window)
 	}
 	b.Count++
 	l.memory[fullKey] = b
@@ -88,7 +90,7 @@ func (l *Limiter) prune() {
 	if len(l.memory) < maxMemoryBuckets {
 		return
 	}
-	now := time.Now()
+	now := l.now()
 	for k, v := range l.memory {
 		if now.After(v.Expires) {
 			delete(l.memory, k)

@@ -1,3 +1,4 @@
+import { verifyModuleExample } from "./verify-module-example.mjs";
 import { frameworks } from "../src/frameworks.mjs";
 import { mkdtemp, writeFile, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -65,6 +66,7 @@ try {
     }
   }
   if (process.argv.includes("--runtime") || process.env.CLI_RUNTIME_TEST === "true") await verifyManual(project, id, database);
+  await verifyModuleExample(project, id);
   console.log(`${id}/${database}: installed tarball consumer gates passed`);
 } finally {
   if (process.argv.includes("--keep")) console.log(`Consumer fixture: ${project}`);

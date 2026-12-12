@@ -1,3 +1,4 @@
+import { verifyModuleExample } from "./verify-module-example.mjs";
 import assert from 'node:assert/strict';
 import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -83,6 +84,7 @@ try {
     await gate('native-runtime', process.execPath, [join(project, 'scripts/verify.mjs'), '--stage', 'integration', '--only', ['contracts', 'infrastructure', 'process'].map((suite) => `${provider}-${suite}`).join(',')]);
     await gate('native-manual-generated-http', process.execPath, [join(root, 'scripts/verify-laravel-manual.mjs'), project, provider]);
   }
+  await verifyModuleExample(project, 'laravel');
 } catch (error) { results.push({ id: 'consumer-scenario', exitCode: 1, error: error.message }); }
 finally {
   if (!resolve(scratch).startsWith(resolve(tmpdir()) + sep)) throw new Error('Invalid consumer cleanup scope');

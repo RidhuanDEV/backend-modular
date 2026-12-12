@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/golang-backend.git",
-    "commit": "3dc00d0d8034047d03fd91e8aee8748b7e13363f",
+    "commit": "ddb1fa62cefdbbfde4b738ab7b67123d2343a866",
     "dirty": false
   },
   "requirements": {
@@ -159,9 +159,9 @@
     "internal/model/model.go": "e473b0e5e0ae0bdddebde01d69876433abf470ee09185a92b0bb2a9f9489c2c9",
     "internal/notification/service.go": "2b9742cb3302bf81dc7a1409e1a808aca2539ea1ddc6c7c446068e7f2a9b8bee",
     "internal/permission/service.go": "756fe59ff82a9ad4b5e2774c5af486489874f452f32d2edfea85a1c5c2558103",
-    "internal/ratelimit/limiter.go": "01f59336e3c5f6f3fb07ef96e30e650ab7fcf58e16558f6289126686effccbe7",
+    "internal/ratelimit/limiter.go": "99f0b8df9d9aeddc99f77f5690281e80536ffb30465e0492a7db36b93209e1e1",
     "internal/ratelimit/limiter_test.go": "070c8a87381b803fdc165cc46c3de79c800804d5b5146920d4a4933ac1285879",
-    "internal/ratelimit/redis_test.go": "67b4d55d2c92856d83d60cae7e9d377e92c6ce537d53c7067dcad4e70d0f4f94",
+    "internal/ratelimit/redis_test.go": "1c2f5f6d1639551c3a758f987c54c41d8cfa12e9d61e1318995c6d74e8fe6a6a",
     "internal/role/privilege.go": "225528d755c49c7448ffefb974c6c5df4ee201aa5ee5715265443c457b9dae50",
     "internal/role/service.go": "d9a802143e36781e0e24382e8ef76677685f321819d83203814b0476b92a72d2",
     "internal/storage/storage.go": "5fe73de4f8eb4eed5043053e19be2c906d9d2a538e8b7c05754aaf3031ddfdc5",

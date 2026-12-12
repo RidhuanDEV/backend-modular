@@ -2,6 +2,7 @@ package ratelimit
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"sync"
 	"sync/atomic"
@@ -12,6 +13,13 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 )
+
+func fixedLimiters(client *redis.Client, now *time.Time) (*Limiter, *Limiter) {
+	first, second := New(client, "test-rate"), New(client, "test-rate")
+	clock := func() time.Time { return *now }
+	first.now, second.now = clock, clock
+	return first, second
+}
 
 func TestRedisLimitSharedAcrossInstances(t *testing.T) {
 	url := os.Getenv("REDIS_URL")
@@ -31,8 +39,8 @@ func TestRedisLimitSharedAcrossInstances(t *testing.T) {
 	}
 	key := uuid.NewString()
 	rate := config.Rate{WindowMS: 60000, Max: 2}
-	first := New(client, "test-rate")
-	second := New(client, "test-rate")
+	now := time.UnixMilli(59999)
+	first, second := fixedLimiters(client, &now)
 	for index, limiter := range []*Limiter{first, second, first} {
 		allowed, e := limiter.Allow(ctx, "auth", key, rate)
 		if e != nil {
@@ -54,9 +62,10 @@ func TestRedisConcurrentLimitsAndExpiry(t *testing.T) {
 	}
 	client := redis.NewClient(options)
 	defer client.Close()
-	first, second := New(client, "test-rate"), New(client, "test-rate")
+	now := time.UnixMilli(59999)
+	first, second := fixedLimiters(client, &now)
 	key := uuid.NewString()
-	rate := config.Rate{WindowMS: 1000, Max: 7}
+	rate := config.Rate{WindowMS: 60000, Max: 7}
 	var accepted atomic.Int32
 	var group sync.WaitGroup
 	failures := make(chan error, 30)
@@ -84,7 +93,15 @@ func TestRedisConcurrentLimitsAndExpiry(t *testing.T) {
 	if accepted.Load() != 7 {
 		t.Fatal("non-atomic quota", accepted.Load())
 	}
-	time.Sleep(1100 * time.Millisecond)
+	bucket := fmt.Sprintf("test-rate:ratelimit:auth:%s:0", key)
+	ttl, err := client.PTTL(t.Context(), bucket).Result()
+	if err != nil || ttl <= 0 || ttl > time.Duration(rate.WindowMS)*time.Millisecond {
+		t.Fatalf("invalid bucket TTL %v: %v", ttl, err)
+	}
+	if allowed, err := second.Allow(t.Context(), "auth", key, rate); err != nil || allowed {
+		t.Fatal("quota reset before boundary", allowed, err)
+	}
+	now = now.Add(time.Millisecond)
 	if allowed, err := second.Allow(t.Context(), "auth", key, rate); err != nil || !allowed {
 		t.Fatal("window did not expire", allowed, err)
 	}
