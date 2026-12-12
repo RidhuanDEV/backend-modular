@@ -2,15 +2,28 @@
 
 ## Codebase Map
 
-Use PascalCase for types, filenames, and public members, an `I` prefix for interfaces, and the `Async` suffix for asynchronous methods. Keep `CancellationToken` flowing through async I/O. In generated projects, use the configured namespace in place of `ModularBackend` in the paths below.
+Use PascalCase for types, filenames, and public members, an `I` prefix for interfaces, and the `Async` suffix for asynchronous methods. Keep `CancellationToken` flowing through async I/O. The paths below use the .NET project namespace.
 
-| Task | Start here |
-| --- | --- |
-| Register endpoints and apply API policy | `src/ModularBackend.Api/Program.cs`, `Endpoints/EndpointRegistry.cs` (`EndpointRegistry`, `EndpointAttribute`), and `Controllers/` in the API project. |
-| Add a use case or a port | `src/ModularBackend.Application/Abstractions.cs` defines ports. Follow `BackendService`, `NotificationService`, or `UploadService` for use cases. Place domain entities in `src/ModularBackend.Domain`. |
-| Reuse API and security behavior | The API project owns `Middleware/ErrorMiddleware.cs`, `Middleware/RateMiddleware.cs` (`EndpointLimiter`), and `Endpoints/RefreshCookies.cs` (`RefreshCookies`). |
-| Reuse application helpers | Look in the application project for `RefreshSessionPolicy`, `TimeContracts`, and `AuditRedactor`. Keep provider adapters in `src/ModularBackend.Infrastructure`. |
-| Change persistence or external I/O | The infrastructure project owns `Persistence/`, `Storage/ObjectStorage.cs`, `Observability/SafeLogging.cs`, and `Jobs/EmailWorker.cs`. |
+- **Register endpoints and apply API policy**. `src/ModularBackend.Api/Program.cs`, `Endpoints/EndpointRegistry.cs` (`EndpointRegistry`, `EndpointAttribute`), and `Controllers/` in the API project.
+- **Add a use case or a port**. `src/ModularBackend.Application/Abstractions.cs` defines ports. Place domain entities in `src/ModularBackend.Domain` and provider adapters in `src/ModularBackend.Infrastructure`.
+- **Reuse API middleware**. The API project owns `Middleware/ErrorMiddleware.cs` and `Middleware/RateMiddleware.cs` (`EndpointLimiter`).
+- **Change persistence or logging**. The infrastructure project owns `Persistence/` and `Observability/SafeLogging.cs`.
+- **Reuse time contracts**. `src/ModularBackend.Application/TimeContracts.cs`.
+<!-- @feature:auth:start -->
+- **Work with users or refresh sessions**. Follow `BackendService` and `RefreshSessionPolicy` in the application project and `Endpoints/RefreshCookies.cs` in the API project.
+<!-- @feature:auth:end -->
+<!-- @feature:audit:start -->
+- **Redact audit data**. Follow `AuditRedactor` in the application project.
+<!-- @feature:audit:end -->
+<!-- @feature:notifications:start -->
+- **Work with notifications**. Follow `NotificationService` in the application project.
+<!-- @feature:notifications:end -->
+<!-- @feature:uploads:start -->
+- **Work with uploads**. Follow `UploadService` in the application project and `Storage/ObjectStorage.cs` in the infrastructure project.
+<!-- @feature:uploads:end -->
+<!-- @feature:email-worker:start -->
+- **Work with the email worker**. The infrastructure project owns `Jobs/EmailWorker.cs`.
+<!-- @feature:email-worker:end -->
 
 Check `backend-template.json` in generated projects before using code owned by optional features.
 

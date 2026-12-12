@@ -2,15 +2,22 @@
 
 ## Codebase Map
 
-Use the existing `<feature>.<role>.ts` naming pattern. Follow `src/modules/user/` for singular feature names and side-by-side routes, controllers, schemas, services, repositories, and response mappers. Name functions in camelCase and DTO types in PascalCase.
+Use the existing `<feature>.<role>.ts` naming pattern. Use singular feature names and keep routes, controllers, schemas, services, repositories, and response mappers together. Name functions in camelCase and DTO types in PascalCase.
 
-| Task | Start here |
-| --- | --- |
-| Register an endpoint or apply policy | `src/core/http/endpoint-registry.ts` (`endpointRegistry`, `endpointPolicy`) and `src/core/http/mount-endpoint.ts` (`mountEndpoint`, `assertEndpointCoverage`). |
-| Shape a response | Follow `toUserResponse` in `src/modules/user/mappers/user.mapper.ts`. Reuse `fieldsQuery`, `selectedFields`, and `projectFields` from `src/core/http/fields.ts`. |
-| Reuse HTTP and query helpers | `src/utils/response.ts` (`sendSuccess`, `sendCreated`, `sendNoContent`), `src/utils/pagination.ts` (`buildPaginationMeta`), and `src/core/database/query-builder.ts` (`buildFindOptions`). |
-| Reuse time and email safety utilities | `src/core/time/time.ts` (`parseInstant`) and `src/core/jobs/email-safety.ts` (`assertSafeEmailHeaders`, `assertNonProdEmailAllowed`). |
-| Generate or document a module | Use `npm run make:crud` and `src/docs/openapi.ts` (`generateOpenApi`). Check the generated `backend-template.json` for enabled features. |
+- **Register an endpoint or apply policy**. `src/core/http/endpoint-registry.ts` (`endpointRegistry`, `endpointPolicy`) and `src/core/http/mount-endpoint.ts` (`mountEndpoint`, `assertEndpointCoverage`).
+- **Shape a response**. Reuse `fieldsQuery`, `selectedFields`, and `projectFields` from `src/core/http/fields.ts`.
+<!-- @feature:auth:start -->
+- **Work with users**. Follow the module layout in `src/modules/user/` and `toUserResponse` in `src/modules/user/mappers/user.mapper.ts`.
+<!-- @feature:auth:end -->
+- **Reuse HTTP and query helpers**. `src/utils/response.ts` (`sendSuccess`, `sendCreated`, `sendNoContent`), `src/utils/pagination.ts` (`buildPaginationMeta`), and `src/core/database/query-builder.ts` (`buildFindOptions`).
+- **Parse timestamps**. `src/core/time/time.ts` (`parseInstant`).
+<!-- @feature:redis:start -->
+- **Connect to Redis**. `src/config/redis.ts` configures the client.
+<!-- @feature:redis:end -->
+<!-- @feature:email-worker:start -->
+- **Validate email delivery**. `src/core/jobs/email-safety.ts` (`assertSafeEmailHeaders`, `assertNonProdEmailAllowed`).
+<!-- @feature:email-worker:end -->
+- **Generate or document a module**. Use `npm run make:crud` and `src/docs/openapi.ts` (`generateOpenApi`). Check the generated `backend-template.json` for enabled features.
 
 This repository is a standalone, modular **Express 5 + TypeScript + Prisma + Zod** backend supporting **PostgreSQL** and **MySQL**. Every AI agent and contributor must follow these rules.
 

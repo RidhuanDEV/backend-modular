@@ -4,14 +4,27 @@
 
 Use `snake_case` for Python files, modules, functions, and variables. Use PascalCase for Pydantic DTOs, SQLAlchemy models, and classes. Match the names and boundaries in the nearest feature under `src/app/modules/`.
 
-| Task | Start here |
-| --- | --- |
-| Register routes or change API policy | `src/app/main.py` (`create_app`), `src/app/api/registry.py` (`EndpointId`, `Policy`, `policies`), and the feature's `router.py` and `schemas.py`. |
-| Validate input or shape a response | `src/app/api/schemas.py` (`DTO`, `Success`, `snapshot`), `src/app/core/inputs.py`, and the closest feature DTOs. |
-| Authorize requests and handle response errors | `src/app/api/dependencies.py` (`RequestContext`, `context`), `src/app/api/middleware.py` (`PolicyMiddleware`), and `src/app/core/errors.py` (`ApiError`). |
-| Write data and record audit events | Follow `src/app/modules/users/service.py` and `repository.py`. Reuse sessions from `src/app/database/engine.py` and `record` from `src/app/platform/audit/service.py`. |
-| Reuse shared infrastructure | Look in `src/app/platform/` for `Cache`, `Limiter`, `Storage`, `send_notification`, and the outbox worker. Use `src/app/core/clock.py` and `src/app/core/blocking.py` for time and blocking I/O. |
-| Add a module | `src/app/cli/generate.py` (`generate_module`) shows how a feature registers its router, endpoint policy, and model. Check the generated project’s `backend-template.json` for enabled features. |
+- **Register routes or change API policy**. `src/app/main.py` (`create_app`), `src/app/api/registry.py` (`EndpointId`, `Policy`, `policies`), and the feature's `router.py` and `schemas.py`.
+- **Shape a response**. `src/app/api/schemas.py` (`DTO`, `Success`, `snapshot`) and the closest feature DTOs.
+- **Apply request policy and handle errors**. `src/app/api/dependencies.py` (`context`), `src/app/core/context.py` (`Context`), `src/app/api/middleware.py` (`PolicyMiddleware`), and `src/app/core/errors.py` (`ApiError`).
+- **Manage database sessions**. `src/app/database/engine.py`.
+- **Reuse shared infrastructure**. Use `src/app/platform/rate_limit/service.py` (`Limiter`), `src/app/core/clock.py` for time, and `src/app/core/blocking.py` for blocking I/O.
+<!-- @feature:redis:start -->
+- **Reuse response caching**. `src/app/platform/cache/service.py` (`Cache`).
+<!-- @feature:redis:end -->
+<!-- @feature:auth:start -->
+- **Validate input or write user data**. `src/app/core/inputs.py`, `src/app/modules/users/service.py`, and `src/app/modules/users/repository.py`.
+<!-- @feature:auth:end -->
+<!-- @feature:audit:start -->
+- **Record audit events**. `src/app/platform/audit/service.py` (`record`).
+<!-- @feature:audit:end -->
+<!-- @feature:uploads:start -->
+- **Reuse upload storage**. Look for `Storage` in `src/app/platform/storage/`.
+<!-- @feature:uploads:end -->
+<!-- @feature:email-worker:start -->
+- **Work with the outbox worker**. `src/app/platform/jobs/worker.py` and `src/app/platform/mail/service.py` (`send_notification`).
+<!-- @feature:email-worker:end -->
+- **Add a module**. `src/app/cli/generate.py` (`generate_module`) shows how a feature registers its router, endpoint policy, and model. Check the generated project’s `backend-template.json` for enabled features.
 
 This repository is a standalone, typed **FastAPI + Pydantic v2 + Async SQLAlchemy 2 + Alembic** backend supporting **PostgreSQL** and **MySQL** via `uv`. Every AI agent and contributor must follow these rules.
 

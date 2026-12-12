@@ -2,14 +2,21 @@
 
 ## Codebase Map
 
-Use NestJS file suffixes such as `.module.ts`, `.controller.ts`, `.service.ts`, and `.dto.ts`. Follow `src/modules/users/` for plural feature folders and `dto/` for DTOs. Name functions and members in camelCase and classes in PascalCase.
+Use NestJS file suffixes such as `.module.ts`, `.controller.ts`, `.service.ts`, and `.dto.ts`. Use plural feature folders and a `dto/` folder within a feature. Name functions and members in camelCase and classes in PascalCase.
 
-| Task | Start here |
-| --- | --- |
-| Register an endpoint or apply policy | `src/main.ts` (`createApp`), `src/common/endpoint/endpoint.registry.ts` (`Endpoint`, `EndpointPolicyService`), and `src/common/endpoint/registry-verifier.ts`. |
-| Validate input or shape responses | Follow `src/modules/users/dto/user.dto.ts`. Reuse `PageQueryDto` and `fieldsAllowed` from `src/common/dto/pagination.dto.ts`, `MaxUtf8Bytes` from `src/common/dto/password.ts`, and `success` or `pagination` from `src/common/http/response.ts`. |
-| Reuse audit, time, and search | `src/common/audit/audit.service.ts` (`AuditService`), `src/platform/time/time.service.ts` (`TimeService`), and `src/platform/database/text-search.ts` (`textSearchPage`). |
-| Add a feature | `src/tools/generate-feature.ts` (`generateFeature`) backs `npm run generate:feature`. Check the generated `backend-template.json` for enabled features. |
+- **Register an endpoint or apply policy**. `src/main.ts` (`createApp`), `src/common/endpoint/endpoint.registry.ts` (`Endpoint`, `EndpointPolicyService`), and `src/common/endpoint/registry-verifier.ts`.
+- **Validate pagination or shape responses**. Reuse `PageQueryDto` and `fieldsAllowed` from `src/common/dto/pagination.dto.ts`, and `success` or `pagination` from `src/common/http/response.ts`.
+- **Parse timestamps**. `src/platform/time/time.service.ts` (`TimeService`).
+<!-- @feature:auth:start -->
+- **Work with users**. Follow `src/modules/users/dto/user.dto.ts`. Reuse `MaxUtf8Bytes` from `src/common/dto/password.ts` and `textSearchPage` from `src/platform/database/text-search.ts`.
+<!-- @feature:auth:end -->
+<!-- @feature:rbac:start -->
+- **Work with roles**. `src/modules/roles/roles.service.ts` owns role operations.
+<!-- @feature:rbac:end -->
+<!-- @feature:audit:start -->
+- **Record audit events**. `src/common/audit/audit.service.ts` (`AuditService`).
+<!-- @feature:audit:end -->
+- **Add a feature**. `src/tools/generate-feature.ts` (`generateFeature`) backs `npm run generate:feature`. Check the generated `backend-template.json` for enabled features.
 
 This repository is a standalone, modular **NestJS 12 + TypeScript + Prisma** backend supporting **PostgreSQL** and **MySQL**. Every AI agent and contributor must follow these rules.
 

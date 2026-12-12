@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-laravel.git",
-    "commit": "f6819bf6c058c453c34035f0d000ad528bd782e6",
+    "commit": "2864412012eea1cbdd4d62be86bc56fcd2e36ef8",
     "dirty": false
   },
   "requirements": {
@@ -32,7 +32,7 @@
     ".env.mysql.example": "00b6611ab1cc755b419db72d29563b55937fed3f05c6894edf475b64cb004e8a",
     ".prettierignore": "94cb46beb8f562e74a0619aa7c9df22ff92afa206d09a6bd75137d7ef5eb830b",
     ".prettierrc.json": "cebeb031c68f5d518eadb83552f46808eb6355e35db2297c376fd8ad437cc584",
-    "AGENTS.md": "745ab5f1cf9163e20e19ec540a2520ba035de0e4e67d49342e4d24dd16974aeb",
+    "AGENTS.md": "83814ecb1ed5282f6e57b0391596bbed27574ed003e724a1f218fb8a08c8d07f",
     "CLAUDE.md": "e90eebc4ba98ba37310cc4c297695f2471a3539dbfab6194882f3788541bf238",
     "CONTRIBUTING.md": "d62bf1e11250084619402a4b2443f5df41176ecd25f9b27163034616592936b3",
     "DEPENDENCIES.md": "edb241b4029e844d545aa17197af37e60375a53c73e26936e1b3b3b486524ed3",

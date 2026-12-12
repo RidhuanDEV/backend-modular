@@ -4,13 +4,22 @@
 
 Use lowercase package names, descriptive `snake_case.go` filenames where needed, and `_test.go` for tests. Follow the closest package’s conventions and export identifiers that other packages use.
 
-| Task | Start here |
-| --- | --- |
-| Trace HTTP startup and routing | `cmd/api/main.go`, `internal/app/services.go` (`New`), `internal/httpapi/registry.go` (`Resolve`), and `internal/httpapi/registration.go` (`register`, `Server.enforce`). |
-| Change a feature | Follow `internal/<feature>/service.go` and its HTTP handlers. Reuse `internal/db/projection/projection.go` for response projections. |
-| Reuse validation or privilege checks | `internal/fault/fault.go` (`DB`, `UUID`, `Email`, `Name`) and `internal/role/privilege.go` (`PermissionsWithinActor`, `RoleWithinActor`). |
-| Write data and audit the mutation | `internal/db/connection.go` (`ConnectProvider`, `Connection.Transaction`) and `internal/audit/audit.go` (`Capture`, `Mutate`, `Writer.Read`). |
-| Change SQL or storage | Edit the provider SQL under `internal/db/queries/` or `internal/db/mysql/queries/` and run `make sqlc`. Reuse `Storage`, `NewLocal`, or `NewS3` in `internal/storage/storage.go`. |
+- **Trace HTTP startup and routing**. `cmd/api/main.go`, `internal/app/services.go` (`New`), `internal/httpapi/registry.go` (`Resolve`), and `internal/httpapi/registration.go` (`register`, `Server.enforce`).
+- **Change a feature**. Follow `internal/<feature>/service.go` and its HTTP handlers.
+- **Reuse validation or database helpers**. `internal/fault/fault.go` (`DB`, `UUID`, `Email`, `Name`) and `internal/db/connection.go` (`ConnectProvider`, `Connection.Transaction`).
+- **Change SQL**. Edit the provider SQL under `internal/db/queries/` or `internal/db/mysql/queries/` and run `make sqlc`.
+<!-- @feature:auth:start -->
+- **Project user responses**. `internal/db/projection/projection.go`.
+<!-- @feature:auth:end -->
+<!-- @feature:rbac:start -->
+- **Check privilege boundaries**. `internal/role/privilege.go` (`PermissionsWithinActor`, `RoleWithinActor`).
+<!-- @feature:rbac:end -->
+<!-- @feature:audit:start -->
+- **Record audit events**. `internal/audit/audit.go` (`Capture`, `Mutate`, `Writer.Read`).
+<!-- @feature:audit:end -->
+<!-- @feature:uploads:start -->
+- **Reuse upload storage**. `internal/storage/storage.go` (`Storage`, `NewLocal`, `NewS3`).
+<!-- @feature:uploads:end -->
 
 Check `backend-template.json` in generated projects before using code owned by optional features.
 

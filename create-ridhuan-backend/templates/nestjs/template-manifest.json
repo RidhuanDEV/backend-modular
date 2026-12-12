@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-nestjs.git",
-    "commit": "5dee38f35423af1efdbe704969e0f9ccc19ba36a",
+    "commit": "14283f7517f58ac0bedda71993cb6bfee1590c5a",
     "dirty": false
   },
   "requirements": {
@@ -20,7 +20,7 @@
     ".env.mysql.example": "40eba60549f4f006e9c380433f55c1b2166b8bc572d4868f15e3627d2c10e9a9",
     ".prettierignore": "191d579677e0c4483a52efa13b541de946143d40efee807f4f46234d38ca4138",
     ".prettierrc.json": "750d51495eb805e246d31fba17dd929362b43ac5182b4e393b0997c206ca2331",
-    "AGENTS.md": "3d4affb88e3eb76c15171aceb476c1d0fcd1c4e709e135f38016c3417f3d17af",
+    "AGENTS.md": "030803e78d24f941568b3884a58410d74816ac6fe924fc9cb58fcfef1895d35a",
     "CLAUDE.md": "b9649ec8c9cf9887f9ed27bafd32d6a9ff3229f59574d88a9df3ee92b5267585",
     "CONTRIBUTING.md": "9b065c4a7d1926e037e092eca43d8c33381eb63e7d3f8c38b5aec8005c1a0079",
     "Dockerfile": "11d10064c138f992c2451fe0a612b164bc3ea2d1a80dd635745b5df5a6b8f132",

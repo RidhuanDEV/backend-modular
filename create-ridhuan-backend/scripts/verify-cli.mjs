@@ -33,6 +33,56 @@ function run(name, args, cwd = scratch, expected = 0) {
   );
   return result.stdout;
 }
+
+async function verifyAgentGuides(project, id) {
+  const agents = await readFile(join(project, "AGENTS.md"), "utf8");
+  const claude = await readFile(join(project, "CLAUDE.md"), "utf8");
+  const sections = agents.replaceAll("\r\n", "\n").split("\n## ");
+  const map = sections.find((section) => section.startsWith("Codebase Map\n"));
+  assert(map, `${id}: AGENTS.md is missing its codebase map`);
+  assert(!map.includes("@feature:"), `${id}: feature markers remain in the codebase map`);
+  assert(claude.includes("(AGENTS.md#codebase-map)"), `${id}: CLAUDE.md must link to the codebase map`);
+  assert(claude.includes("(AGENTS.md)"), `${id}: CLAUDE.md must link to the engineering contract`);
+
+  let apiProject;
+  let infrastructureProject;
+  let javaRoot;
+  if (id === "dotnet") {
+    const projects = await readdir(join(project, "src"));
+    apiProject = projects.find((name) => name.endsWith(".Api"));
+    infrastructureProject = projects.find((name) => name.endsWith(".Infrastructure"));
+    assert(apiProject && infrastructureProject, "Generated .NET projects are missing");
+  } else if (id === "springboot") {
+    const source = join("src", "main", "java");
+    const files = await readdir(join(project, source), { recursive: true });
+    const entry = files.find((file) => file.endsWith(`${sep}BackendApplication.java`));
+    assert(entry, "Generated Spring Boot entry point is missing");
+    javaRoot = join(source, entry.slice(0, entry.lastIndexOf(sep)));
+  }
+
+  let pathCount = 0;
+  const fragments = map.split("`");
+  for (let index = 1; index < fragments.length; index += 2) {
+    const reference = fragments[index];
+    if (reference.includes("<")) continue;
+    const directory = reference.split("/")[0];
+    let path;
+    if (["app", "cmd", "contracts", "internal", "routes", "src", "stubs"].includes(directory)) {
+      path = reference;
+    } else if (javaRoot && (["config", "notifications", "operations", "platform"].includes(directory) || reference === "BackendApplication.java")) {
+      path = join(javaRoot, reference);
+    } else if (apiProject && ["Controllers", "Endpoints", "Middleware"].includes(directory)) {
+      path = join("src", apiProject, reference);
+    } else if (infrastructureProject && ["Jobs", "Observability", "Persistence", "Storage"].includes(directory)) {
+      path = join("src", infrastructureProject, reference);
+    }
+    if (path === undefined) continue;
+    assert(existsSync(join(project, path)), `${id}: AGENTS.md references missing path ${path}`);
+    pathCount++;
+  }
+  assert(pathCount > 0, `${id}: codebase map has no source paths`);
+  return map;
+}
 try {
   const asset = process.env.CLI_TARBALL;
   const pack = asset
@@ -420,10 +470,7 @@ try {
           `${directory}/.gitignore must be committable so a clone keeps the directory`,
         );
     assert(!files.includes("node_modules"));
-    const agents = await readFile(join(project, "AGENTS.md"), "utf8");
-    const claude = await readFile(join(project, "CLAUDE.md"), "utf8");
-    assert(agents.includes("## Codebase Map"), `${id}/${database}: AGENTS.md is missing its codebase map`);
-    assert(claude.includes("(AGENTS.md#codebase-map)"), `${id}/${database}: CLAUDE.md is missing its codebase map link`);
+    await verifyAgentGuides(project, id);
     assert(
       !files.includes("template-manifest.json"),
       `${id}/${database}: stale template-manifest.json must not remain in generated project`,
@@ -985,6 +1032,27 @@ try {
       "@feature:",
     ),
   );
+  const guideCases = [
+    ["express-typescript", ["--features", "redis"], "src/config/redis.ts", "src/core/jobs/email-safety.ts"],
+    ["nestjs", ["--preset", "auth-rbac"], "src/modules/roles/roles.service.ts", "src/common/audit/audit.service.ts"],
+    ["golang", ["--preset", "auth-rbac"], "internal/role/privilege.go", "internal/audit/audit.go"],
+    ["dotnet", ["--features", "uploads,redis"], "Storage/ObjectStorage.cs", "Jobs/EmailWorker.cs"],
+    ["fastapi", ["--features", "email-worker"], "src/app/platform/jobs/worker.py", "src/app/platform/audit/service.py"],
+    ["springboot", ["--features", "notifications", "--java-package", "org.acme.guide"], "notifications/NotificationService.java", "platform/mail/EmailJobs.java"],
+    ["laravel", ["--features", "auth,audit"], "app/Support/Audit/Audit.php", "app/Infrastructure/Outbox/Outbox.php"],
+  ];
+  for (const [id, selection, retained, removed] of guideCases) {
+    for (const database of ["postgresql", "mysql"]) {
+      for (const [profile, flags] of [["minimal", ["--preset", "minimal"]], ["limited", selection]]) {
+        const name = `guide-${id}-${database}-${profile}`;
+        run(process.execPath, [executable, name, "--template", id, "--database", database, ...flags, "--yes", "--no-install"]);
+        const map = await verifyAgentGuides(join(scratch, name), id);
+        assert(!map.includes(removed), `${name}: disabled feature is still documented`);
+        assert.equal(map.includes(retained), profile === "limited", `${name}: selected feature guidance is incorrect`);
+      }
+    }
+  }
+  console.log("Agent guide paths and CLAUDE.md links passed for all 28 minimal and limited scaffolds");
   console.log("Dynamic composable feature pruning E2E checks passed across all 7 templates");
   if (keep) console.log(`Consumer fixture: ${scratch}`);
 } finally {

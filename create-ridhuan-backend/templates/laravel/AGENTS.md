@@ -4,13 +4,21 @@
 
 Use PascalCase PHP classes and matching filenames under the Composer namespace, camelCase methods, and the existing Laravel suffixes `Controller`, `Request`, `Service`, and `Resource`. For module scaffolding, use a PascalCase module name and follow the generated `snake_case` module ID.
 
-| Task | Start here |
-| --- | --- |
-| Register or trace an endpoint | `routes/web.php` delegates to `app/Support/Endpoint/EndpointRegistry.php` (`mount`, `verify`). Follow the feature’s controller, request validation, data objects, service, and resource under `app/Modules/`. |
-| Reuse input, output, and config helpers | `app/Support/Http/` owns `BackendRequest`, `Input`, `Api`, and `SecurityHeaders`. Read typed settings through `app/Support/Config/Settings.php`. |
-| Reuse authorization and audit | `app/Modules/Users/Policies/AccessPolicy.php` owns `permits`, `within`, and `guardSystemPermissionHolders`. Use `app/Support/Audit/Audit.php` (`write`) for audit persistence. |
-| Reuse storage and job adapters | `app/Infrastructure/Storage/ObjectStorage.php` and `app/Infrastructure/Outbox/Outbox.php` (`claim`, `renew`, `complete`). |
-| Add a module | `app/Console/Commands/MakeBackendModule.php` and `stubs/` produce the feature’s `endpoints.php` and provider migration drafts. Check the generated `backend-template.json` for enabled features. |
+- **Register or trace an endpoint**. `routes/web.php` delegates to `app/Support/Endpoint/EndpointRegistry.php` (`mount`, `verify`). Follow the feature’s controller, request validation, data objects, service, and resource under `app/Modules/`.
+- **Reuse input, output, and config helpers**. `app/Support/Http/` owns `BackendRequest`, `Input`, `Api`, and `SecurityHeaders`. Read typed settings through `app/Support/Config/Settings.php`.
+<!-- @feature:rbac:start -->
+- **Check role and permission boundaries**. `app/Modules/Users/Policies/AccessPolicy.php` owns `permits`, `within`, and `guardSystemPermissionHolders`.
+<!-- @feature:rbac:end -->
+<!-- @feature:audit:start -->
+- **Record audit events**. `app/Support/Audit/Audit.php` (`write`).
+<!-- @feature:audit:end -->
+<!-- @feature:uploads:start -->
+- **Reuse upload storage**. `app/Infrastructure/Storage/ObjectStorage.php`.
+<!-- @feature:uploads:end -->
+<!-- @feature:email-worker:start -->
+- **Work with the email outbox**. `app/Infrastructure/Outbox/Outbox.php` (`claim`, `renew`, `complete`).
+<!-- @feature:email-worker:end -->
+- **Add a module**. `app/Console/Commands/MakeBackendModule.php` and `stubs/` produce the feature’s `endpoints.php` and provider migration drafts. Check the generated `backend-template.json` for enabled features.
 
 Authoritative engineering contract for this PHP 8.5 / Laravel 13 modular backend (PostgreSQL & MySQL). Read `README.md`, `docs/ARCHITECTURE.md`, `docs/REFERENCE.md`, and `contracts/endpoints.json` before editing.
 
