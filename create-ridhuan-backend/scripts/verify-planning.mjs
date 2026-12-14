@@ -3,7 +3,18 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, readdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+const accessKey = "private-test-value";
+const dbHost = "private.invalid";
+
+function assertRedacted(text) {
+  for (const value of [accessKey, dbHost]) assert(!text.includes(value), "Connection setting leaked");
+}
+
 export async function verifyPlanning({ scratch, executable, catalog, run }) {
+  assertRedacted("/private/var/folders/consumer");
+  for (const value of [accessKey, dbHost]) {
+    assert.throws(() => assertRedacted(JSON.stringify({ value })), /Connection setting leaked/);
+  }
   const cli = (flags, exit = 0) => run(process.execPath, [executable, ...flags], scratch, exit);
   const read = name => readFile(join(scratch, name), "utf8");
   for (const { id } of [...catalog.frameworks, ...catalog.experimental]) {
@@ -14,17 +25,17 @@ export async function verifyPlanning({ scratch, executable, catalog, run }) {
     const config = join(source, "ridhuan.config.json");
     const flags = [source, ...extra, "-t", id, "--database=mysql", "--save-config", "--yes"];
     if (!pilot) flags.push("--features", "email-worker", "--deployment", "api-worker",
-      "--s3-access-key", "private-test-value", "--db-host", "private.invalid");
+      "--s3-access-key", accessKey, "--db-host", dbHost);
     const before = await readdir(scratch);
     const output = cli([...flags, "--dry-run"]);
-    assert(!output.includes("private"));
+    assertRedacted(output);
     const plan = JSON.parse(output);
     assert.deepEqual(plan.conflicts, []);
     assert.equal(plan.install, true);
     assert.deepEqual(await readdir(scratch), before);
     cli([...flags, "--no-install"]);
     const saved = await read(config);
-    assert(!saved.includes("private"));
+    assertRedacted(saved);
     assert.deepEqual(JSON.parse(saved), plan.options);
     const replay = JSON.parse(cli([copy, ...extra, "--config", config, "--dry-run"]));
     assert.deepEqual(replay.options, plan.options);

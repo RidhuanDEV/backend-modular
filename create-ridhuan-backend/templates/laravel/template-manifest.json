@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-laravel.git",
-    "commit": "b2100b1d1823733eaa68b9b885a4059c2e118591",
+    "commit": "f06feff26ec46c21117d7abcb2818c99e687e138",
     "dirty": false
   },
   "requirements": {
@@ -149,7 +149,7 @@
     "compose.override.yaml.example": "0c9711ff61d000e59493672e8721d48c45baa38f77ab080a20474c39c709e91a",
     "compose.yaml": "a4c91834ff0230b7bc9418bdbf6e6bff33e75b30e9a9c907d35b46605d17d9f7",
     "composer.json": "97118c539ab3d04880f92f6436b5fd696d152b5d6dbe0d8dfede48b3509f142a",
-    "composer.lock": "33d0a335b5449c3fe108d9ace26703522df24ca9b049b9d6c322b246e4c9111a",
+    "composer.lock": "9dc264883f466af4b2b2e766b2821d9932620fc4690b639945ac3a21fdc5a358",
     "config/app.php": "5c86fb893a841a8ee1b14c1b988538f0e2404f3d349b6fc80eed5e99619ef62f",
     "config/auth.php": "93b63f3ca5fefbe8f3306c47b7d39204bfdb3498174f433c06d7329aaa21f35e",
     "config/backend.php": "5d580206fe934527879f7bf82651e08e1c8d4bbb924be9221fd17e1ac6ec6747",
