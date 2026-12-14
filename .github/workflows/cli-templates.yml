@@ -148,7 +148,7 @@ jobs:
         if: matrix.template == 'dotnet'
         with:
           global-json-file: modular-NET/global.json
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         if: matrix.template == 'springboot'
         with:
           distribution: temurin
@@ -222,7 +222,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: CLI_TARBALL="$(find artifact -name '*.tgz' -print -quit)" npm test
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '25'
@@ -273,7 +273,7 @@ jobs:
         if: matrix.template == 'springboot'
         with:
           python-version: '3.13'
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         if: matrix.template == 'springboot'
         with:
           distribution: temurin
