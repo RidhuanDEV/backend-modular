@@ -1,12 +1,12 @@
 # Backend Modular
 
-[Quality matrix and verification evidence](docs/QUALITY-MATRIX.md)
+[V2 migration guide](docs/MIGRATING-TO-V2.md) · [Quality matrix](docs/QUALITY-MATRIX.md) · [Architecture review](docs/ARCHITECTURE-REVIEW-V2.md) · [Security controls](docs/CONTROLS-V2.md)
 
 [Deployment choices](create-ridhuan-backend/README.md#deployment-choices) · [Decision and rollback](docs/DEPLOYMENT.md)
 
 [Experimental Rust pilot](https://github.com/RidhuanDEV/modular-rust) · [CLI opt-in instructions](create-ridhuan-backend/README.md) · [Architecture decision](modular-rust/docs/ADR-001.md)
 
-Rust supports the minimal manual profile with PostgreSQL or MySQL. The seven stable templates remain the default choices.
+Rust is opt-in with `--experimental --template rust`. Manual and Docker Compose projects default to `minimal` and accept `auth-rbac`, `full` or individual features on PostgreSQL or MySQL. See the [Rust verification plan](docs/QUALITY-MATRIX.md#rust-pilot). The seven stable templates remain the default choices.
 
 **Choose your framework. Generate one backend. Run it your way.**
 
@@ -17,7 +17,7 @@ Rust supports the minimal manual profile with PostgreSQL or MySQL. The seven sta
 [![npm monthly downloads](https://img.shields.io/npm/dm/create-ridhuan-backend?style=flat-square)](https://www.npmjs.com/package/create-ridhuan-backend)
 [![MIT license](https://img.shields.io/github/license/RidhuanDEV/backend-modular?style=flat-square)](LICENSE)
 
-Backend Modular brings seven backend starters together behind one CLI: **`create-ridhuan-backend`**. Choose a framework, PostgreSQL or MySQL, and manual or Docker setup. The CLI creates a project with configuration and instructions matching your choices.
+Backend Modular provides seven stable starters and opt-in Rust through **`create-ridhuan-backend`**. Choose a framework, PostgreSQL or MySQL, and manual or Docker setup. The CLI creates a project with configuration and instructions matching your choices.
 
 This repository contains the CLI, bundled template snapshots, the framework source repositories as Git submodules, and shared verification documentation. Your generated application contains only the framework you select.
 
@@ -63,7 +63,7 @@ The CLI generates the project; it does not start your server. Generated files ar
 
 ## Frameworks
 
-All seven templates in this source revision support **PostgreSQL and MySQL**.
+All eight templates in this source revision support **PostgreSQL and MySQL**.
 
 | Framework | CLI template | Main building blocks | Source |
 | --- | --- | --- | --- |
@@ -74,6 +74,7 @@ All seven templates in this source revision support **PostgreSQL and MySQL**.
 | FastAPI | `fastapi` | FastAPI, Pydantic, SQLAlchemy, Alembic | [FastAPI repository](https://github.com/RidhuanDEV/modular-fastapi) |
 | Spring Boot | `springboot` | Spring MVC, JPA, Flyway | [Spring Boot repository](https://github.com/RidhuanDEV/modular-springboot) |
 | Laravel | `laravel` | Laravel, Eloquent, native migrations | [Laravel repository](https://github.com/RidhuanDEV/modular-laravel) |
+| Rust (experimental) | `rust` with `--experimental` | Axum, Tokio, SQLx | [Rust repository](https://github.com/RidhuanDEV/modular-rust) |
 
 Read the [CLI framework table](create-ridhuan-backend/README.md#choose-a-framework) for host tool requirements. Each framework keeps its own contracts, migrations, and development conventions.
 
@@ -229,3 +230,18 @@ Packing creates an archive; publishing it to npm is a separate release action. S
 ## License
 
 [MIT](LICENSE) · Maintained by [RidhuanDEV](https://github.com/RidhuanDEV).
+
+## Plan a module in a generated project
+
+From the project root with the updated CLI on PATH, preview a module and then write its implementation checklist.
+
+```sh
+create-ridhuan-backend module add PaymentHistory --dry-run
+create-ridhuan-backend module add PaymentHistory
+```
+
+The preview is JSON. The second command creates only `docs/module-PaymentHistory.md`. Use a PascalCase name with 2–48 ASCII letters or digits. Existing plans are protected even when their names differ only in case. The CLI reads `backend-template.json` and checks the guide, so no saved CLI configuration is needed.
+
+Full Express, NestJS, Laravel, FastAPI and Spring Boot projects receive native commands for manual review. NestJS uses a suggested plural folder name. Check irregular plurals yourself. Go, ASP.NET Core and experimental Rust use manual steps. In a reduced project, follow the private example in a separate full project. The default mode never executes project scripts, registers routes or runs migrations.
+
+For a trusted, complete project with dependencies installed, preview the native action with `create-ridhuan-backend module add PaymentHistory --native --dry-run`. Remove `--dry-run` only in an isolated checkout with the server stopped. This runs project code, including build steps for NestJS and Spring Boot. Native generators may edit multiple files, register protected handlers or create migration drafts. Review the diff before starting the service. No migration is applied by this command. A failed native tool may leave partial changes. Inspect them before retrying.

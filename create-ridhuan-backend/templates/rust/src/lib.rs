@@ -1,4 +1,6 @@
 #![forbid(unsafe_code)]
+pub mod modules;
+pub mod selection;
 pub mod store;
 use axum::{
     Json, Router,
@@ -8,6 +10,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
+use modules::App;
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 use store::Store;
@@ -29,7 +32,7 @@ async fn ready(State(store): State<Store>) -> Reply {
         unavailable()
     }
 }
-async fn catalog(State(store): State<Store>, Path(id): Path<i32>) -> Reply {
+async fn catalog(State(store): State<App>, Path(id): Path<i32>) -> Reply {
     match store.title(id).await {
         Ok(Some(title)) => (StatusCode::OK, Json(json!({"id":id,"title":title}))),
         Ok(None) => (StatusCode::NOT_FOUND, Json(json!({"error":"not_found"}))),
@@ -52,6 +55,12 @@ async fn request_context(request: Request, next: Next) -> Response {
     if let Ok(value) = HeaderValue::from_str(&id.to_string()) {
         response.headers_mut().insert("x-request-id", value);
     }
+    // @feature:!otel && !redis:start
+    response
+        .headers_mut()
+        .entry("cache-control")
+        .or_insert(HeaderValue::from_static("no-store"));
+    // @feature:!otel && !redis:end
     response.headers_mut().insert(
         "x-content-type-options",
         HeaderValue::from_static("nosniff"),
@@ -60,12 +69,22 @@ async fn request_context(request: Request, next: Next) -> Response {
     response
 }
 
-pub fn router(store: Store) -> Router {
+pub fn router(store: Store, app: App) -> Router {
     Router::new()
         .route("/health", get(live))
         .route("/live", get(live))
         .route("/ready", get(ready))
-        .route("/api/catalog/{id}", get(catalog))
-        .layer(middleware::from_fn(request_context))
         .with_state(store)
+        .merge(
+            Router::new()
+                .route("/api/catalog/{id}", get(catalog))
+                .with_state(app.clone()),
+        )
+        // @feature:auth:start
+        .merge(app.clone().routes())
+        // @feature:auth:end
+        // @feature:redis || otel:start
+        .layer(middleware::from_fn_with_state(app, modules::guard))
+        // @feature:redis || otel:end
+        .layer(middleware::from_fn(request_context))
 }

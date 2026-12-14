@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { cp, readFile, writeFile, readdir, unlink } from "node:fs/promises";
+import { constants, copyFile, mkdir, readFile, realpath, writeFile, readdir } from "node:fs/promises";
 import { basename, dirname, join, resolve, relative, isAbsolute } from "node:path";
 import { objectRecord, readManifest } from "../templates.js";
 import type { ProjectAnswers, TemplateManifest } from "../types.js";
@@ -11,6 +11,7 @@ export async function verifySnapshot(source: string, manifest: TemplateManifest)
     const target = resolve(source, path);
     const rel = relative(source, target);
     if (isAbsolute(rel) || rel.startsWith("..") || /(^|[\\/])\.git([\\/]|$)/.test(path)) throw new Error("Unsafe template manifest path");
+    if (await realpath(target) !== target) throw new Error("Linked template file");
     const actual = createHash("sha256").update(await readFile(target)).digest("hex");
     if (actual !== expected) throw new Error(`Template checksum mismatch: ${path}. Reinstall the CLI package.`);
   }
@@ -19,14 +20,20 @@ export async function copyTemplate(source: string, answers: ProjectAnswers): Pro
   const manifest = await readManifest(source, answers.templateId);
   if (!manifest.databaseProviders.includes(answers.databaseProvider)) throw new Error("Database provider is not supported by this snapshot");
   await verifySnapshot(source, manifest);
-  await cp(source, answers.targetDirectory, { recursive: true, errorOnExist: true, force: false });
-  // Git metadata ships renamed so it cannot alter the CLI's own checkout; restore every level, not only the root.
+  const directories = new Set([answers.targetDirectory]);
+  async function ensureParent(directory: string): Promise<void> {
+    if (directories.has(directory)) return;
+    await ensureParent(dirname(directory));
+    await mkdir(directory);
+    directories.add(directory);
+  }
   for (const path of Object.keys(manifest.files)) {
     const name = basename(path);
-    if (name !== "gitignore.template" && name !== "gitattributes.template") continue;
-    const shipped = join(answers.targetDirectory, path);
-    await writeFile(join(dirname(shipped), name === "gitignore.template" ? ".gitignore" : ".gitattributes"), await readFile(shipped), { flag: "wx" });
-    await unlink(shipped);
+    const output = name === "gitignore.template" ? ".gitignore" :
+      name === "gitattributes.template" ? ".gitattributes" : name;
+    const directory = join(answers.targetDirectory, dirname(path));
+    await ensureParent(directory);
+    await copyFile(join(source, path), join(directory, output), constants.COPYFILE_EXCL);
   }
   if (answers.databaseProvider === "mysql") {
     const compose = templateRegistry[answers.templateId].composeFile;
@@ -59,7 +66,6 @@ export async function copyTemplate(source: string, answers: ProjectAnswers): Pro
     ) + "\n",
     { flag: "wx" },
   );
-  await unlink(join(answers.targetDirectory, "template-manifest.json"));
   return manifest;
 }
 export async function updateNodePackage(target: string, name: string): Promise<void> {

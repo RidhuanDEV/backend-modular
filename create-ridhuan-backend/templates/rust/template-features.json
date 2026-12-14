@@ -1,1 +1,81 @@
-{"schemaVersion":1,"features":{}}
+{
+  "schemaVersion": 1,
+  "features": {
+    "auth": {
+      "requires": [],
+      "files": [
+        "src/identity.rs"
+      ],
+      "dependencies": [
+        "serde",
+        "ring",
+        "email_address",
+        "base64",
+        "jsonwebtoken"
+      ]
+    },
+    "rbac": {
+      "requires": [
+        "auth"
+      ],
+      "files": [
+        "src/roles.rs"
+      ]
+    },
+    "audit": {
+      "requires": [],
+      "files": []
+    },
+    "redis": {
+      "requires": [],
+      "files": [],
+      "dependencies": [
+        "redis"
+      ]
+    },
+    "notifications": {
+      "requires": [
+        "auth"
+      ],
+      "files": [
+        "src/messages.rs"
+      ],
+      "dependencies": [
+        "tokio-stream"
+      ]
+    },
+    "uploads": {
+      "requires": [
+        "auth"
+      ],
+      "files": [
+        "src/files.rs"
+      ],
+      "dependencies": [
+        "object_store",
+        "png",
+        "reqwest"
+      ]
+    },
+    "email-worker": {
+      "requires": [
+        "notifications"
+      ],
+      "files": [
+        "src/mail.rs"
+      ],
+      "dependencies": [
+        "lettre"
+      ]
+    },
+    "otel": {
+      "requires": [],
+      "files": [],
+      "dependencies": [
+        "opentelemetry",
+        "opentelemetry_sdk",
+        "opentelemetry-otlp"
+      ]
+    }
+  }
+}

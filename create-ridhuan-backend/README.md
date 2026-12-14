@@ -2,9 +2,40 @@
 
 Create a backend project with your preferred framework and database. The CLI copies a working starter, writes your configuration, and gives you instructions for running it.
 
-Choose **Express, NestJS, Go, ASP.NET Core, FastAPI, Spring Boot, or Laravel**, with **PostgreSQL or MySQL**. Each generated project includes authentication, permissions, audit logging, notifications, uploads, and API documentation.
+Choose **Express, NestJS, Go, ASP.NET Core, FastAPI, Spring Boot, or Laravel**, with **PostgreSQL or MySQL**. The preset and feature selection determine which modules are included.
 
-**Experimental Rust pilot** · With a build from this branch, run `node dist/bin/index.js pilot-api --experimental --template rust --database postgresql --preset minimal` from the CLI directory. Choose `mysql` for MySQL. Rust 1.100.1 and a C toolchain are needed for builds. Pass `--no-install` to defer Cargo fetch. Supply DATABASE_URL privately and follow GETTING-STARTED.md. The Cargo package stays named modular-rust to preserve the lockfile. The public catalog is loopback-only. Auth, RBAC, feature flags and Docker generation are unavailable. Unsupported options fail before project creation.
+**Experimental Rust pilot** · With a build from this branch, run `node dist/bin/index.js pilot-api --experimental --template rust --database postgresql --preset minimal` from the CLI directory. Choose `mysql` for MySQL. Rust 1.100.1 and a C toolchain are needed for builds. Pass `--no-install` to defer Cargo fetch. Supply DATABASE_URL privately and follow GETTING-STARTED.md. The Cargo package stays named modular-rust to preserve the lockfile. The server binds to loopback by default. Review APP_BIND and host port publication before exposing it. Choose minimal (default), auth-rbac, full or --features. The generator prunes modules and uses Cargo-resolved dependency subsets. Uploads support conditional writes and recovery for local or S3 PNG storage. Use `--mode docker` to generate Compose instructions and skip the host Cargo fetch. Unsupported options fail before project creation.
+
+## Preview and repeat generation
+
+These examples use a local build from this checkout. Run them from the CLI directory.
+
+```sh
+node dist/bin/index.js orders -t nestjs --features email-worker --deployment api-worker --dry-run --save-config
+node dist/bin/index.js orders -t nestjs --features email-worker --deployment api-worker --yes --save-config --no-install
+node dist/bin/index.js another --config orders/ridhuan.config.json --no-install
+node dist/bin/index.js review --regenerate orders --dry-run
+node dist/bin/index.js review --regenerate orders
+```
+
+- `--dry-run` uses noninteractive defaults and validates the snapshot and resolved choices. It prints JSON with the absolute destination, portable options, intended dependency installation, config path and conflicts. A destination conflict returns exit code 1. Invalid input fails on stderr. The preview skips writes, Git, tool checks, dependency installation and database probes.
+- `--save-config` writes `ridhuan.config.json` inside a new project. Existing commands still work without it. Keep the file for replay. The saved choices include resolved features, port, storage type, Redis selection, deployment if selected, and applicable Go or Java identifiers. Database connection details, S3 endpoints, credentials and the destination name stay out. Supply environment settings separately.
+- `--config <file>` generates a project from a regular JSON file up to 16 KiB. It saves the resolved configuration in the new project. Pass the destination separately. Only `--yes`, `--no-install`, `--experimental`, `--dry-run` and `--save-config` may accompany this option. Unknown keys and incompatible selections fail before generation.
+- `--regenerate <source>` reads the saved configuration from a sibling project. Choose a **new** destination, even if an existing directory is empty. The source and its secrets stay untouched. Dependencies are deferred. Compare changes before merging, check the port and configure external services before starting the new project. A failed generation can leave an incomplete destination. Use a fresh name for the next attempt.
+- An older project without saved choices can use a hand-written configuration and `--config` with a new destination. Replay uses the current CLI templates. Pin your CLI version for reproducible scaffolds.
+
+A configuration requires `schemaVersion` and `template`. Select either a preset or a feature array. Additional optional fields are `database`, `deployment`, `mode`, `port` (integer), `redis` (boolean), `storage`, `java-package` and `go-module`. Framework restrictions apply. Rust requires explicit `--experimental` on every invocation. Reuse the saved preset or resolved features with either provider.
+
+```json
+{
+  "schemaVersion": 1,
+  "template": "nestjs",
+  "database": "mysql",
+  "features": ["email-worker"],
+  "deployment": "api-worker",
+  "port": 3100
+}
+```
 
 ## Deployment choices
 
@@ -22,7 +53,7 @@ node dist/bin/index.js inbox --template nestjs --deployment microservice --featu
 | `api-worker` | Requires `email-worker`. Start the API stack first. Run the background profile independently. The native worker keeps the same application outbox. |
 | `microservice` | Requires `notifications`. Adds a standalone Node.js comparison service that accepts authenticated observations from a local client. It cannot send mail or modify application data. |
 
-For explicit selections, read DEPLOYMENT.md and GETTING-STARTED.md in the generated project. The experimental Rust template supports only the minimal modular monolith. Its instructions are in GETTING-STARTED.md. Unsupported selections fail before creating a project. No deployment command provisions a production host.
+For explicit selections, read DEPLOYMENT.md and GETTING-STARTED.md in the generated project. Rust supports manual and Compose deployment. Select email-worker for api-worker or notifications for the microservice observer. Its instructions are in GETTING-STARTED.md. Unsupported selections fail before creating a project. No deployment command provisions a production host.
 
 **Start here:** [Get the CLI](#get-the-cli) → [Create a project](#create-a-project) → [Run your application](#run-your-application).
 
@@ -37,7 +68,7 @@ For explicit selections, read DEPLOYMENT.md and GETTING-STARTED.md in the genera
 
 ## Features
 
-- Seven framework choices, each with PostgreSQL or MySQL.
+- Seven stable choices and opt-in Rust, each with PostgreSQL or MySQL.
 - Typed starters with authentication, live permissions, audit, uploads, notifications, and an email worker.
 - Manual or Docker setup, optional Redis and S3, and fresh local secrets.
 - A generated setup guide and source/hash provenance for your selected template.
@@ -444,3 +475,22 @@ Use `-- --only nestjs` (or `express`, `golang`, `dotnet`, `fastapi`, `springboot
 ### Readable source layout
 
 Prettier uses 80 columns for TypeScript and pure PHP (PHP plugin); Ruff uses 88, CSharpier uses 100, Java uses google-java-format, and Go uses gofmt. Install Laravel formatter dependencies with `npm ci --ignore-scripts` and restore CSharpier with `dotnet tool restore --tool-manifest dotnet-tools.json` in its source repository. Larger payloads should be written with one field per line. Width targets cannot guarantee wrapping every short array, string or comment.
+
+## Plan a module in a generated project
+
+From the project root with the updated CLI on PATH, preview a module and then write its implementation checklist.
+
+```sh
+create-ridhuan-backend module add PaymentHistory --dry-run
+create-ridhuan-backend module add PaymentHistory
+```
+
+The preview is JSON. The second command creates only `docs/module-PaymentHistory.md`. Use a PascalCase name with 2–48 ASCII letters or digits. Existing plans are protected even when their names differ only in case. The CLI reads `backend-template.json` and checks the guide, so no saved CLI configuration is needed.
+
+Full Express, NestJS, Laravel, FastAPI and Spring Boot projects receive native commands for manual review. NestJS uses a suggested plural folder name. Check irregular plurals yourself. Go, ASP.NET Core and experimental Rust use manual steps. In a reduced project, follow the private example in a separate full project. The default mode never executes project scripts, registers routes or runs migrations.
+
+For a trusted, complete project with dependencies installed, preview the native action with `create-ridhuan-backend module add PaymentHistory --native --dry-run`. Remove `--dry-run` only in an isolated checkout with the server stopped. This runs project code, including build steps for NestJS and Spring Boot. Native generators may edit multiple files, register protected handlers or create migration drafts. Review the diff before starting the service. No migration is applied by this command. A failed native tool may leave partial changes. Inspect them before retrying.
+
+## Migrating an existing 1.8.8 project
+
+Reconstruct the selection from the original project and preview it with `--dry-run`. Generate a separate project with `--save-config --no-install` before using `--regenerate`. Keep existing migrations, user code and secrets separate. Test the reviewed changes against a restored database before rollout. The source repository includes the full guide in `docs/MIGRATING-TO-V2.md`.

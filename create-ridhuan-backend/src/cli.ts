@@ -1,6 +1,9 @@
+import { addModule } from "./module.js";
 import { randomBytes } from "node:crypto";
-import { existsSync, readdirSync, lstatSync, realpathSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
+import { lstatSync, realpathSync } from "node:fs";
+import { checkTarget, request, preview, portable, saveConfig } from "./planning.js";
+import { verifySnapshot } from "./scaffold/files.js";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve, join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isIP } from "node:net";
@@ -14,7 +17,7 @@ import {
 } from "./arguments.js";
 import { selectPrompt } from "./prompts/select.js";
 import { multiSelectPrompt } from "./prompts/multiselect.js";
-import { textPrompt } from "./prompts/text.js";
+import { textPrompt as promptText } from "./prompts/text.js";
 import { verifyDatabaseConnection } from "./prompts/db-check.js";
 import {
   ALL_FEATURES,
@@ -75,15 +78,6 @@ function parseS3EndpointUrl(endpoint: string, label = "S3 endpoint"): URL {
   }
   return url;
 }
-function emptyTarget(target: string): void {
-  if (existsSync(target) && lstatSync(target).isSymbolicLink())
-    throw new Error("Project target must not be a symlink or junction");
-  if (
-    existsSync(target) &&
-    (!lstatSync(target).isDirectory() || readdirSync(target).length > 0)
-  )
-    throw new Error(`Target must be an empty directory: ${target}`);
-}
 function validateAnswers(answers: ProjectAnswers): void {
   if (
     answers.databaseProvider === "mysql" &&
@@ -133,14 +127,19 @@ function validateAnswers(answers: ProjectAnswers): void {
 }
 
 export async function runCli(): Promise<void> {
-  const argv = process.argv.slice(2);
-  if (argv.includes("--experimental")) return scaffoldRust(root, argv);
-  const args = parseCliArgs(argv);
+  const argsList = process.argv.slice(2);
+  if (argsList[0] === "module" && argsList[1] === "add") return addModule(argsList.slice(2));
+  const plan = await request(argsList);
+  const { argv, dryRun } = plan;
   const metadata: unknown = JSON.parse(
     await readFile(join(root, "package.json"), "utf8"),
   );
   const version = objectRecord(metadata, "package metadata").version;
   if (typeof version !== "string") throw new Error("Missing CLI version");
+  if (argv.includes("--experimental")) return scaffoldRust(root, plan, version);
+  const args = parseCliArgs(argv);
+  const textPrompt = (question: string, fallback: string, auto: boolean) =>
+    dryRun || (auto && plan.save) ? Promise.resolve(fallback) : promptText(question, fallback, auto);
   if (args.help) {
     process.stdout.write(helpText);
     return;
@@ -150,7 +149,7 @@ export async function runCli(): Promise<void> {
     return;
   }
   const automatic = args.yes || !process.stdin.isTTY;
-  process.stdout.write(`\ncreate-ridhuan-backend v${version}\n\n`);
+  if (!dryRun) process.stdout.write(`\ncreate-ridhuan-backend v${version}\n\n`);
   const template: TemplateId =
     args.template ??
     (automatic
@@ -258,7 +257,7 @@ export async function runCli(): Promise<void> {
     }
     const resolved = resolveFeatures(requested, featureManifest);
     selectedFeatures = resolved.features;
-    if (resolved.autoAdded.length > 0) {
+    if (!dryRun && resolved.autoAdded.length > 0) {
       process.stdout.write(
         `Auto-enabled required features: ${resolved.autoAdded.join(", ")}\n`,
       );
@@ -292,7 +291,7 @@ export async function runCli(): Promise<void> {
     ));
   validateProjectName(projectName);
   const targetDirectory = resolve(realpathSync(process.cwd()), projectName);
-  emptyTarget(targetDirectory);
+  if (!dryRun) checkTarget(targetDirectory, plan.regenerate);
   const appPort =
     args.port ??
     parsePort(
@@ -430,11 +429,9 @@ export async function runCli(): Promise<void> {
       )),
     s3AccessKey:
       args.s3AccessKey ??
-      (await textPrompt(
-        "S3 access key",
-        randomBytes(16).toString("hex"),
-        automatic || uploadStorage !== "s3",
-      )),
+      (automatic || uploadStorage !== "s3"
+        ? randomBytes(16).toString("hex")
+        : await textPrompt("S3 access key", randomBytes(16).toString("hex"), false)),
     s3SecretKey: await secret(
       "S3 secret key",
       process.env.RIDHUAN_S3_SECRET_KEY,
@@ -457,6 +454,10 @@ export async function runCli(): Promise<void> {
   else if (args.javaPackage !== undefined) throw new Error("--java-package is only valid for Spring Boot");
   if (template !== "golang" && args.goModule !== undefined)
     throw new Error("--go-module is only valid for Go");
+  if (dryRun) {
+    await verifySnapshot(source, manifest);
+    return preview(targetDirectory, plan.regenerate, portable(answers), plan.save, version, !args.noInstall && mode === "manual");
+  }
   if (!args.noInstall) preflight(answers, manifest);
   if (!automatic && mode === "manual") {
     const check = await verifyDatabaseConnection(
@@ -483,7 +484,8 @@ export async function runCli(): Promise<void> {
     `Creating ${projectName}; package ${answers.packageName}; namespace ${answers.namespace}\n`,
   );
   const scaffold = scaffoldAdapters[template];
-  emptyTarget(targetDirectory);
+  checkTarget(targetDirectory, plan.regenerate);
+  if (plan.regenerate || !lstatSync(targetDirectory, { throwIfNoEntry: false })) await mkdir(targetDirectory);
   await scaffold(source, answers);
   let lockfilePruned = false;
   if (featureManifest !== undefined) {
@@ -504,6 +506,7 @@ export async function runCli(): Promise<void> {
     gettingStarted(answers, manifest, lockfilePruned),
   );
   await writeDeployment(answers, lockfilePruned);
+  if (plan.save) await saveConfig(targetDirectory, portable(answers));
   const guidePath = join(targetDirectory, "docs", "GUIDEBOOK.md");
   await writeFile(guidePath, projectGuide(await readFile(guidePath, "utf8"), answers));
   const readmePath = join(targetDirectory, "README.md");

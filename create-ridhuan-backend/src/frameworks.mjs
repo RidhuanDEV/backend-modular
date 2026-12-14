@@ -8,7 +8,8 @@ export const experimentalFrameworks = /** @type {const} */ ({
     id: "rust", label: "Rust Axum", source: "modular-rust", identity: "modular-rust",
     providers, guides, defaultPort: 8080, aliases: [],
     paths: [".gitattributes", ".gitignore", "Cargo.toml", "Cargo.lock", "build.rs", "LICENSE",
-      "README.md", "src", "migrations", "docs", "scripts/smoke.py", "template-features.json"],
+      "README.md", "src", "migrations", "docs", "scripts/smoke.py", "scripts/modules.py", "template-features.json",
+      "cargo-profiles.json", "init-postgres.sql", "Dockerfile", ".dockerignore", "compose.template.yaml"],
   },
 });
 

@@ -1,7 +1,8 @@
+import { checkDestination } from "./snapshot-destination.mjs";
 import { frameworks, experimentalFrameworks } from "../src/frameworks.mjs";
 import { validateCatalog, validateFeaturePaths } from "./framework-catalog.mjs";
 import { execFileSync } from "node:child_process";
-import { mkdir, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, realpath, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { resolve, join, sep } from "node:path";
 
@@ -16,6 +17,8 @@ for (const id of Object.keys(experimentalFrameworks)) {
   if (Object.hasOwn(frameworks, id)) throw new Error(id + ": experimental ID already stable");
 }
 const descriptors = { ...frameworks, ...experimentalFrameworks };
+const outputName = file => file.replace(/(^|\/)\.(gitignore|gitattributes)$/, "$1$2.template");
+
 if (only && !Object.hasOwn(descriptors, only))
   throw new Error("Unknown template selection");
 const git = (source, ...args) =>
@@ -65,7 +68,6 @@ for (const [id, descriptor] of Object.entries(descriptors)) {
   const target = join(destination, id);
   if (!resolve(target).startsWith(resolve(destination) + sep))
     throw new Error("Invalid snapshot path");
-  await rm(target, { recursive: true, force: true });
   const selected = new Set();
   for (const path of [...descriptor.paths, ...descriptor.guides]) {
     const matching = [...tracked].filter(
@@ -75,9 +77,16 @@ for (const [id, descriptor] of Object.entries(descriptors)) {
       throw new Error(`${id}: required snapshot path absent: ${path}`);
     for (const file of matching) if (!unsafe.test(file)) selected.add(file);
   }
+  await mkdir(destination, { recursive: true });
+  if (await realpath(destination) !== destination) throw new Error("Linked template root");
+  await mkdir(target, { recursive: true });
+  const outputs = new Set([...selected].map(outputName));
+  if (outputs.size !== selected.size || outputs.has("template-manifest.json"))
+    throw new Error(id + ": duplicate snapshot output");
+  await checkDestination(target, new Set([...outputs, "template-manifest.json"]));
   for (const file of [...selected].sort()) {
     // A live nested .gitattributes would re-encode snapshot files on checkout and break their LF checksums.
-    const output = file.replace(/(^|\/)\.(gitignore|gitattributes)$/, "$1$2.template");
+    const output = outputName(file);
     const input = join(source, file);
     if (await realpath(input) !== input) throw new Error(id + ": linked snapshot input " + file);
     await mkdir(join(target, output, ".."), { recursive: true });
@@ -94,7 +103,11 @@ for (const [id, descriptor] of Object.entries(descriptors)) {
         /* Binary template assets keep their exact bytes. */
       }
     }
-    await writeFile(join(target, output), normalized);
+    const path = join(target, output);
+    const previous = await readFile(path).catch(error => {
+      if (error.code !== "ENOENT") throw error;
+    });
+    if (!previous?.equals(normalized)) await writeFile(path, normalized);
     if (!bytes.includes(0)) {
       const text = normalized.toString("utf8");
       if (text.includes("@feature:")) {
@@ -189,6 +202,7 @@ for (const [id, descriptor] of Object.entries(descriptors)) {
   async function hashTree(directory, prefix = "") {
     for (const entry of await readdir(directory, { withFileTypes: true })) {
       const path = prefix + entry.name;
+      if (path === "template-manifest.json") continue;
       if (entry.isDirectory())
         await hashTree(join(directory, entry.name), path + "/");
       else

@@ -14,20 +14,21 @@ export function parsePort(value: string, name: string): number {
   if (!/^\d+$/.test(value) || Number(value) < 1 || Number(value) > 65535) throw new Error(`${name} must be an integer from 1 to 65535`);
   return Number(value);
 }
-export function parseCliArgs(args: readonly string[]): CliArguments {
-  const { values, positionals } = parseArgs({ args: [...args], strict: true, allowPositionals: true, options: {
+export const cliOptions = {
     template: { type: "string", short: "t" }, database: { type: "string" }, preset: { type: "string" }, features: { type: "string" }, yes: { type: "boolean", short: "y" },
     "no-install": { type: "boolean" }, help: { type: "boolean", short: "h" }, version: { type: "boolean", short: "v" },
     deployment: { type: "string", multiple: true }, port: { type: "string" }, mode: { type: "string" }, "db-host": { type: "string" }, "db-port": { type: "string" },
     "db-name": { type: "string" }, "db-user": { type: "string" }, redis: { type: "boolean" }, "no-redis": { type: "boolean" },
     storage: { type: "string" }, "go-module": { type: "string" }, "java-package": { type: "string" }, "s3-endpoint": { type: "string" },
     "s3-docker-endpoint": { type: "string" }, "s3-region": { type: "string" }, "s3-bucket": { type: "string" }, "s3-access-key": { type: "string" },
-  } });
+} as const;
+export function parseCliArgs(args: readonly string[]): CliArguments {
+  const { values, positionals } = parseArgs({ args: [...args], strict: true, allowPositionals: true, options: cliOptions });
   if (positionals.length > 1) throw new Error("Provide exactly one project folder name");
   const template = values.template === undefined ? undefined : aliases.get(values.template);
   if (values.template !== undefined && template === undefined) throw new Error(`Unknown template; choose ${frameworkIds.slice(0, -1).join(", ")}, or ${frameworkIds.at(-1)}`);
   const databases: Readonly<Record<string, DatabaseProvider>> = { postgresql: "postgresql", postgres: "postgresql", pg: "postgresql", mysql: "mysql" };
-  const database = values.database === undefined ? undefined : databases[values.database];
+  const database = values.database === undefined || !Object.hasOwn(databases, values.database) ? undefined : databases[values.database];
   if (values.database !== undefined && database === undefined) throw new Error("Database must be postgresql or mysql");
   if (values.deployment && values.deployment.length !== 1) throw new Error("Use --deployment only once");
   const deployment = values.deployment?.[0];
@@ -81,8 +82,14 @@ export function validateGoModule(module: string): void {
   if (!/^[a-zA-Z0-9][a-zA-Z0-9._~-]*(?:\/[a-zA-Z0-9][a-zA-Z0-9._~-]*)+$/.test(module) || module.includes("..")) throw new Error("Invalid Go module path");
 }
 export const helpText = `Usage: create-ridhuan-backend [project-name] [options]
+       create-ridhuan-backend module add PaymentHistory [--dry-run] [--native]
+  By default write a guide. --native runs project code in a trusted full checkout.
+  --dry-run                 Preview JSON without writing or installing
+  --save-config             Save portable choices in ridhuan.config.json
+  --config <file>           Use a versioned JSON configuration
+  --regenerate <source>     Generate into a new sibling from saved choices, no install
   --template, -t <${frameworkIds.join("|")}>
-  --experimental --template rust   Minimal Axum pilot, manual setup only
+  --experimental --template rust   Axum pilot (defaults to minimal), manual or Docker Compose
   --preset <minimal|auth-rbac|full>  Feature preset (modular templates)
   --features <csv>          Custom features: auth,rbac,audit,redis,uploads,notifications,email-worker,otel
   --java-package <package>  Java namespace (Spring Boot only)

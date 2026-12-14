@@ -56,7 +56,7 @@ try {
   assert(await gate('locked-install', 'composer', ['install', '--no-interaction', '--prefer-dist']), 'Install prerequisite failed');
   await gate('build', 'composer', ['build']); await gate('larastan', 'composer', ['analyse']); await gate('unit', 'php', ['vendor/bin/phpunit', '--testsuite', 'Unit']);
   if (await gate('generator', 'php', ['artisan', 'make:backend-module', 'Invoice'])) {
-    if (await gate('generator-multiword', 'php', ['artisan', 'make:backend-module', 'PaymentHistory'])) {
+    if (await gate('generator-multiword', process.execPath, [cli, 'module', 'add', 'PaymentHistory', '--native'])) {
       await gate('generated-module-spec', 'php', ['-r', String.raw`
         require 'vendor/autoload.php';
         $app = require 'bootstrap/app.php';

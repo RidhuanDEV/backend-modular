@@ -10,7 +10,7 @@ runCli()
     process.exit(0);
   })
   .catch((error: unknown) => {
-    process.stdout.write("\x1b[?25h");
+    if (process.stdout.isTTY && !process.argv.includes("--dry-run")) process.stdout.write("\x1b[?25h");
     if (process.stdin.isTTY) process.stdin.setRawMode(false);
     process.stderr.write(`\nError: ${error instanceof Error ? error.message : "Setup failed"}\n`);
     process.exit(error instanceof Error && error.name === "ExitPromptError" ? 130 : 1);

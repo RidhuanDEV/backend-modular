@@ -7,7 +7,7 @@ Read and follow [AGENTS.md](AGENTS.md) as the authoritative engineering contract
 ## Quick Architecture Map
 
 - `create-ridhuan-backend/` — npm CLI (`src/`, `scripts/prepare-templates.mjs`, bundled `templates/*`, verification suites).
-- 7 framework source submodules:
+- 8 framework source submodules:
   - `modular-express-typescript-starter-postgre/` (`express-typescript`)
   - `nestjs/` (`nestjs`)
   - `modular-golang/` (`golang`)
@@ -15,6 +15,7 @@ Read and follow [AGENTS.md](AGENTS.md) as the authoritative engineering contract
   - `modular-fastapi/` (`fastapi`)
   - `modular-springboot/` (`springboot`)
   - `modular-laravel/` (`laravel`)
+  - `modular-rust/` (`rust`, experimental)
 - `docs/` — architecture, verification, and hardening documentation.
 - `.github/workflows/cli-templates.yml` — CI packaging, consumer, macOS smoke, Compose, and release pipeline.
 

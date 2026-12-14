@@ -1,0 +1,121 @@
+x-limits: &limits
+  mem_limit: 512m
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+x-app: &app
+  <<: *limits
+  build: .
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  stop_grace_period: 35s
+x-database: &connection
+  DB_PROVIDER: __PROVIDER__
+  DATABASE_URL: "__PROVIDER__://backend:${DB_PASSWORD:?set a random hex DB_PASSWORD}@db:__DB_PORT__/backend"
+services:
+  db:
+    <<: *limits
+    image: __DB_IMAGE__
+    environment:
+      # @variant:postgresql:start
+      POSTGRES_DB: backend
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set an independent administrator password}"
+      BACKEND_PASSWORD: "${DB_PASSWORD:?required}"
+      # @variant:postgresql:end
+      # @variant:mysql:start
+      MYSQL_USER: backend
+      MYSQL_DATABASE: backend
+      MYSQL_PASSWORD: "${DB_PASSWORD:?required}"
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?required}"
+      # @variant:mysql:end
+    volumes:
+      - database:__DB_VOLUME__
+      # @variant:postgresql:start
+      - ./init-postgres.sql:/docker-entrypoint-initdb.d/10-backend.sql:ro
+      # @variant:postgresql:end
+    healthcheck:
+      test: ["CMD-SHELL", "__DB_CHECK__"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+  # @feature:redis:start
+  redis:
+    <<: *limits
+    image: redis:8.6.1-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  # @feature:redis:end
+  migrate:
+    <<: *app
+    command: ["migrate"]
+    environment: *connection
+    depends_on:
+      db: { condition: service_healthy }
+  api:
+    <<: *app
+    environment:
+      <<: *connection
+      APP_BIND: 0.0.0.0
+      APP_ENV: production
+      # @feature:auth:start
+      JWT_SECRET: "${JWT_SECRET:?required}"
+      # @feature:auth:end
+      # @feature:redis:start
+      REDIS_URL: redis://redis:6379
+      REDIS_NAMESPACE: "${COMPOSE_PROJECT_NAME:?required}"
+      # @feature:redis:end
+      # @feature:otel:start
+      OTEL_ENABLED: "${OTEL_ENABLED:-false}"
+      OTEL_EXPORTER_OTLP_ENDPOINT: "${OTEL_EXPORTER_OTLP_ENDPOINT:-}"
+      # @feature:otel:end
+      # @variant:s3:start
+      S3_BUCKET: "${S3_BUCKET:?required}"
+      S3_REGION: "${S3_REGION:?required}"
+      S3_ACCESS_KEY: "${S3_ACCESS_KEY:?required}"
+      S3_SECRET_KEY: "${S3_SECRET_KEY:?required}"
+      S3_ENDPOINT: "${S3_ENDPOINT:-}"
+      # @variant:s3:end
+      # @variant:local:start
+      UPLOAD_DIR: /var/lib/backend/uploads
+    volumes: ["uploads:/var/lib/backend/uploads"]
+      # @variant:local:end
+    ports: ["127.0.0.1:${APP_PORT:-8080}:8080"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      # @feature:redis:start
+      redis: { condition: service_healthy }
+      # @feature:redis:end
+    healthcheck:
+      test: ["CMD", "backend", "check-ready"]
+      interval: 10s
+      timeout: 4s
+      retries: 6
+  # @feature:email-worker:start
+  worker:
+    <<: *app
+    # @variant:split:start
+    profiles: ["background"]
+    # @variant:split:end
+    command: ["worker"]
+    environment:
+      <<: *connection
+      APP_ENV: "${APP_ENV:-development}"
+      SMTP_ENABLED: "${SMTP_ENABLED:-false}"
+      SMTP_HOST: "${SMTP_HOST:-}"
+      SMTP_FROM: "${SMTP_FROM:-}"
+      SMTP_USER: "${SMTP_USER:-}"
+      SMTP_PASSWORD: "${SMTP_PASSWORD:-}"
+      SMTP_SINK: "${SMTP_SINK:-}"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+  # @feature:email-worker:end
+volumes:
+  database:
+  # @variant:local:start
+  uploads:
+  # @variant:local:end

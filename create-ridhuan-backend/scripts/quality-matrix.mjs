@@ -63,3 +63,34 @@ export function verifyRuntime(report, expected) {
     }
   }
 }
+
+
+export function rustScaffolds() {
+  return ["postgresql", "mysql"].flatMap(database =>
+    Object.entries({
+      minimal: FEATURE_PRESETS.minimal,
+      "auth-rbac": FEATURE_PRESETS["auth-rbac"],
+      limited: ["auth", "notifications"],
+      s3: ["auth", "uploads"],
+      full: FEATURE_PRESETS.full,
+    }).map(([profile, features]) => ({
+      backend: "rust", database, profile, features, scaffold: "PASS", runtime: "NOT_RUN",
+    })));
+}
+
+export function verifyRustRuntime(report, expected) {
+  const plan = rustScaffolds();
+  assert.deepEqual(expected.experimentalCases, plan, "Rust scaffold coverage differs from expected profiles");
+  assert.equal(report.integrity, expected.integrity);
+  assert.match(report.run, /^\d{14}-[a-f0-9]{6}$/);
+  assert.equal(report.servicesStopped, true);
+  assert.equal(report.storage, 2, "Expected one S3 write per provider");
+  assert.equal(report.smtp, 2, "Expected one email per provider");
+  assert(Number.isSafeInteger(report.otlp) && report.otlp >= 2, "Missing telemetry");
+  assert.equal(report.cases.length, plan.length);
+  for (const { database, profile } of plan) {
+    const matches = report.cases.filter(row => row.provider === database && row.profile === profile);
+    assert.equal(matches.length, 1, "Rust " + database + "/" + profile);
+    assert.equal(matches[0].status, "PASS");
+  }
+}

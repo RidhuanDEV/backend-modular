@@ -162,9 +162,6 @@ func badRequest(message string) error {
 func notFound() error {
 	return &APIError{Status: http.StatusNotFound, Message: "Not found", Errors: []string{}}
 }
-func conflict(message string) error {
-	return &APIError{Status: http.StatusConflict, Message: message, Errors: []string{}}
-}
 func internal() error {
 	return &APIError{Status: http.StatusInternalServerError, Message: "Internal server error", Errors: []string{}}
 }

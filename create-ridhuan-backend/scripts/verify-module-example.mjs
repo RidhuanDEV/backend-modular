@@ -110,7 +110,10 @@ export async function verifyModuleExample(project, id) {
   assert(guide.split("\n").includes(line), id + " guide command drift");
   const [tool, ...args] = line.split(" ");
   // The Laravel consumer has already created PaymentHistory and checked its OpenAPI output.
-  if (id !== "laravel") run(tool, args);
+  if (id !== "laravel") {
+    const cli = join(project, "..", "node_modules/create-ridhuan-backend/dist/bin/index.js");
+    run(process.execPath, [cli, "module", "add", "PaymentHistory", "--native"]);
+  }
   const files = await verifyAccess(id, read);
   const before = await Promise.all(files.map(read));
   const retry = command(tool, args, project);

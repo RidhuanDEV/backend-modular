@@ -33,6 +33,14 @@ export function separateWorker(compose: string): string {
   return lines.join("\n");
 }
 
+export async function writeObserver(targetDirectory: string): Promise<void> {
+  const directory = join(targetDirectory, "deployment");
+  await mkdir(directory);
+  for (const file of ["observer.mjs", "OBSERVER.md"]) {
+    await writeFile(join(directory, file), await readFile(new URL("./" + file, import.meta.url)), { flag: "wx" });
+  }
+}
+
 export async function writeDeployment(answers: ProjectAnswers, pruned: boolean): Promise<void> {
   const { deployment, targetDirectory, templateId, features, databaseProvider } = answers;
   if (!deployment) return;
@@ -64,11 +72,7 @@ export async function writeDeployment(answers: ProjectAnswers, pruned: boolean):
     notes.push("No email worker is installed. Do not enable SMTP delivery.");
   }
   if (pilot) {
-    const directory = join(targetDirectory, "deployment");
-    await mkdir(directory);
-    for (const file of ["observer.mjs", "OBSERVER.md"]) {
-      await writeFile(join(directory, file), await readFile(new URL("./" + file, import.meta.url)), { flag: "wx" });
-    }
+    await writeObserver(targetDirectory);
     notes.push("## Notification observation service",
       "Follow the [pilot runbook](deployment/OBSERVER.md) for the independent loopback service. It records pseudonymous observations from an authorized API page. No database credentials, SMTP connection or live cutover is required.");
   }

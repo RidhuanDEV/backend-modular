@@ -113,7 +113,7 @@ export async function verifyDeployments({ scratch, executable, catalog, run }) {
   }
   reject("golang", ["--deployment", "unknown"]);
   reject("nestjs", ["--deployment", "api-worker", "--deployment", "modular-monolith"]);
-  assert.deepEqual(catalog.experimental[0].deployments, ["modular-monolith"]);
+  assert.deepEqual(catalog.experimental[0].deployments, ["modular-monolith", "api-worker", "microservice"]);
   for (const mode of ["api-worker", "microservice"]) reject("rust", ["--experimental", "--deployment", mode]);
   generate("rust-monolith", "rust", ["--experimental", "--deployment", "modular-monolith"]);
   console.log("Deployment profiles, worker isolation, observation replay and unsupported selections passed");

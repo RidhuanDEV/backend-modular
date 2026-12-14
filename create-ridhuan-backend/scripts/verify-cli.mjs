@@ -1,13 +1,20 @@
+import { checkDestination } from "./snapshot-destination.mjs";
 import { frameworkIds, frameworkList, frameworks } from "../src/frameworks.mjs";
 import assert from "node:assert/strict";
+import { installedSources } from "./release-gate.mjs";
 import { qualityPlan, digest } from "./quality-matrix.mjs";
+import { verifyTemplate } from "./verify-published.mjs";
+import { verifyModules } from "./verify-modules.mjs";
+import { verifyPlanning } from "./verify-planning.mjs";
 import { verifyDeployments } from "./verify-deployments.mjs";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import {
   appendFile,
   copyFile,
+  mkdir,
   mkdtemp,
+  realpath,
   readFile,
   writeFile,
   rm,
@@ -38,6 +45,31 @@ function run(name, args, cwd = scratch, expected = 0) {
     `${name} failed: ${result.stderr || result.stdout}`,
   );
   return result.stdout;
+}
+
+async function verifyPublishedInventory() {
+  const dir = await mkdtemp(join(scratch, "inventory-"));
+  await mkdir(join(dir, "docs"));
+  const hash = value => createHash("sha256").update(value).digest("hex");
+  const source = { dirty: false, commit: "a".repeat(40) };
+  const id = "fixture";
+  const files = {};
+  for (const path of ["AGENTS.md", "CLAUDE.md", "docs/GUIDEBOOK.md"]) {
+    await writeFile(join(dir, path), path, { flag: "wx" });
+    files[path] = hash(path);
+  }
+  const manifest = JSON.stringify({ id, schemaVersion: 2, source, files });
+  await writeFile(join(dir, "template-manifest.json"), manifest, { flag: "wx" });
+  const pin = { id, source, manifestSha256: hash(manifest) };
+  assert.equal(verifyTemplate(dir, pin), 3);
+  assert.throws(() => verifyTemplate(dir, { ...pin, manifestSha256: hash("different") }), /manifest checksum/);
+  await appendFile(join(dir, "AGENTS.md"), "changed");
+  assert.throws(() => verifyTemplate(dir, pin), /AGENTS.md/);
+  await writeFile(join(dir, "unlisted"), "extra", { flag: "wx" });
+  assert.throws(() => verifyTemplate(dir, pin), /unexpected file inventory/);
+  await symlink(join(dir, "docs"), join(dir, "linked"), "junction");
+  assert.throws(() => verifyTemplate(dir, pin), /regular file/);
+  console.log("Published inventory detects changed files, unexpected paths and links");
 }
 
 async function verifyAgentGuides(project, id) {
@@ -116,6 +148,14 @@ async function verifyAgentGuides(project, id) {
   return map;
 }
 try {
+  const snapshot = await realpath(await mkdtemp(join(scratch, "snapshot-")));
+  const allowed = new Set(["guide.md"]);
+  await writeFile(join(snapshot, "guide.md"), "original");
+  await checkDestination(snapshot, allowed);
+  await assert.rejects(checkDestination(snapshot, new Set()), /unexpected or linked/);
+  await symlink(await mkdtemp(join(scratch, "other-")), join(snapshot, "link"), "junction");
+  await assert.rejects(checkDestination(snapshot, allowed), /linked/);
+  assert.equal(await readFile(join(snapshot, "guide.md"), "utf8"), "original");
   for (const { id, aliases } of frameworkList) {
     for (const alias of [id, ...aliases]) assert.equal(parseCliArgs(["-t", alias]).template, id);
   }
@@ -174,6 +214,7 @@ try {
   assert.deepEqual(catalog.frameworks.map(entry => entry.id).sort(), [...frameworkIds].sort());
   for (const entry of [...catalog.frameworks, ...catalog.experimental]) {
     const snapshot = await readFile(join(installed, "templates", entry.id, "template-manifest.json"));
+    assert.deepEqual(JSON.parse(snapshot).source, entry.source, entry.id + " catalog source drift");
     assert.equal(entry.manifestSha256, createHash("sha256").update(snapshot).digest("hex"));
   }
   const privateValues = [];
@@ -276,11 +317,15 @@ try {
     "node_modules/create-ridhuan-backend/dist/bin/index.js",
   );
   assert.deepEqual(catalog.experimental.map(item => item.id), ["rust"]);
+  await verifyPublishedInventory();
+  await verifyModules({ scratch, executable, catalog, run });
+  await verifyPlanning({ scratch, executable, catalog, run });
   await verifyDeployments({ scratch, executable, catalog, run });
   const [rust] = catalog.experimental;
   assert.deepEqual(rust.providers, ["postgresql", "mysql"]);
-  assert.deepEqual(rust.presets, ["minimal"]);
-  assert.deepEqual(rust.features, []);
+  assert.deepEqual(rust.presets, ["minimal", "auth-rbac", "full"]);
+  assert.deepEqual(rust.features, catalog.frameworks[0].features);
+  const experimentalCases = [];
   for (const database of rust.providers) {
     const name = "pilot-" + database;
     const args = [executable, name, "--experimental", "--template", "rust", "--database", database, "--no-install"];
@@ -296,13 +341,52 @@ try {
       assert(existsSync(join(project, file)), file);
     }
     assert((await readFile(join(project, "GETTING-STARTED.md"), "utf8")).includes("DB_PROVIDER=" + database));
+    assert(!existsSync(join(project, "src/identity.rs")));
+    assert(!existsSync(join(project, "cargo-profiles.json")));
+    assert(!(await readFile(join(project, "Cargo.toml"), "utf8")).includes("jsonwebtoken ="));
+    assert(!(await readFile(join(project, "Cargo.lock"), "utf8")).includes('name = "jsonwebtoken"'));
+    assert(!(await readFile(join(project, "compose.yaml"), "utf8")).includes("JWT_SECRET"));
+    experimentalCases.push({ backend: rust.id, database, profile: "minimal", features: meta.features });
+    for (const [profile, flags, expected] of [
+      ["auth-rbac", ["--preset", "auth-rbac"], ["auth", "rbac"]],
+      ["limited", ["--features", "notifications", "--deployment", "microservice"], ["auth", "notifications"]],
+      ["s3", ["--features", "uploads", "--storage", "s3"], ["auth", "uploads"]],
+      ["full", ["--preset", "full", "--mode", "docker", "--deployment", "api-worker"], rust.features],
+    ]) {
+      const target = name + "-" + profile;
+      const options = ["--experimental", "-t", "rust", "--database", database, "--no-install", "--save-config", ...flags];
+      run(process.execPath, [executable, target, ...options]);
+      const read = file => readFile(join(scratch, target, file), "utf8");
+      const marker = JSON.parse(await read("backend-template.json"));
+      assert.deepEqual(marker.features, expected);
+      assert.equal(marker.databaseProvider, database);
+      assert.deepEqual(marker.source, rust.source);
+      if (profile === "s3") assert.equal(marker.storage, "s3");
+      for (const path of rust.guides) assert((await read(path)).length > 0);
+      const paths = JSON.parse(await read("docs/openapi.json")).paths;
+      const guide = await read("AGENTS.md");
+      assert(!guide.includes("@feature:"));
+      for (const feature of rust.features) assert.equal(guide.includes("**" + feature + "**"), expected.includes(feature));
+      const compose = await read("compose.yaml");
+      assert(!compose.includes("@variant:") && !compose.includes("__DB_"));
+      for (const [id, file, dep] of [["uploads","files","object_store"],["email-worker","mail","lettre"],["notifications","messages","tokio-stream"]]) {
+        assert.equal(existsSync(join(scratch,target,"src",file+".rs")), expected.includes(id));
+        assert.equal((await read("Cargo.toml")).includes("\n"+dep+" ="),expected.includes(id));
+      }
+      assert.equal(Boolean(paths["/api/roles"]), expected.includes("rbac"));
+      assert.equal(Boolean(paths["/api/notifications"]), expected.includes("notifications"));
+      assert.equal(existsSync(join(scratch, target, "deployment/observer.mjs")), profile === "limited");
+      run(process.execPath, [executable, target + "-copy", "--experimental", "--regenerate", target]);
+      experimentalCases.push({ backend: rust.id, database, profile, features: marker.features });
+      assert.equal(await read("src/selection.rs"), await readFile(join(scratch, target + "-copy", "src/selection.rs"), "utf8"));
+    }
     await writeFile(join(project, "README.md"), "preserve edits");
     run(process.execPath, args, scratch, 1);
     assert.equal(await readFile(join(project, "README.md"), "utf8"), "preserve edits");
   }
   for (const flags of [
-    ["--features", "auth"], ["--preset", "full"], ["--preset", "auth-rbac"],
-    ["--database", "sqlite"], ["--redis"], ["--mode", "docker"],
+    ["--features", "unknown"], ["--preset", "invalid"], ["--preset", "full", "--features", "auth"],
+    ["--database", "sqlite"], ["--redis"], ["--mode", "unsupported"],
     ["--preset", "full", "--preset", "minimal"],
   ]) {
     run(process.execPath, [executable, "unsupported-rust", "--experimental", "--template", "rust", ...flags], scratch, 1);
@@ -1103,6 +1187,8 @@ try {
     const { version } = JSON.parse(await readFile(join(installed, "package.json"), "utf8"));
     const integrity = digest(await readFile(tarball));
     const report = { version, commit: process.env.GITHUB_SHA, integrity, attempt: process.env.GITHUB_RUN_ATTEMPT,
+      sources: installedSources(catalog),
+      experimentalCases: experimentalCases.map(row => ({ ...row, scaffold: "PASS", runtime: "NOT_RUN" })),
       cases: plan.map(row => ({ ...row, scaffold: "PASS", runtime: "NOT_RUN" })) };
     await writeFile(join(root, "quality.json"), JSON.stringify(report, null, 2) + "\n", { flag: "wx" });
     await copyFile(tarball, join(root, pack.filename));
@@ -1110,7 +1196,7 @@ try {
       "## Generated projects", "", report.commit, "", integrity, "",
       "| Backend | Database | Profile | Scaffold and guides | Runtime in this job |",
       "| --- | --- | --- | --- | --- |",
-      ...report.cases.map(row => `| ${row.backend} | ${row.database} | ${row.profile} | PASS | NOT_RUN |`), "",
+      ...[...report.cases, ...report.experimentalCases].map(row => `| ${row.backend} | ${row.database} | ${row.profile} | PASS | NOT_RUN |`), "",
     ].join("\n"));
   }
   console.log("Dynamic composable feature pruning E2E checks passed across all " + frameworkIds.length + " templates");

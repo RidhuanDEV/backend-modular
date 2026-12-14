@@ -23,3 +23,9 @@ The inventory uses schema version 1. It contains the default framework and a men
 5. Confirm the full consumer matrix has one job per OS and supported framework/provider pair, and Compose has one job per pair. macOS uses only opted-in entries. Preserve existing focused workflow inputs. Add native coverage before declaring support for a new runtime.
 
 The 1.8.7 compatibility tests pin the seven existing frameworks independently of the catalog. Keep these fixtures when adding entries. The registry does not install external plugins or discover untrusted local directories.
+
+## First contribution checklist
+
+Start with an opt-in entry like Rust in [frameworks.mjs](../create-ridhuan-backend/src/frameworks.mjs). Trace a minimal project and one feature through the adapter, [module recipes](../create-ridhuan-backend/src/module.ts) and [quality plan](../create-ridhuan-backend/scripts/quality-matrix.mjs). Give the feature a source owner, one reusable utility, a route or job, a negative test and a guidebook example. Check that disabling it removes its dependencies, files and guide references.
+
+From the CLI directory run `npm run prepare:templates -- --only <id>` against the verified source, then build the catalog. A stale or linked snapshot entry stops preparation. Inspect it before proceeding. Compare saved configuration and regenerated siblings for each provider, including a custom name. Attach archive integrity, native test results and cleanup evidence. Follow the [Rust pilot criteria](RUST-PROMOTION.md) for an example of promotion requirements.

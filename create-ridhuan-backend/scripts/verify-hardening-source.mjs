@@ -4,21 +4,13 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { command } from "../dist/process.js";
+import { experimentalFrameworks, frameworkList } from "../src/frameworks.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
-const repositories = {
-  "express-typescript": "modular-express-typescript-starter-postgre",
-  nestjs: "nestjs",
-  golang: "modular-golang",
-  dotnet: "modular-NET",
-  fastapi: "modular-fastapi",
-  springboot: "modular-springboot",
-  laravel: "modular-laravel",
-};
 const counts = {};
-for (const [id, directory] of Object.entries(repositories)) {
+for (const { id, source: directory } of [...frameworkList, ...Object.values(experimentalFrameworks)]) {
   const repo = join(root, directory);
-  const tracked = command("git", ["ls-files", "-z"], repo);
+  const tracked = command("git", ["ls-tree", "-r", "--name-only", "-z", "HEAD"], repo);
   assert.equal(tracked.status, 0, "Cannot inspect tracked migrations");
   let count = 0;
   for (const name of tracked.stdout.split("\0").filter(Boolean)) {

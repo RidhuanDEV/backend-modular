@@ -1,6 +1,6 @@
 # AGENTS.md — Backend Modular Engineering Contract
 
-This repository (`backend-modular`) maintains the **`create-ridhuan-backend`** CLI, bundled template snapshots (`create-ridhuan-backend/templates/*`), and the 7 framework source repositories mounted as Git submodules (`express-typescript`, `nestjs`, `golang`, `dotnet`, `fastapi`, `springboot`, `laravel`).
+This repository (`backend-modular`) maintains the **`create-ridhuan-backend`** CLI, bundled template snapshots (`create-ridhuan-backend/templates/*`), and the 8 framework source repositories mounted as Git submodules (`express-typescript`, `nestjs`, `golang`, `dotnet`, `fastapi`, `springboot`, `laravel`, experimental `rust`).
 
 ## 1. Repository Ownership & Sync Discipline (`/shadow-monarch`, `/shadow-bootstrap`)
 
@@ -12,7 +12,7 @@ This repository (`backend-modular`) maintains the **`create-ridhuan-backend`** C
 
 ## 2. Shared Cross-Stack Security & Architecture Invariants
 
-Every change to the CLI or any of the 7 backend submodules MUST uphold these 12 engineering domains:
+Every change to the CLI or any of the 8 backend submodules MUST uphold these 12 engineering domains:
 
 - **Security (`/shadow-sec`):** OWASP ASVS 5.0 structural defenses — parameterized SQL only (zero string interpolation), canonical path containment for local file storage, magic-byte + MIME validation on uploads, exact-origin CORS (fail-closed in production), `Content-Security-Policy` + SRI on docs UI, zero hardcoded secrets or personal workstation paths in tracked files, and reachability-first CVE triage without breaking downgrades.
 - **Authentication & Authorization (`/shadow-auth`):** Pinned JWT algorithms + `token_use` validation, strong Argon2id/bcrypt/PBKDF2 hashing with timing-safe unknown-user login, rotating refresh tokens with family reuse revocation and `REFRESH_TOKEN_IDLE_DAYS` / `REFRESH_TOKEN_ABSOLUTE_DAYS`, `HttpOnly` + `Secure` (mandatory in production) + `SameSite` cookies with CSRF header (`X-Requested-With`), and server-side live-DB RBAC with anti-privilege-escalation invariants.
@@ -28,7 +28,7 @@ Every change to the CLI or any of the 7 backend submodules MUST uphold these 12 
 ## 3. Core Verification Commands
 
 ```sh
-# Build and verify the CLI across all 7 templates x 2 databases
+# Build and verify the CLI across seven stable templates and opt-in Rust on both databases
 npm --prefix create-ridhuan-backend run build
 npm --prefix create-ridhuan-backend test
 
