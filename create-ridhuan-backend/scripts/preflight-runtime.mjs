@@ -7,7 +7,7 @@ import { isAbsolute, join, parse, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import semver from "semver";
 import { preflight } from "../dist/process.js";
-import { frameworkList, experimentalFrameworks } from "../src/frameworks.mjs";
+import { frameworkList, dedicatedFrameworks } from "../src/frameworks.mjs";
 
 const read = path => JSON.parse(readFileSync(new URL("../" + path, import.meta.url)));
 
@@ -118,7 +118,7 @@ export function runChecks(lane, db, scratch) {
   checkDatabases(db);
   const cwd = process.cwd();
   const folder = mkdtempSync(join(scratch, "runtime-check-"));
-  const frameworks = lane === "stable" ? frameworkList : Object.values(experimentalFrameworks);
+  const frameworks = lane === "stable" ? frameworkList : Object.values(dedicatedFrameworks);
   const results = [];
   try {
     process.chdir(folder);

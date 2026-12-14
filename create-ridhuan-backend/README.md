@@ -2,9 +2,9 @@
 
 Create a backend project with your preferred framework and database. The CLI copies a working starter, writes your configuration, and gives you instructions for running it.
 
-Choose **Express, NestJS, Go, ASP.NET Core, FastAPI, Spring Boot, or Laravel**, with **PostgreSQL or MySQL**. The preset and feature selection determine which modules are included.
+Choose **Express, NestJS, Go, ASP.NET Core, FastAPI, Spring Boot, Laravel, or Rust Axum**, with **PostgreSQL or MySQL**. The preset and feature selection determine which modules are included.
 
-**Experimental Rust pilot** · With a build from this branch, run `node dist/bin/index.js pilot-api --experimental --template rust --database postgresql --preset minimal` from the CLI directory. Choose `mysql` for MySQL. Rust 1.100.1 and a C toolchain are needed for builds. Pass `--no-install` to defer Cargo fetch. Supply DATABASE_URL privately and follow GETTING-STARTED.md. The Cargo package stays named modular-rust to preserve the lockfile. The server binds to loopback by default. Review APP_BIND and host port publication before exposing it. Choose minimal (default), auth-rbac, full or --features. The generator prunes modules and uses Cargo-resolved dependency subsets. Uploads support conditional writes and recovery for local or S3 PNG storage. Use `--mode docker` to generate Compose instructions and skip the host Cargo fetch. Unsupported options fail before project creation.
+**Rust Axum** · Run `npx create-ridhuan-backend@2.0.0 orders --template rust --database postgresql --preset minimal`. Choose `mysql` for MySQL. Rust 1.100.1 and a C toolchain are needed for builds. Pass `--no-install` to defer Cargo fetch. Supply DATABASE_URL privately and follow GETTING-STARTED.md. The Cargo package stays named modular-rust to preserve the lockfile. The server binds to loopback by default. Review APP_BIND and host port publication before exposing it. Choose minimal (default), auth-rbac, full or --features. The generator prunes modules and uses Cargo-resolved dependency subsets. Uploads support conditional writes and recovery for local or S3 PNG storage. Use `--mode docker` to generate Compose instructions and skip the host Cargo fetch. Unsupported options fail before project creation.
 
 ## Preview and repeat generation
 
@@ -24,7 +24,7 @@ node dist/bin/index.js review --regenerate orders
 - `--regenerate <source>` reads the saved configuration from a sibling project. Choose a **new** destination, even if an existing directory is empty. The source and its secrets stay untouched. Dependencies are deferred. Compare changes before merging, check the port and configure external services before starting the new project. A failed generation can leave an incomplete destination. Use a fresh name for the next attempt.
 - An older project without saved choices can use a hand-written configuration and `--config` with a new destination. Replay uses the current CLI templates. Pin your CLI version for reproducible scaffolds.
 
-A configuration requires `schemaVersion` and `template`. Select either a preset or a feature array. Additional optional fields are `database`, `deployment`, `mode`, `port` (integer), `redis` (boolean), `storage`, `java-package` and `go-module`. Framework restrictions apply. Rust requires explicit `--experimental` on every invocation. Reuse the saved preset or resolved features with either provider.
+A configuration requires `schemaVersion` and `template`. Select either a preset or a feature array. Additional optional fields are `database`, `deployment`, `mode`, `port` (integer), `redis` (boolean), `storage`, `java-package` and `go-module`. Framework restrictions apply. Rust accepts the legacy `--experimental` flag but no longer requires it. Reuse the saved preset or resolved features with either provider.
 
 ```json
 {
@@ -39,7 +39,7 @@ A configuration requires `schemaVersion` and `template`. Select either a preset 
 
 ## Deployment choices
 
-The seven stable frameworks accept `--deployment` independently of `--mode manual|docker` and the feature preset. Omitting it retains the existing startup behavior. For a local build, run the following from the CLI directory after building.
+All eight frameworks accept `--deployment` independently of `--mode manual|docker` and the feature preset. Omitting it retains the existing startup behavior. For a local build, run the following from the CLI directory after building.
 
 ```sh
 node dist/bin/index.js catalog --template golang --deployment modular-monolith --preset minimal --yes
@@ -144,7 +144,7 @@ create-ridhuan-backend my-api --template laravel --database mysql --mode docker 
 
 **Dynamic composable features (all 7 frameworks):**
 
-Choose a curated preset (`minimal`, `auth-rbac`, `full`) or pick any custom combination via `--features` across **Express, NestJS, Go, ASP.NET Core, FastAPI, Spring Boot, or Laravel** (dependencies auto-resolve cleanly; excluded modules, packages, env vars, migrations, and Compose services are pruned):
+Choose a curated preset (`minimal`, `auth-rbac`, `full`) or pick any custom combination via `--features` across **Express, NestJS, Go, ASP.NET Core, FastAPI, Spring Boot, Laravel, or Rust Axum** (dependencies auto-resolve cleanly; excluded modules, packages, env vars, migrations, and Compose services are pruned):
 
 ```sh
 # Auth + RBAC only (no uploads, notifications, email worker, or Redis)
@@ -487,7 +487,7 @@ create-ridhuan-backend module add PaymentHistory
 
 The preview is JSON. The second command creates only `docs/module-PaymentHistory.md`. Use a PascalCase name with 2–48 ASCII letters or digits. Existing plans are protected even when their names differ only in case. The CLI reads `backend-template.json` and checks the guide, so no saved CLI configuration is needed.
 
-Full Express, NestJS, Laravel, FastAPI and Spring Boot projects receive native commands for manual review. NestJS uses a suggested plural folder name. Check irregular plurals yourself. Go, ASP.NET Core and experimental Rust use manual steps. In a reduced project, follow the private example in a separate full project. The default mode never executes project scripts, registers routes or runs migrations.
+Full Express, NestJS, Laravel, FastAPI and Spring Boot projects receive native commands for manual review. NestJS uses a suggested plural folder name. Check irregular plurals yourself. Go, ASP.NET Core and Rust use manual steps. In a reduced project, follow the private example in a separate full project. The default mode never executes project scripts, registers routes or runs migrations.
 
 For a trusted, complete project with dependencies installed, preview the native action with `create-ridhuan-backend module add PaymentHistory --native --dry-run`. Remove `--dry-run` only in an isolated checkout with the server stopped. This runs project code, including build steps for NestJS and Spring Boot. Native generators may edit multiple files, register protected handlers or create migration drafts. Review the diff before starting the service. No migration is applied by this command. A failed native tool may leave partial changes. Inspect them before retrying.
 

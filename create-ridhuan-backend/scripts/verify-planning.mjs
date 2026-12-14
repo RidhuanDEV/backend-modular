@@ -19,11 +19,10 @@ export async function verifyPlanning({ scratch, executable, catalog, run }) {
   const read = name => readFile(join(scratch, name), "utf8");
   for (const { id } of [...catalog.frameworks, ...catalog.experimental]) {
     const pilot = id === "rust";
-    const extra = pilot ? ["--experimental"] : [];
     const source = "plan-" + id;
     const copy = "copy-" + id;
     const config = join(source, "ridhuan.config.json");
-    const flags = [source, ...extra, "-t", id, "--database=mysql", "--save-config", "--yes"];
+    const flags = [source, "-t", id, "--database=mysql", "--save-config", "--yes"];
     if (!pilot) flags.push("--features", "email-worker", "--deployment", "api-worker",
       "--s3-access-key", accessKey, "--db-host", dbHost);
     const before = await readdir(scratch);
@@ -37,14 +36,14 @@ export async function verifyPlanning({ scratch, executable, catalog, run }) {
     const saved = await read(config);
     assertRedacted(saved);
     assert.deepEqual(JSON.parse(saved), plan.options);
-    const replay = JSON.parse(cli([copy, ...extra, "--config", config, "--dry-run"]));
+    const replay = JSON.parse(cli([copy, "--config", config, "--dry-run"]));
     assert.deepEqual(replay.options, plan.options);
     assert(!existsSync(join(scratch, copy)));
     const original = await read(source + "/README.md");
     await writeFile(join(scratch, source, "README.md"), original + "local-edit");
     const env = pilot ? undefined : await read(source + "/.env");
-    cli([source, ...extra, "--regenerate", source], 1);
-    const regenerate = [copy, ...extra, "--regenerate", source];
+    cli([source, "--regenerate", source], 1);
+    const regenerate = [copy, "--regenerate", source];
     assert.equal(JSON.parse(cli([...regenerate, "--dry-run"])).install, false);
     cli(regenerate);
     assert.equal(await read(copy + "/ridhuan.config.json"), saved);

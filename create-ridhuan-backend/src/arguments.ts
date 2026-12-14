@@ -1,10 +1,10 @@
-import { frameworkIds, frameworkList } from "./frameworks.mjs";
+import { stableIds, frameworkList, dedicatedFrameworks } from "./frameworks.mjs";
 import { parseArgs } from "node:util";
 import { isFeaturePreset, parseFeaturesFlag } from "./features.js";
 import type { CliArguments, TemplateId, DatabaseProvider } from "./types.js";
 
-const aliases = new Map<string, TemplateId>();
-for (const item of frameworkList) {
+const aliases = new Map<string, TemplateId | keyof typeof dedicatedFrameworks>();
+for (const item of [...frameworkList, ...Object.values(dedicatedFrameworks)]) {
   for (const name of [item.id, ...item.aliases]) {
     if (aliases.has(name)) throw new Error("Duplicate framework alias: " + name);
     aliases.set(name, item.id);
@@ -26,7 +26,7 @@ export function parseCliArgs(args: readonly string[]): CliArguments {
   const { values, positionals } = parseArgs({ args: [...args], strict: true, allowPositionals: true, options: cliOptions });
   if (positionals.length > 1) throw new Error("Provide exactly one project folder name");
   const template = values.template === undefined ? undefined : aliases.get(values.template);
-  if (values.template !== undefined && template === undefined) throw new Error(`Unknown template; choose ${frameworkIds.slice(0, -1).join(", ")}, or ${frameworkIds.at(-1)}`);
+  if (values.template !== undefined && template === undefined) throw new Error(`Unknown template; choose ${stableIds.slice(0, -1).join(", ")}, or ${stableIds.at(-1)}`);
   const databases: Readonly<Record<string, DatabaseProvider>> = { postgresql: "postgresql", postgres: "postgresql", pg: "postgresql", mysql: "mysql" };
   const database = values.database === undefined || !Object.hasOwn(databases, values.database) ? undefined : databases[values.database];
   if (values.database !== undefined && database === undefined) throw new Error("Database must be postgresql or mysql");
@@ -88,8 +88,8 @@ export const helpText = `Usage: create-ridhuan-backend [project-name] [options]
   --save-config             Save portable choices in ridhuan.config.json
   --config <file>           Use a versioned JSON configuration
   --regenerate <source>     Generate into a new sibling from saved choices, no install
-  --template, -t <${frameworkIds.join("|")}>
-  --experimental --template rust   Axum pilot (defaults to minimal), manual or Docker Compose
+  --template, -t <${stableIds.join("|")}>
+  --template rust           Rust Axum (minimal by default), manual or Docker Compose
   --preset <minimal|auth-rbac|full>  Feature preset (modular templates)
   --features <csv>          Custom features: auth,rbac,audit,redis,uploads,notifications,email-worker,otel
   --java-package <package>  Java namespace (Spring Boot only)

@@ -4,16 +4,16 @@ All notable changes to **`backend-modular`** and **`create-ridhuan-backend`** ar
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and `create-ridhuan-backend` adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.0.0] - 2026-12-14
 
-### V2 candidate compared with 1.8.8
+### Changes since 1.8.8
 
 - Preview a selection with `--dry-run`, save resolved options and regenerate into a new sibling. Existing generation commands remain available.
-- Generate feature-specific module guidance and project files. Rust remains opt-in with provider-specific migrations, storage recovery and smaller dependency sets.
+- Generate feature-specific module guidance and project files. Rust joins the stable menu with provider-specific migrations, storage recovery and smaller dependency sets.
 - Verify catalog, scaffold and runtime evidence against the same archive. Keep Rust results separate from the 52 stable cases.
 - Drop the unused Go conflict helper and update Rust `object_store` to 0.14.3. See the [dependency review](docs/DEPENDENCY-REVIEW-V2.md).
 
-Follow the [migration guide](docs/MIGRATING-TO-V2.md) before applying changes to an existing service. Publication and native portability checks are pending.
+Follow the [migration guide](docs/MIGRATING-TO-V2.md) before applying changes to an existing service. Legacy Rust commands still accept `--experimental`. Consumers of the manifest should read Rust from `frameworks` and use `rustCases` for its quality report.
 
 ## [1.8.4] - 2026-12-11
 

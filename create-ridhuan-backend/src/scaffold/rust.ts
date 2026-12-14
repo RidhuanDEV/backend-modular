@@ -2,7 +2,7 @@ import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { validateProjectName } from "../arguments.js";
-import { experimentalFrameworks } from "../frameworks.mjs";
+import { dedicatedFrameworks } from "../frameworks.mjs";
 import { checkTarget, preview, saveConfig, type Request } from "../planning.js";
 import { command } from "../process.js";
 import { FEATURE_PRESETS, isFeaturePreset, parseFeaturesFlag, readFeatureManifest, resolveFeatures } from "../features.js";
@@ -22,9 +22,9 @@ export async function scaffoldRust(root: string, plan: Request, version: string)
     },
   });
   const names = tokens.filter(token => token.kind === "option").map(token => token.name);
-  if (new Set(names).size !== names.length) throw new Error("Repeated experimental option");
-  const pilot = experimentalFrameworks.rust;
-  if (!values.experimental || values.template !== pilot.id) throw new Error("Use --experimental --template rust");
+  if (new Set(names).size !== names.length) throw new Error("Repeated Rust option");
+  const descriptor = dedicatedFrameworks.rust;
+  if (values.template !== descriptor.id) throw new Error("Use --template rust");
   const { deployment } = values;
   if (deployment !== undefined && deployment !== "modular-monolith" && deployment !== "api-worker" && deployment !== "microservice")
     throw new Error("Unknown deployment");
@@ -34,10 +34,10 @@ export async function scaffoldRust(root: string, plan: Request, version: string)
   const name = positionals[0];
   if (!name || positionals.length !== 1) throw new Error("Provide one project folder name");
   validateProjectName(name);
-  const database = values.database ?? "postgresql";
+  const database = values.database === "pg" || values.database === "postgres" ? "postgresql" : values.database ?? "postgresql";
   if (database !== "postgresql" && database !== "mysql") throw new Error("Choose postgresql or mysql");
-  const source = join(root, "templates", pilot.id);
-  const manifest = await readManifest(source, pilot.id);
+  const source = join(root, "templates", descriptor.id);
+  const manifest = await readManifest(source, descriptor.id);
   if (!manifest.databaseProviders.includes(database) || !manifest.requirements.rust)
     throw new Error("Invalid Rust template capabilities");
   await verifySnapshot(source, manifest);
@@ -64,7 +64,7 @@ export async function scaffoldRust(root: string, plan: Request, version: string)
   if (deployment === "api-worker") selectedVariants.push("split");
   const files = Object.keys(manifest.files);
   const target = resolve(await realpath(process.cwd()), name);
-  const options = { schemaVersion: 1, template: pilot.id, ...selection, mode: values.mode, storage: values.storage, database, deployment };
+  const options = { schemaVersion: 1, template: descriptor.id, ...selection, mode: values.mode, storage: values.storage, database, deployment };
   const install = mode === "manual" && !values["no-install"];
   if (plan.dryRun) return preview(target, true, options, plan.save, version, install);
   checkTarget(target, true);
@@ -104,7 +104,7 @@ export async function scaffoldRust(root: string, plan: Request, version: string)
     }
     await writeFile(output, content, { flag: "wx" });
   }
-  const metadata = { schemaVersion: 1, template: pilot.id, experimental: true,
+  const metadata = { schemaVersion: 1, template: descriptor.id, experimental: false,
     ...(values.deployment ? { deployment: values.deployment } : {}),
     databaseProvider: database, mode, features, ...(features.includes("uploads") ? { storage } : {}), source: manifest.source };
   await writeFile(join(target, "backend-template.json"), JSON.stringify(metadata, null, 2) + "\n", { flag: "wx" });
@@ -123,7 +123,7 @@ export async function scaffoldRust(root: string, plan: Request, version: string)
     deployment === "microservice" && "See [observer](deployment/OBSERVER.md).",
   ].filter(Boolean).join("\n\n");
   if (deployment) await writeFile(join(target, "DEPLOYMENT.md"), "# " + deployment + "\n\nSee [setup](GETTING-STARTED.md).\n\n" + notes + "\n", { flag: "wx" });
-  const start = `# ${name} · Rust pilot\n\nDB_PROVIDER=${database}. ` +
+  const start = `# ${name} · Rust Axum\n\nDB_PROVIDER=${database}. ` +
     (mode === "docker" ? "Compose supplies the database URL. Follow the Compose instructions below. " :
       "Set DB_PROVIDER and DATABASE_URL through the environment for a fresh disposable database. Run `cargo run --locked -- migrate` once, then `cargo run --locked`. ") +
     "Check http://127.0.0.1:8080/ready. Stop with Ctrl+C.\n\n" +
@@ -134,5 +134,5 @@ export async function scaffoldRust(root: string, plan: Request, version: string)
     const result = command("cargo", ["fetch", "--locked"], target, true);
     if (result.error || result.status !== 0) throw new Error("Project preserved. Retry cargo fetch --locked in the project.");
   }
-  process.stdout.write(`Created ${name} (experimental Rust, ${database}). Read GETTING-STARTED.md.\n`);
+  process.stdout.write(`Created ${name} (Rust Axum, ${database}). Read GETTING-STARTED.md.\n`);
 }

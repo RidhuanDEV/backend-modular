@@ -1,6 +1,6 @@
 # AGENTS.md — Backend Modular Engineering Contract
 
-This repository (`backend-modular`) maintains the **`create-ridhuan-backend`** CLI, bundled template snapshots (`create-ridhuan-backend/templates/*`), and the 8 framework source repositories mounted as Git submodules (`express-typescript`, `nestjs`, `golang`, `dotnet`, `fastapi`, `springboot`, `laravel`, experimental `rust`).
+This repository (`backend-modular`) maintains the **`create-ridhuan-backend`** CLI, bundled template snapshots (`create-ridhuan-backend/templates/*`), and the 8 framework source repositories mounted as Git submodules (`express-typescript`, `nestjs`, `golang`, `dotnet`, `fastapi`, `springboot`, `laravel`, `rust`).
 
 ## 1. Repository Ownership & Sync Discipline (`/shadow-monarch`, `/shadow-bootstrap`)
 
@@ -28,7 +28,7 @@ Every change to the CLI or any of the 8 backend submodules MUST uphold these 12 
 ## 3. Core Verification Commands
 
 ```sh
-# Build and verify the CLI across seven stable templates and opt-in Rust on both databases
+# Build and verify the CLI across eight stable templates on both databases
 npm --prefix create-ridhuan-backend run build
 npm --prefix create-ridhuan-backend test
 

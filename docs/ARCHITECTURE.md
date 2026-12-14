@@ -1,6 +1,6 @@
 # Architecture — Backend Modular
 
-`backend-modular` provides seven stable backend templates and one experimental Rust template behind one npm CLI (**`create-ridhuan-backend`**), each supporting **PostgreSQL** and **MySQL** in both **Docker** and **manual** run modes.
+`backend-modular` provides eight stable backend templates behind one npm CLI (**`create-ridhuan-backend`**), each supporting **PostgreSQL** and **MySQL** in both **Docker** and **manual** run modes.
 
 ## High-Level Topology
 
@@ -14,7 +14,7 @@ flowchart LR
     FA["fastapi"]
     SB["springboot"]
     LV["laravel"]
-    RS["rust (experimental)"]
+    RS["rust"]
   end
 
   PREP["prepare-templates.mjs\n(allowlist + LF normalize + SHA-256 manifest)"]
@@ -43,5 +43,5 @@ Every generated backend shares the same functional modules and operational bound
 ## Verification Pipeline
 
 1. **Per-Submodule Quality Gates:** native strict compiler/static analyzer (`tsc`, `pyright`, `go vet`, `dotnet build -warnaserror`, `phpstan` level max, Maven/Spotless), unit/contract tests, and dependency vulnerability audits.
-2. **CLI Packaging Gate (`create-ridhuan-backend`):** `prepare:templates` verifies clean committed submodule provenance, writes SHA-256 `template-manifest.json`, validates Compose `./scripts/*` mounts, and `verify-cli.mjs` tests **52 stable and 10 experimental scaffold cases** across both databases.
+2. **CLI Packaging Gate (`create-ridhuan-backend`):** `prepare:templates` verifies clean committed submodule provenance, writes SHA-256 `template-manifest.json`, validates Compose `./scripts/*` mounts, and `verify-cli.mjs` tests **52 shared and 10 Rust scaffold cases** across both databases.
 3. **CI Matrix (`.github/workflows/cli-templates.yml`):** snapshot drift check, Ubuntu & Windows consumer tests, macOS smoke checks, and Docker Compose acceptance suites.

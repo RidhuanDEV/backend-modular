@@ -1,7 +1,7 @@
 {
   "name": "create-ridhuan-backend",
-  "version": "1.8.8",
-  "description": "CLI for Express, NestJS, Go, ASP.NET Core, FastAPI, Spring Boot and Laravel with PostgreSQL or MySQL",
+  "version": "2.0.0",
+  "description": "CLI for Express, NestJS, Go, ASP.NET Core, FastAPI, Spring Boot, Laravel and Rust Axum with PostgreSQL or MySQL",
   "type": "module",
   "bin": {
     "create-ridhuan-backend": "./dist/bin/index.js"

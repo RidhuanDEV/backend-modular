@@ -1,6 +1,6 @@
-# Moving from 1.8.8 to the V2 candidate
+# Moving from 1.8.8 to 2.0.0
 
-Use a separate checkout for the candidate. The working tree still carries the 1.8.8 version string. Record the candidate archive digest to distinguish it from the published package. Use the released CLI version for reproducible existing builds.
+Pin `create-ridhuan-backend@2.0.0` in a separate directory. Keep the prior version pinned for existing builds until the migration passes review.
 
 ## Reconstruct the selection
 
@@ -17,7 +17,7 @@ node "$cli" review --regenerate orders
 node "$cli" another --config orders/ridhuan.config.json --no-install --yes
 ```
 
-Older projects may have only `backend-template.json`. Reconstruct their choices with the first two commands in a separate directory. Only `ridhuan.config.json` is a replay input. For Rust, include `--experimental` on each invocation. The seven stable framework names and their aliases remain available.
+Older projects may have only `backend-template.json`. Reconstruct their choices with the first two commands in a separate directory. Only `ridhuan.config.json` is a replay input. Select Rust from the menu or use `--template rust`. The old `--experimental` invocation and saved Rust configurations still work. All previous framework names and aliases remain available. The catalog lists Rust in `frameworks` and keeps `experimental` empty. Quality reports use `rustCases` for its ten dedicated checks.
 
 ## Review and roll back
 

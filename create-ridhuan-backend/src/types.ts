@@ -41,7 +41,7 @@ export interface CliArguments {
   readonly deployment?: Deployment;
   readonly database?: DatabaseProvider;
   readonly projectName?: string;
-  readonly template?: TemplateId;
+  readonly template?: TemplateId | keyof typeof import("./frameworks.mjs").dedicatedFrameworks;
   readonly preset?: FeaturePreset;
   readonly features?: readonly FeatureId[];
   readonly port?: number;
@@ -108,7 +108,7 @@ export interface RuntimeRequirements {
 export interface TemplateManifest {
   readonly schemaVersion: 1 | 2;
   readonly databaseProviders: readonly DatabaseProvider[];
-  readonly id: TemplateId | keyof typeof import("./frameworks.mjs").experimentalFrameworks;
+  readonly id: TemplateId | keyof typeof import("./frameworks.mjs").dedicatedFrameworks;
   readonly source: { readonly repository: string; readonly commit: string | null; readonly dirty: boolean };
   readonly requirements: RuntimeRequirements;
   readonly identity: string;

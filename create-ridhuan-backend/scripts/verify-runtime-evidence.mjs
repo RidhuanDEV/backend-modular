@@ -111,9 +111,9 @@ export async function verifyEvidence(args, read = readFile) {
     for (const row of rust.cases) {
       lines.push(`| ${rust.run} | rust | ${row.provider} | ${row.profile} | PASS | PASS |`);
     }
-    lines.push("\nVerified " + summary.verifiedCases + " cases including experimental Rust.");
+    lines.push("\nVerified " + summary.verifiedCases + " cases including stable Rust.");
   } else {
-    lines.push("\nVerified " + plan.length + " cases on the final attempt. Rust is checked separately in rust-pilot.");
+    lines.push("\nVerified " + plan.length + " cases on the final attempt. Rust is checked separately in the Rust runtime matrix.");
   }
   if (values.timings) {
     lines.push("\n## Final attempt timings\n",

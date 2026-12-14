@@ -2,7 +2,7 @@ import { copyFile, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { deploymentOptions } from "../dist/deployment.js";
 import { createHash } from "node:crypto";
-import { defaultFramework, frameworks, experimentalFrameworks } from "../dist/frameworks.mjs";
+import { defaultFramework, frameworks, dedicatedFrameworks } from "../dist/frameworks.mjs";
 import { featureCapabilities, readFeatureManifest, resolveFeatures } from "../dist/features.js";
 import { readManifest } from "../dist/templates.js";
 import { scaffoldAdapters } from "../dist/scaffold/adapters.js";
@@ -13,10 +13,10 @@ validateCatalog(frameworks);
 await copyFile(join(root, "src/OBSERVER.md"), join(root, "dist/OBSERVER.md"));
 const entries = [];
 const experimental = [];
-for (const entry of [...Object.values(frameworks), ...Object.values(experimentalFrameworks)]) {
+for (const entry of [...Object.values(frameworks), ...Object.values(dedicatedFrameworks)]) {
   const { id, label, aliases, defaultPort, guides, providers } = entry;
-  const pilot = Object.hasOwn(experimentalFrameworks, id);
-  if (!pilot && typeof scaffoldAdapters[id] !== "function") throw new Error(id + ": missing scaffold adapter");
+  const dedicated = Object.hasOwn(dedicatedFrameworks, id);
+  if (!dedicated && typeof scaffoldAdapters[id] !== "function") throw new Error(id + ": missing scaffold adapter");
   const directory = join(root, "templates", id);
   const snapshot = await readManifest(directory, id);
   const manifest = await readFeatureManifest(directory);
@@ -27,7 +27,7 @@ for (const entry of [...Object.values(frameworks), ...Object.values(experimental
   const { features, presets } = featureCapabilities(manifest);
   resolveFeatures(features, manifest);
   const digest = createHash("sha256").update(await readFile(join(directory, "template-manifest.json"))).digest("hex");
-  (pilot ? experimental : entries).push({ id, label, aliases, defaultPort, guides, providers, features, presets, deployments: deploymentOptions(features),
+  entries.push({ id, label, aliases, defaultPort, guides, providers, features, presets, deployments: deploymentOptions(features),
     requirements: snapshot.requirements, source: snapshot.source, manifestSha256: digest });
 }
 

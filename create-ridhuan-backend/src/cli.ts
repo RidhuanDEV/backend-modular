@@ -30,7 +30,7 @@ import {
 import { validateDeployment, writeDeployment } from "./deployment.js";
 import { scaffoldRust } from "./scaffold/rust.js";
 import { applyFeaturePruning } from "./scaffold/prune.js";
-import { defaultFramework } from "./frameworks.mjs";
+import { dedicatedFrameworks, defaultFramework } from "./frameworks.mjs";
 import { scaffoldAdapters } from "./scaffold/adapters.js";
 import { defaultJavaPackage, validateJavaPackage } from "./scaffold/springboot.js";
 import { objectRecord, readManifest, templateRegistry } from "./templates.js";
@@ -150,18 +150,32 @@ export async function runCli(): Promise<void> {
   }
   const automatic = args.yes || !process.stdin.isTTY;
   if (!dryRun) process.stdout.write(`\ncreate-ridhuan-backend v${version}\n\n`);
-  const template: TemplateId =
+  const template =
     args.template ??
     (automatic
       ? defaultFramework
-      : await selectPrompt(
+      : await selectPrompt<TemplateId | keyof typeof dedicatedFrameworks>(
           "Backend framework",
-          Object.values(templateRegistry).map((item) => ({
+          [...Object.values(templateRegistry), ...Object.values(dedicatedFrameworks)].map((item) => ({
             label: item.label,
             value: item.id,
             hint: item.hint,
           })),
         ));
+  if (template === "rust") {
+    const flags = [...argv];
+    if (!args.template) flags.push("--template", template);
+    if (!args.projectName) flags.unshift(await textPrompt("Project folder", "rust-api", automatic));
+    if (!automatic && !dryRun) {
+      if (!args.database) flags.push("--database", await selectPrompt("Database engine",
+        dedicatedFrameworks.rust.providers.map(value => ({ label: value, value }))));
+      if (!args.preset && !args.features) flags.push("--preset", await selectPrompt("Feature preset",
+        ["minimal", "auth-rbac", "full"].map(value => ({ label: value, value }))));
+      if (!args.mode) flags.push("--mode", await selectPrompt("Setup mode",
+        ["manual", "docker"].map(value => ({ label: value, value }))));
+    }
+    return scaffoldRust(root, { ...plan, argv: flags }, version);
+  }
   const descriptor = templateRegistry[template];
   const source = join(root, "templates", template);
   const manifest = await readManifest(source, template);

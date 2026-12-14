@@ -4,13 +4,13 @@ import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { experimentalFrameworks, frameworkList } from "../src/frameworks.mjs";
+import { dedicatedFrameworks, frameworkList } from "../src/frameworks.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");
 const git = (...args) => execFileSync("git", args, { cwd: root, timeout: 15000 });
 const revision = /^[a-f0-9]{40}$/;
-const registry = [...frameworkList, ...Object.values(experimentalFrameworks)];
+const registry = [...frameworkList, ...Object.values(dedicatedFrameworks)];
 
 export function installedSources(catalog) {
   const entries = [...catalog.frameworks, ...catalog.experimental];
@@ -22,12 +22,12 @@ export function installedSources(catalog) {
   });
 }
 
-function checkCoverage(rows, descriptors, experimental) {
+function checkCoverage(rows, descriptors, dedicated) {
   const expected = [];
   for (const descriptor of descriptors) {
     const profiles = ["minimal", "limited", "full"];
-    if (experimental || descriptor.guideCase.selection[0] !== "--preset") profiles.push("auth-rbac");
-    if (experimental) profiles.push("s3");
+    if (dedicated || descriptor.guideCase.selection[0] !== "--preset") profiles.push("auth-rbac");
+    if (dedicated) profiles.push("s3");
     for (const database of descriptor.providers) {
       for (const profile of profiles) expected.push([descriptor.id, database, profile]);
     }
@@ -76,7 +76,7 @@ export function verifyCandidate({ archive, proof, pins, head, expectedCommit, ve
   for (const pin of pins) assert.equal(pin.source.dirty, false, pin.id + ": development snapshot");
   assert.deepEqual(report.sources, pins, "Installed sources differ from pinned submodules");
   checkCoverage(report.cases, frameworkList, false);
-  checkCoverage(report.experimentalCases, Object.values(experimentalFrameworks), true);
+  checkCoverage(report.rustCases ?? report.experimentalCases, Object.values(dedicatedFrameworks), true);
   const integrity = "sha512-" + createHash("sha512").update(archive).digest("base64");
   assert.equal(report.integrity, integrity, "Archive differs from tested package");
   const proofDigest = sha256(proof);

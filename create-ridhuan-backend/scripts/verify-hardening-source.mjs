@@ -4,11 +4,11 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { command } from "../dist/process.js";
-import { experimentalFrameworks, frameworkList } from "../src/frameworks.mjs";
+import { dedicatedFrameworks, frameworkList } from "../src/frameworks.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 const counts = {};
-for (const { id, source: directory } of [...frameworkList, ...Object.values(experimentalFrameworks)]) {
+for (const { id, source: directory } of [...frameworkList, ...Object.values(dedicatedFrameworks)]) {
   const repo = join(root, directory);
   const tracked = command("git", ["ls-tree", "-r", "--name-only", "-z", "HEAD"], repo);
   assert.equal(tracked.status, 0, "Cannot inspect tracked migrations");

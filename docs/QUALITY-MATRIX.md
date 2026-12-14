@@ -2,7 +2,7 @@
 
 The package job builds the sources and checks the snapshots against the pinned submodules. It packs once, installs that archive and validates project metadata, guide links and code paths. The exact tested bytes become the cli-package artifact. The attempt-specific scaffold-quality artifact contains quality.json with the commit, version, SHA-512 integrity and expected feature sets. The job summary distinguishes scaffolding from live tests.
 
-The registry supplies providers and limited selections. The stable presets contribute 42 cases. Five additional selections across two databases add ten cases. NestJS and Go use auth-rbac as their limited selection and only run it once per provider. The existing `cases` array keeps these 52 stable cases. The separate `experimentalCases` array covers five Rust profiles on both providers. A scaffold pass records `runtime: NOT_RUN` until the isolated runner supplies independent results.
+The registry supplies providers and limited selections. The stable presets contribute 42 cases. Five additional selections across two databases add ten cases. NestJS and Go use auth-rbac as their limited selection and only run it once per provider. The existing `cases` array keeps these 52 stable cases. The separate `rustCases` array (formerly `experimentalCases`) covers five Rust profiles on both providers. A scaffold pass records `runtime: NOT_RUN` until the isolated runner supplies independent results.
 
 ## Release checks
 
@@ -119,9 +119,9 @@ Omit `--json` for Markdown tables. Omit `--timings` for legacy evidence. Timing 
 
 The Spring Boot migration process has a 10-second default acquisition budget. HTTP, worker and seed retain 2 seconds. Compare a direct MySQL login with the same fixture through a loopback relay delaying the first two server responses by 1.5 seconds each. Verify failure with an explicit 2000 ms budget and success with the migration default. Keep the database, connector version and generated project constant. Distinguish a single socket read timeout from expiration of the overall login budget. Check host scheduling, database startup and TLS timings before attributing a slowdown to one of them.
 
-## Rust pilot
+## Rust Axum
 
-Use the same packed CLI for both providers. Generate a fresh project and use a new disposable database for every row. Pass `--experimental --template rust --database <provider>` and the options below. Keep Cargo.lock intact. Confirm that the feature list in backend-template.json matches the routes in docs/openapi.json, the guidance in AGENTS.md, and the links in CLAUDE.md.
+Use the same packed CLI for both providers. Generate a fresh project and use a new disposable database for every row. Pass `--template rust --database <provider>` and the options below. Keep Cargo.lock intact. Confirm that the feature list in backend-template.json matches the routes in docs/openapi.json, the guidance in AGENTS.md, and the links in CLAUDE.md.
 
 | Selection | Additional CLI flags | Check |
 | --- | --- | --- |

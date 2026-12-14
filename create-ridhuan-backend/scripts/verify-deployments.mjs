@@ -73,6 +73,7 @@ export async function verifyDeployments({ scratch, executable, catalog, run }) {
     assert(!existsSync(join(scratch, "invalid-profile")));
   };
   for (const { id, providers, deployments } of catalog.frameworks) {
+    if (id === "rust") continue;
     assert.deepEqual(deployments, modes);
     reject(id, ["--deployment", "api-worker", "--features", "notifications"]);
     reject(id, ["--deployment", "microservice", "--preset", "auth-rbac"]);
@@ -113,8 +114,8 @@ export async function verifyDeployments({ scratch, executable, catalog, run }) {
   }
   reject("golang", ["--deployment", "unknown"]);
   reject("nestjs", ["--deployment", "api-worker", "--deployment", "modular-monolith"]);
-  assert.deepEqual(catalog.experimental[0].deployments, ["modular-monolith", "api-worker", "microservice"]);
-  for (const mode of ["api-worker", "microservice"]) reject("rust", ["--experimental", "--deployment", mode]);
-  generate("rust-monolith", "rust", ["--experimental", "--deployment", "modular-monolith"]);
+  assert.deepEqual(catalog.frameworks.find(item => item.id === "rust").deployments, ["modular-monolith", "api-worker", "microservice"]);
+  for (const mode of ["api-worker", "microservice"]) reject("rust", ["--deployment", mode]);
+  generate("rust-monolith", "rust", ["--deployment", "modular-monolith"]);
   console.log("Deployment profiles, worker isolation, observation replay and unsupported selections passed");
 }

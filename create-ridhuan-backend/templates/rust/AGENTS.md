@@ -1,4 +1,4 @@
-# Rust engineering contract (experimental)
+# Rust engineering contract
 
 ## Codebase Map
 

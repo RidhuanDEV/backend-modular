@@ -1,5 +1,5 @@
 import { checkDestination } from "./snapshot-destination.mjs";
-import { frameworkIds, frameworkList, frameworks } from "../src/frameworks.mjs";
+import { stableIds, frameworkIds, frameworkList, frameworks } from "../src/frameworks.mjs";
 import assert from "node:assert/strict";
 import { installedSources } from "./release-gate.mjs";
 import { qualityPlan, digest } from "./quality-matrix.mjs";
@@ -211,7 +211,7 @@ try {
   const installed = join(scratch, "node_modules/create-ridhuan-backend");
   const catalog = JSON.parse(await readFile(join(installed, "dist/framework-manifest.json"), "utf8"));
   assert.equal(catalog.schemaVersion, 1);
-  assert.deepEqual(catalog.frameworks.map(entry => entry.id).sort(), [...frameworkIds].sort());
+  assert.deepEqual(catalog.frameworks.map(entry => entry.id).sort(), [...stableIds].sort());
   for (const entry of [...catalog.frameworks, ...catalog.experimental]) {
     const snapshot = await readFile(join(installed, "templates", entry.id, "template-manifest.json"));
     assert.deepEqual(JSON.parse(snapshot).source, entry.source, entry.id + " catalog source drift");
@@ -259,7 +259,7 @@ try {
   for (const file of ["package.json", "README.md", "LICENSE"])
     checkPrivateValues(await readFile(join(installed, file), "utf8"));
   let snapshotFiles = 0;
-  for (const id of [...frameworkIds, ...catalog.experimental.map(item => item.id)]) {
+  for (const id of stableIds) {
     const template = join(installed, "templates", id);
     const manifest = JSON.parse(
       await readFile(join(template, "template-manifest.json"), "utf8"),
@@ -316,16 +316,16 @@ try {
     scratch,
     "node_modules/create-ridhuan-backend/dist/bin/index.js",
   );
-  assert.deepEqual(catalog.experimental.map(item => item.id), ["rust"]);
+  assert.deepEqual(catalog.experimental, []);
   await verifyPublishedInventory();
   await verifyModules({ scratch, executable, catalog, run });
   await verifyPlanning({ scratch, executable, catalog, run });
   await verifyDeployments({ scratch, executable, catalog, run });
-  const [rust] = catalog.experimental;
+  const rust = catalog.frameworks.find(item => item.id === "rust");
   assert.deepEqual(rust.providers, ["postgresql", "mysql"]);
   assert.deepEqual(rust.presets, ["minimal", "auth-rbac", "full"]);
   assert.deepEqual(rust.features, catalog.frameworks[0].features);
-  const experimentalCases = [];
+  const rustCases = [];
   for (const database of rust.providers) {
     const name = "pilot-" + database;
     const args = [executable, name, "--experimental", "--template", "rust", "--database", database, "--no-install"];
@@ -333,7 +333,7 @@ try {
     const project = join(scratch, name);
     const meta = JSON.parse(await readFile(join(project, "backend-template.json"), "utf8"));
     assert.equal(meta.databaseProvider, database);
-    assert.equal(meta.experimental, true);
+    assert.equal(meta.experimental, false);
     assert.deepEqual(meta.features, []);
     assert.deepEqual(meta.source, rust.source);
     for (const file of [...rust.guides, "Cargo.lock", ".gitignore", ".gitattributes", "docs/openapi.json",
@@ -346,7 +346,7 @@ try {
     assert(!(await readFile(join(project, "Cargo.toml"), "utf8")).includes("jsonwebtoken ="));
     assert(!(await readFile(join(project, "Cargo.lock"), "utf8")).includes('name = "jsonwebtoken"'));
     assert(!(await readFile(join(project, "compose.yaml"), "utf8")).includes("JWT_SECRET"));
-    experimentalCases.push({ backend: rust.id, database, profile: "minimal", features: meta.features });
+    rustCases.push({ backend: rust.id, database, profile: "minimal", features: meta.features });
     for (const [profile, flags, expected] of [
       ["auth-rbac", ["--preset", "auth-rbac"], ["auth", "rbac"]],
       ["limited", ["--features", "notifications", "--deployment", "microservice"], ["auth", "notifications"]],
@@ -354,7 +354,7 @@ try {
       ["full", ["--preset", "full", "--mode", "docker", "--deployment", "api-worker"], rust.features],
     ]) {
       const target = name + "-" + profile;
-      const options = ["--experimental", "-t", "rust", "--database", database, "--no-install", "--save-config", ...flags];
+      const options = ["-t", "rust", "--database", database, "--no-install", "--save-config", ...flags];
       run(process.execPath, [executable, target, ...options]);
       const read = file => readFile(join(scratch, target, file), "utf8");
       const marker = JSON.parse(await read("backend-template.json"));
@@ -376,8 +376,8 @@ try {
       assert.equal(Boolean(paths["/api/roles"]), expected.includes("rbac"));
       assert.equal(Boolean(paths["/api/notifications"]), expected.includes("notifications"));
       assert.equal(existsSync(join(scratch, target, "deployment/observer.mjs")), profile === "limited");
-      run(process.execPath, [executable, target + "-copy", "--experimental", "--regenerate", target]);
-      experimentalCases.push({ backend: rust.id, database, profile, features: marker.features });
+      run(process.execPath, [executable, target + "-copy", "--regenerate", target]);
+      rustCases.push({ backend: rust.id, database, profile, features: marker.features });
       assert.equal(await read("src/selection.rs"), await readFile(join(scratch, target + "-copy", "src/selection.rs"), "utf8"));
     }
     await writeFile(join(project, "README.md"), "preserve edits");
@@ -392,8 +392,9 @@ try {
     run(process.execPath, [executable, "unsupported-rust", "--experimental", "--template", "rust", ...flags], scratch, 1);
     assert(!existsSync(join(scratch, "unsupported-rust")));
   }
-  run(process.execPath, [executable, "opt-in-required", "--template", "rust", "--yes", "--no-install"], scratch, 1);
-  assert(!existsSync(join(scratch, "opt-in-required")));
+  run(process.execPath, [executable, "stable-rust", "--template", "rust", "--yes", "--no-install"]);
+  assert.equal(await readFile(join(scratch, "stable-rust/backend-template.json"), "utf8"),
+    await readFile(join(scratch, "pilot-postgresql/backend-template.json"), "utf8"));
   for (const database of ["postgresql", "mysql"]) {
     for (const [option, maximum] of [
       ["--db-user", database === "mysql" ? 32 : 63],
@@ -1188,7 +1189,7 @@ try {
     const integrity = digest(await readFile(tarball));
     const report = { version, commit: process.env.GITHUB_SHA, integrity, attempt: process.env.GITHUB_RUN_ATTEMPT,
       sources: installedSources(catalog),
-      experimentalCases: experimentalCases.map(row => ({ ...row, scaffold: "PASS", runtime: "NOT_RUN" })),
+      rustCases: rustCases.map(row => ({ ...row, scaffold: "PASS", runtime: "NOT_RUN" })),
       cases: plan.map(row => ({ ...row, scaffold: "PASS", runtime: "NOT_RUN" })) };
     await writeFile(join(root, "quality.json"), JSON.stringify(report, null, 2) + "\n", { flag: "wx" });
     await copyFile(tarball, join(root, pack.filename));
@@ -1196,7 +1197,7 @@ try {
       "## Generated projects", "", report.commit, "", integrity, "",
       "| Backend | Database | Profile | Scaffold and guides | Runtime in this job |",
       "| --- | --- | --- | --- | --- |",
-      ...[...report.cases, ...report.experimentalCases].map(row => `| ${row.backend} | ${row.database} | ${row.profile} | PASS | NOT_RUN |`), "",
+      ...[...report.cases, ...report.rustCases].map(row => `| ${row.backend} | ${row.database} | ${row.profile} | PASS | NOT_RUN |`), "",
     ].join("\n"));
   }
   console.log("Dynamic composable feature pruning E2E checks passed across all " + frameworkIds.length + " templates");

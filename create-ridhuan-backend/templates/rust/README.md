@@ -1,4 +1,4 @@
-# Modular Rust (experimental)
+# Modular Rust
 
 A minimal public catalog for PostgreSQL and MySQL. Install Rust 1.100.1, Cargo and a C toolchain. Export DB_PROVIDER (postgresql or mysql) and DATABASE_URL for a fresh disposable database of the same type. Use environment variables for credentials. The application does not load .env files.
 

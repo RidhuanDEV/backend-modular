@@ -20,7 +20,7 @@ export async function verifyModules({ scratch, executable, catalog, run }) {
       const folder = "guide-" + id + "-" + preset;
       const root = join(scratch, folder);
       const database = preset === "minimal" ? "mysql" : "postgresql";
-      invoke(scratch, [folder, "-t", id, ...(id === "rust" ? ["--experimental"] : []),
+      invoke(scratch, [folder, "-t", id,
         "--database", database, "--preset", preset, "--yes", "--no-install"]);
       const add = (args, status) => invoke(root, ["module", "add", ...args], status);
       const preview = name => JSON.parse(add([name, "--dry-run"]));

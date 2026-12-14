@@ -1,5 +1,5 @@
 import { checkDestination } from "./snapshot-destination.mjs";
-import { frameworks, experimentalFrameworks } from "../src/frameworks.mjs";
+import { frameworks, dedicatedFrameworks } from "../src/frameworks.mjs";
 import { validateCatalog, validateFeaturePaths } from "./framework-catalog.mjs";
 import { execFileSync } from "node:child_process";
 import { mkdir, readFile, readdir, realpath, writeFile } from "node:fs/promises";
@@ -13,10 +13,10 @@ const only = process.argv.includes("--only")
   ? process.argv[process.argv.indexOf("--only") + 1]
   : undefined;
 validateCatalog(frameworks);
-for (const id of Object.keys(experimentalFrameworks)) {
-  if (Object.hasOwn(frameworks, id)) throw new Error(id + ": experimental ID already stable");
+for (const id of Object.keys(dedicatedFrameworks)) {
+  if (Object.hasOwn(frameworks, id)) throw new Error(id + ": duplicate framework ID");
 }
-const descriptors = { ...frameworks, ...experimentalFrameworks };
+const descriptors = { ...frameworks, ...dedicatedFrameworks };
 const outputName = file => file.replace(/(^|\/)\.(gitignore|gitattributes)$/, "$1$2.template");
 
 if (only && !Object.hasOwn(descriptors, only))

@@ -313,7 +313,7 @@ jobs:
           path: |
             ${{ runner.temp }}/spring-runtime-*/diagnostics/**
             ${{ runner.temp }}/laravel-compose-logs-*/**
-  rust-pilot:
+  rust-runtime:
     needs: package
     if: github.event_name != 'workflow_dispatch' || inputs.verification == 'full'
     runs-on: ubuntu-latest
@@ -352,7 +352,7 @@ jobs:
           name: cli-package
           path: create-ridhuan-backend
       - run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy
-      - name: Generate opt-in projects from the candidate package
+      - name: Generate Rust projects from the candidate package
         run: |
           npm install --ignore-scripts --no-audit --no-fund ./*.tgz
           for db in postgresql mysql; do
@@ -438,8 +438,8 @@ jobs:
             esac
             for db in postgresql mysql; do
               project="rust-$profile-$db"
-              node "$cli" "$project" --experimental -t rust --database "$db" "${flags[@]}" --no-install --save-config
-              node "$cli" "replay-$project" --experimental --regenerate "$project"
+              node "$cli" "$project" -t rust --database "$db" "${flags[@]}" --no-install --save-config
+              node "$cli" "replay-$project" --regenerate "$project"
               for file in Cargo.toml Cargo.lock backend-template.json src/selection.rs compose.yaml; do
                 cmp "$project/$file" "replay-$project/$file"
               done
@@ -463,7 +463,7 @@ jobs:
           export POSTGRES_PASSWORD="$(openssl rand -hex 32)"
           export JWT_SECRET="$(openssl rand -hex 32)"
           for db in postgresql mysql; do
-            node node_modules/create-ridhuan-backend/dist/bin/index.js "stack-$db" --experimental -t rust --database "$db" --mode docker --preset full --deployment api-worker
+            node node_modules/create-ridhuan-backend/dist/bin/index.js "stack-$db" -t rust --database "$db" --mode docker --preset full --deployment api-worker
             (
               cd "stack-$db"
               export COMPOSE_PROJECT_NAME="rust-test-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}-$db"
@@ -501,7 +501,7 @@ jobs:
 
   publish:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.verification == 'full' && inputs.publish
-    needs: [package, consumer, macos-smoke, compose, rust-pilot, rust-portability]
+    needs: [package, consumer, macos-smoke, compose, rust-runtime, rust-portability]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: npm-release

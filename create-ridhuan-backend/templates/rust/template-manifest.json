@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-rust.git",
-    "commit": "e304a7d2175aff5387e4e9acab0b590006b02f4a",
+    "commit": "d53b34fc0bba13b3119c59193a4b82b9bb7cadd2",
     "dirty": false
   },
   "requirements": {
@@ -16,17 +16,17 @@
   "identity": "modular-rust",
   "files": {
     ".dockerignore": "62d0769f294db1b1bcc54f66c6ad2bd48371e08452faee30f486dfcc639383f0",
-    "AGENTS.md": "ca32198f2b897f29884c1bbea452c2ad97b31f7851fb3723d193a6edc52387a8",
-    "CLAUDE.md": "582a19dcd13f052b01110e26529c975e80d459e53ec870a1b1efc52ea753f139",
+    "AGENTS.md": "47fcebe47bf5616ce5bc350a8a96e4bd12e8d5c4d6f53faa34de135f48cedbb2",
+    "CLAUDE.md": "09e35cfdfa69b9c9c8991cb40f9376a8e9c052496f0a6ce75f9b7045aac7e1de",
     "Cargo.lock": "42c41524ea9dc9d55d13332c126e98436bd3d8bc5ebab3fa7be68f88ec22de02",
     "Cargo.toml": "d8e453861e06d5728079defca4817d72d11df1d9124a0a2561ea404292464eb8",
     "Dockerfile": "f38b5b381f14aeeb405f8be460663722a3bc0458b6bf370ef1235e3ce1df6e03",
     "LICENSE": "ddfe898146ca7cb8acb2caf6f202b555e911cd4be97d76078f817687b8850fc4",
-    "README.md": "950813b489b9289188fe48a45ce9334b08e50bb291b79981468ebdedb8ccac6f",
+    "README.md": "c6b5d8e414b3674a67c80c9b7a401286f948908f772de37d2bece4fa697cbfa9",
     "build.rs": "9a929cd0994408a0c221a230650f1b2ca125a70fe34e2161eea4d472c60f437c",
     "cargo-profiles.json": "eeb9f8615cd28e8a4278378350dc0c77a3929fcba4485e448d25e16de538fed0",
     "compose.template.yaml": "2c5af16994e4bd5a73b1fb661414da7c5cc0038e53be1c2d6f8477d4d63d3149",
-    "docs/ADR-001.md": "5c447a91320e4c0140827c08d58ff82bd12663d6836158cea67041bb2a7f80d9",
+    "docs/ADR-001.md": "7733c72f72b222e359f8a83efa464b20ff9599617b265e30bb571a7a8d88a0b5",
     "docs/GUIDEBOOK.md": "30e173994e9d49d947a1d52a8e15e50f5781335200407aca7f7b75331aeb789a",
     "docs/openapi.json": "4626821f4c063c299edbf152cc998aae19190b9b4c753cf492fc92f4e6beebdc",
     "gitattributes.template": "d60f352d0db1404c70afb4bb8b2ca3fd1c610572aa40720e8a0b7baa7885418c",

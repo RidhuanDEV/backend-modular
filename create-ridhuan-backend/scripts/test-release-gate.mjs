@@ -14,22 +14,22 @@ const pass = row => ({ ...row, scaffold: "PASS", runtime: "NOT_RUN" });
 function fixture() {
   const sources = structuredClone(installedSources(catalog));
   for (const row of sources) row.source.dirty = false;
-  const experimentalCases = ["postgresql", "mysql"].flatMap(database =>
+  const rustCases = ["postgresql", "mysql"].flatMap(database =>
     ["minimal", "auth-rbac", "limited", "full", "s3"].map(profile =>
       pass({ backend: "rust", database, profile })));
   const report = { integrity: digest(archive), commit: head, sources, version,
-    cases: qualityPlan(catalog).map(pass), experimentalCases };
+    cases: qualityPlan(catalog).map(pass), rustCases };
   const proof = Buffer.from(JSON.stringify(report));
   const proofDigest = createHash("sha256").update(proof).digest("hex");
   return { archive, proof, pins: structuredClone(sources), version, head, expectedCommit: head,
     approval: { main: head, integrity: report.integrity, proofDigest } };
 }
 
-test("one reviewed archive, eight sources, 52 stable and 10 experimental scaffolds", () => {
+test("one reviewed archive, eight sources, 52 shared and 10 Rust scaffolds", () => {
   const input = fixture();
   const report = JSON.parse(input.proof);
   assert.equal(report.cases.length, 52);
-  assert.equal(report.experimentalCases.length, 10);
+  assert.equal(report.rustCases.length, 10);
   assert.equal(input.pins.length, 8);
   assert.equal(verifyCandidate(input), input.approval.proofDigest);
   assert.equal(verifyCandidate({ ...input, approval: undefined }), input.approval.proofDigest);
@@ -63,8 +63,8 @@ for (const [name, change] of Object.entries({
   "different manifest": r => { r.sources.at(-1).manifestSha256 = "0".repeat(64); },
   "dirty flag mismatch": r => { r.sources[0].source.dirty = !r.sources[0].source.dirty; },
   "missing case": r => { r.cases.pop(); },
-  "repeated profile": r => { r.experimentalCases[0] = r.experimentalCases[1]; },
-  "untested scaffold": r => { r.experimentalCases[3].scaffold = "NOT_RUN"; },
+  "repeated profile": r => { r.rustCases[0] = r.rustCases[1]; },
+  "untested scaffold": r => { r.rustCases[3].scaffold = "NOT_RUN"; },
   "false runtime pass": r => { r.cases[0].runtime = "PASS"; },
 })) {
   test("reject " + name + " before upload", () => {

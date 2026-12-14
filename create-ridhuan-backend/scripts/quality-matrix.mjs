@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { frameworkList } from "../src/frameworks.mjs";
+import { frameworkList, stableIds } from "../src/frameworks.mjs";
 import { FEATURE_PRESETS, parseFeaturesFlag, resolveFeatures } from "../dist/features.js";
 
 export const digest = bytes => "sha512-" + createHash("sha512").update(bytes).digest("base64");
 
 export function qualityPlan(catalog) {
   const plan = [];
-  assert.deepEqual(catalog.frameworks.map(item => item.id).sort(), frameworkList.map(item => item.id).sort());
+  assert.deepEqual(catalog.frameworks.map(item => item.id).sort(), [...stableIds].sort());
   for (const { id, providers, guideCase } of frameworkList) {
     const item = catalog.frameworks.find(entry => entry.id === id);
     assert.deepEqual(item.providers, providers);
@@ -80,7 +80,7 @@ export function rustScaffolds() {
 
 export function verifyRustRuntime(report, expected) {
   const plan = rustScaffolds();
-  assert.deepEqual(expected.experimentalCases, plan, "Rust scaffold coverage differs from expected profiles");
+  assert.deepEqual(expected.rustCases ?? expected.experimentalCases, plan, "Rust scaffold coverage differs from expected profiles");
   assert.equal(report.integrity, expected.integrity);
   assert.match(report.run, /^\d{14}-[a-f0-9]{6}$/);
   assert.equal(report.servicesStopped, true);

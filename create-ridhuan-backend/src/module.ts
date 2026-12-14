@@ -1,12 +1,12 @@
 import { lstat, readFile, readdir, realpath, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { ALL_FEATURES, isFeatureId } from "./features.js";
-import { experimentalFrameworks, frameworkList } from "./frameworks.mjs";
+import { dedicatedFrameworks, frameworkList } from "./frameworks.mjs";
 import { command } from "./process.js";
 import { objectRecord } from "./templates.js";
 import type { TemplateId } from "./types.js";
 
-type Backend = TemplateId | keyof typeof experimentalFrameworks;
+type Backend = TemplateId | keyof typeof dedicatedFrameworks;
 interface Recipe {
   commands: string[];
   source: string;
@@ -64,7 +64,7 @@ async function project() {
     throw new Error("Invalid backend-template.json");
   }
   const { schemaVersion, template, databaseProvider, features } = objectRecord(raw, "project metadata");
-  const backend = [...frameworkList, ...Object.values(experimentalFrameworks)].find(item => item.id === template);
+  const backend = [...frameworkList, ...Object.values(dedicatedFrameworks)].find(item => item.id === template);
   if (schemaVersion !== 1 || !backend || (databaseProvider !== "mysql" && databaseProvider !== "postgresql") ||
       !Array.isArray(features) || !features.every((item: unknown) => typeof item === "string" && isFeatureId(item)) ||
       new Set(features).size !== features.length) throw new Error("Unsupported project metadata");

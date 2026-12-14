@@ -15,7 +15,7 @@ Read and follow [AGENTS.md](AGENTS.md) as the authoritative engineering contract
   - `modular-fastapi/` (`fastapi`)
   - `modular-springboot/` (`springboot`)
   - `modular-laravel/` (`laravel`)
-  - `modular-rust/` (`rust`, experimental)
+  - `modular-rust/` (`rust`)
 - `docs/` — architecture, verification, and hardening documentation.
 - `.github/workflows/cli-templates.yml` — CI packaging, consumer, macOS smoke, Compose, and release pipeline.
 
