@@ -13,6 +13,20 @@ pub(super) struct Message {
     send_email: bool,
 }
 
+type Row = (String, String, String, String, Option<String>, String);
+macro_rules! rows {
+    ($executor:expr,$q:ident,$uid:expr,$filter:expr) => {
+        sqlx::query_as::<_, Row>($q!(
+            "SELECT id,title,body,email_status,to_char(to_timestamp(read_at) AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'),to_char(to_timestamp(created_at) AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') FROM notifications WHERE recipient=$1 AND ($2='' OR id=$3) ORDER BY created_at DESC,id DESC LIMIT 100",
+            "SELECT id,title,body,email_status,DATE_FORMAT('1970-01-01' + INTERVAL read_at SECOND,'%Y-%m-%dT%H:%i:%sZ'),DATE_FORMAT('1970-01-01' + INTERVAL created_at SECOND,'%Y-%m-%dT%H:%i:%sZ') FROM notifications WHERE recipient=? AND (?='' OR id=?) ORDER BY created_at DESC,id DESC LIMIT 100"
+        )).bind($uid).bind($filter).bind($filter).fetch_all($executor).await?
+    };
+}
+fn item(uid: &str, (id, title, body, status, read, created): Row) -> Value {
+    json!({"id":id,"recipientId":uid,"title":title,"body":body,
+        "emailStatus":status,"readAt":read,"createdAt":created})
+}
+
 pub(super) async fn create(
     State(app): State<App>,
     headers: HeaderMap,
@@ -37,7 +51,7 @@ pub(super) async fn create(
         return Err(BAD);
     }
     let key = id();
-    database!(app.store, pool, q, {
+    let saved = database!(app.store, pool, q, {
         let mut tx = pool.begin().await?;
         let inserted=sqlx::query(q!("INSERT INTO notifications(id,recipient,title,body,email_status,created_at) SELECT $1,id,$2,$3,$4,$5 FROM app_users WHERE id=$6 AND active=TRUE","INSERT INTO notifications(id,recipient,title,body,email_status,created_at) SELECT ?,id,?,?,?,? FROM app_users WHERE id=? AND active=TRUE"))
  .bind(&key).bind(m.title).bind(m.body).bind(if m.send_email{"PENDING"}else{"DISABLED"}).bind(now()).bind(&m.recipient_id).execute(&mut *tx).await?;
@@ -57,26 +71,19 @@ pub(super) async fn create(
         }
         // @feature:email-worker:end
         audit!(tx, q, user.id, "notification.create");
+        // Read before the commit. A failure after it would make clients retry and send twice.
+        let saved = rows!(&mut *tx, q, &m.recipient_id, &key)
+            .pop()
+            .ok_or(MISSING)?;
         tx.commit().await?;
+        saved
     });
-    let item = inbox(&app, &m.recipient_id, &key).await?.pop();
-    Ok((StatusCode::CREATED, data(item.ok_or(MISSING)?)))
+    Ok((StatusCode::CREATED, data(item(&m.recipient_id, saved))))
 }
 
 async fn inbox(app: &App, uid: &str, filter: &str) -> Result<Vec<Value>> {
-    let rows = database!(app.store, pool, q, {
-        sqlx::query_as::<_,(String,String,String,String,Option<String>,String)>(q!(
-            "SELECT id,title,body,email_status,to_char(to_timestamp(read_at) AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'),to_char(to_timestamp(created_at) AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') FROM notifications WHERE recipient=$1 AND ($2='' OR id=$3) ORDER BY created_at DESC,id DESC LIMIT 100",
-            "SELECT id,title,body,email_status,DATE_FORMAT('1970-01-01' + INTERVAL read_at SECOND,'%Y-%m-%dT%H:%i:%sZ'),DATE_FORMAT('1970-01-01' + INTERVAL created_at SECOND,'%Y-%m-%dT%H:%i:%sZ') FROM notifications WHERE recipient=? AND (?='' OR id=?) ORDER BY created_at DESC,id DESC LIMIT 100"
-        )).bind(uid).bind(filter).bind(filter).fetch_all(pool).await?
-    });
-    Ok(rows
-        .into_iter()
-        .map(|(id, title, body, status, read, created)| {
-            json!({"id":id,"recipientId":uid,"title":title,"body":body,
-                "emailStatus":status,"readAt":read,"createdAt":created})
-        })
-        .collect())
+    let rows = database!(app.store, pool, q, { rows!(pool, q, uid, filter) });
+    Ok(rows.into_iter().map(|row| item(uid, row)).collect())
 }
 pub(super) async fn list(State(app): State<App>, headers: HeaderMap) -> Result<Json<Value>> {
     let user = principal(&app, &headers).await?;

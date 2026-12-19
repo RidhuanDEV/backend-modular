@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-rust.git",
-    "commit": "0e10ef35e9100483293381d67bd6c6d029e1c1a0",
+    "commit": "1ba778d052fdeccfb9952acbf18af98bbd793b6a",
     "dirty": false
   },
   "requirements": {
@@ -47,7 +47,7 @@
     "src/lib.rs": "ca01f6716a9c48659361f480863b4ad6e82efe7d238f866b95c0a908926892ee",
     "src/mail.rs": "a4031994abd563cdc55cb10e44e078c59294f718a3fcc7d3af170bbf42504089",
     "src/main.rs": "afbc3ce2214e41eee6eeb5e1cf6ef3ed4e6066a5e00e93cc1924167932b35f58",
-    "src/messages.rs": "ba73d29cfb0e60cc27b44bc62e8f5e27a9862dd1998c69ff7063ce9f6f605f08",
+    "src/messages.rs": "339a172a58617739449c7582bc9c08450dc5baf92258aa69ea9d9496237310a9",
     "src/modules.rs": "30bce24aa3a0652cdd5edf9ea1bc31b74711cda802c12b1a2e8a51865e1cc679",
     "src/roles.rs": "841d702a7d3236cb81d0bdb630536e50b14fdbd0c0f8b6801780bc9052e8e28e",
     "src/runtime.rs": "1ee7465e5948a3f88ac23501516af6eb0fc46fa658b4359d031b8858bde52ea4",
