@@ -320,7 +320,11 @@ test("role and permission changes preserve public DTO and audit records", async 
     .send({ permissionIds: [permissionId] });
   assert.equal(assigned.status, 200);
   assert.deepEqual(field(field(assigned.body, "data"), "permissions"), [
-    { id: permissionId, name: permissionName },
+    {
+      id: permissionId,
+      name: permissionName,
+      permission: { id: permissionId, name: permissionName },
+    },
   ]);
   assert.equal(
     await prisma.activityLog.count({
