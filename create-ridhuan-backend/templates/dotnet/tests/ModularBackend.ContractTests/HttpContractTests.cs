@@ -183,6 +183,14 @@ public sealed class HttpContractTests
                 .EnumerateArray()
                 .Any(v => v.GetString() == "success")
         );
+        var tokens = schemas.GetProperty("AuthTokensResult");
+        Assert.IsTrue(
+            tokens.GetProperty("required").EnumerateArray().Any(v => v.GetString() == "token")
+        );
+        Assert.AreEqual(
+            "string",
+            tokens.GetProperty("properties").GetProperty("token").GetProperty("type").GetString()
+        );
         // @feature:auth:end
         // @feature:uploads:start
         var multipart = doc

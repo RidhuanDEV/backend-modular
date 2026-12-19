@@ -23,7 +23,12 @@ export class AssignPermissionsDto {
 export class RoleResponseDto {
   id!: string;
   name!: string;
-  permissions!: { id: string; name: string }[];
+  /** `permission` is the shape shared across the template family; `id` and `name` stay for existing clients. */
+  permissions!: {
+    id: string;
+    name: string;
+    permission: { id: string; name: string };
+  }[];
   createdAt!: string;
   updatedAt!: string;
 }

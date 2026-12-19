@@ -10,6 +10,7 @@ import time
 import zlib
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from datetime import datetime
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -83,8 +84,14 @@ def verify(binary):
             result = exc
         with result:
             assert result.status == status, (path, result.status, status)
-            if status in (200, 201):
-                return json.load(result).get("data")
+            if status == 204:
+                return None
+            document = json.load(result)
+            if status >= 400:
+                assert document["success"] is False and document["message"], path
+                return None
+            assert document.get("success") is True or path.startswith("catalog/"), path
+            return document if path.startswith("users?") else document.get("data")
 
     with running([binary], env) as server:
         for _ in range(80):
@@ -100,14 +107,20 @@ def verify(binary):
             call("auth/login", admin, status=404)
             return
         call("auth/register", dict(member, role="admin"), status=422)
-        uid = call("auth/register", member, status=201)["id"]
+        call("auth/login", b"{", status=400, headers={"Content-Type": "application/json"})
+        call("unknown", status=404)
+        call("auth/login", status=405)
+        registered = call("auth/register", member, status=201)
+        uid = registered["id"]
+        assert registered["email"] == member["email"]
         call("auth/register", member, status=409)
         call("auth/login", dict(member, password=secrets.token_hex(24)), status=401)
         session = call("auth/login", member)
         user = session["token"]
         boss = call("auth/login", admin)["token"]
         call("auth/me", status=401)
-        assert call("auth/me", token=user)["id"] == uid
+        profile = call("auth/me", token=user)
+        assert (profile["id"], profile["email"], profile["roleId"]) == (uid, member["email"], registered["roleId"])
         if "rbac" in features:
             call("roles", token=user, status=403)
             roles = call("roles", token=boss)
@@ -119,6 +132,24 @@ def verify(binary):
             call("users/" + uid, {"roleId":roles[0]["id"]}, boss, 403, method="PATCH")
             call("users/" + uid, {"roleId":role}, boss, 204, method="PATCH")
             assert call("roles/" + role, token=user)["name"] == "auditor"
+            call("users", status=401)
+            call("users?page=1", token=user, status=403)
+            call("users/" + uid, token=user, status=403)
+            for query in ("page=0", "limit=0", "limit=101", "page=9223372036854775807&limit=100", "unknown=1", "page=x"):
+                call("users?" + query, token=boss, status=400)
+            listed = call("users?limit=1&page=2", token=boss)
+            assert listed["meta"] == {"page": 2, "limit": 1, "totalItems": 2, "totalPages": 2,
+                                      "hasNextPage": False, "hasPrevPage": True}
+            assert [item["email"] for item in listed["data"]] == [member["email"]]
+            assert call("users?search=MEMBER", token=boss)["data"] == listed["data"]
+            for wildcard in ("%25", "_"):
+                assert call("users?search=" + wildcard, token=boss)["data"] == []
+            account = call("users/" + uid, token=boss)
+            assert account == listed["data"][0] and "password" not in json.dumps(account)
+            assert account["roleId"] == role == account["role"]["id"]
+            assert account["role"]["permissions"] == [{"id": permission, "name": "roles.read"}]
+            call("users/" + role, token=boss, status=404)
+            call("users/invalid", token=boss, status=400)
             call("roles/" + role, {"name":"viewer"}, boss, method="PATCH")
             call("roles/" + role, token=boss, status=409, method="DELETE")
             call("roles/" + role + "/permissions", {"permissionIds":[]}, boss, 204)
@@ -147,7 +178,18 @@ def verify(binary):
             call("notifications", dict(payload, title="a\nb"), boss, 400)
             key = call("notifications", payload, boss, 201)["id"]
             assert call("notifications", token=boss) == []
-            assert call("notifications", token=user)[0]["id"] == key
+            unread = call("notifications", token=user)[0]
+            assert unread["id"] == key and unread["recipientId"] == uid and unread["readAt"] is None
+            assert abs(datetime.fromisoformat(unread["createdAt"]).timestamp() - time.time()) < 60
+            receipt = "notifications/" + key + "/read"
+            call(receipt, status=401, method="PATCH")
+            call(receipt, token=boss, status=404, method="PATCH")
+            call("notifications/invalid/read", token=user, status=400, method="PATCH")
+            assert call("notifications", token=user)[0]["readAt"] is None
+            first = call(receipt, token=user, method="PATCH")
+            assert abs(datetime.fromisoformat(first["readAt"]).timestamp() - time.time()) < 60
+            time.sleep(1.1)
+            assert call(receipt, token=user, method="PATCH") == first
             req = Request(origin + "/api/notifications/stream", headers={"Authorization": "Bearer " + user})
             with urlopen(req, timeout=6) as stream:
                 assert stream.headers["X-Accel-Buffering"] == "no"

@@ -86,6 +86,7 @@ async def list_users(ctx: Context, query: UserQuery) -> UserList:
         .limit(query.limit)
     )
     return UserList(
+        success=True,
         data=[project_user(row, query.fields) for row in rows],
         meta=Pagination(
             page=query.page,

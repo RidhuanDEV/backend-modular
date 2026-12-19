@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/golang-backend.git",
-    "commit": "121608c36fde43c7169d7e40309fbc3f80fb431d",
+    "commit": "036f1fcfe9444c5d2f2318a3a64dc2a93d62c14e",
     "dirty": false
   },
   "requirements": {
@@ -157,7 +157,7 @@
     "internal/jobs/cleanup.go": "fcd87abf5cf4b97ecc816aa85ee14bba2eb46d2aa3ee301f818d2e9099c4c48c",
     "internal/jobs/worker.go": "a7f96040b6b51fafa7727383655b30311981e80aa65b44d1ee4a66aaf54ce06e",
     "internal/model/model.go": "e473b0e5e0ae0bdddebde01d69876433abf470ee09185a92b0bb2a9f9489c2c9",
-    "internal/notification/service.go": "2b9742cb3302bf81dc7a1409e1a808aca2539ea1ddc6c7c446068e7f2a9b8bee",
+    "internal/notification/service.go": "f0d69f7b27a0b58abe2ccb3da0992938b3689a2c8c28e92a263c45e189d6c91b",
     "internal/permission/service.go": "756fe59ff82a9ad4b5e2774c5af486489874f452f32d2edfea85a1c5c2558103",
     "internal/ratelimit/limiter.go": "99f0b8df9d9aeddc99f77f5690281e80536ffb30465e0492a7db36b93209e1e1",
     "internal/ratelimit/limiter_test.go": "070c8a87381b803fdc165cc46c3de79c800804d5b5146920d4a4933ac1285879",

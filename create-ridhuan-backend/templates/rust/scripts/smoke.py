@@ -34,13 +34,14 @@ def verify(binary):
         else:
             raise TimeoutError("server did not bind")
         spec = json.loads(Path("docs/openapi.json").read_text())
+        missing = {"success": False, "message": "Not Found", "error": "not_found"}
         for path, status, expected in (
             ("/health", 200, {"status": "ok"}),
             ("/live", 200, {"status": "ok"}),
             ("/ready", 200, {"status": "ok"}),
             ("/api/catalog/1", 200, {"id": 1, "title": "Sample"}),
-            ("/api/catalog/2", 404, {"error": "not_found"}),
-            ("/api/catalog/99", 404, {"error": "not_found"}),
+            ("/api/catalog/2", 404, missing),
+            ("/api/catalog/99", 404, missing),
         ):
             operation = spec["paths"]["/api/catalog/{id}" if path.startswith("/api/") else path]["get"]
             assert operation["security"] == [] and str(status) in operation["responses"]
@@ -58,6 +59,7 @@ def verify(binary):
                 urlopen(Request(f"http://127.0.0.1:{port}{path}", method=method), timeout=8)
             except HTTPError as error:
                 assert error.code == code
+                assert json.load(error)["success"] is False
             else:
                 raise AssertionError("unexpected public route")
     finally:

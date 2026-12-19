@@ -1,5 +1,5 @@
 use super::*;
-use axum::extract::Path;
+use axum::extract::{Path, Query};
 use serde::Deserialize;
 
 use identity::{ADMIN, MEMBER};
@@ -12,6 +12,13 @@ fn grants() -> Vec<(&'static str, &'static str)> {
         entries.push((SEND, "notifications.send"))
     }
     entries
+}
+// The administrator role holds every grant without stored rows.
+fn granted(role: &str, ids: &[String]) -> Vec<(&'static str, &'static str)> {
+    grants()
+        .into_iter()
+        .filter(|(key, _)| role == ADMIN || ids.iter().any(|id| id == key))
+        .collect()
 }
 pub(super) async fn allowed(app: &App, user: &identity::User, permission: &str) -> Result<()> {
     if user.role == "admin" {
@@ -104,11 +111,9 @@ async fn read(app: &App, filter: &str) -> Result<Vec<Value>> {
     Ok(result
         .into_iter()
         .map(|(name, (id, ids))| {
-            let permissions = grants()
+            let permissions = granted(&id, &ids)
                 .into_iter()
-                .filter_map(|(key, label)| {
-                    (id == ADMIN || ids.iter().any(|s| s == key)).then_some(label)
-                })
+                .map(|(_, label)| label)
                 .collect::<Vec<_>>();
             json!({"id":id,"name":name,"permissions":permissions})
         })
@@ -300,4 +305,92 @@ pub(super) async fn membership(
         tx.commit().await?;
     });
     Ok(StatusCode::NO_CONTENT)
+}
+
+fn first() -> i64 {
+    1
+}
+fn size() -> i64 {
+    10
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Search {
+    #[serde(default = "first")]
+    page: i64,
+    #[serde(default = "size")]
+    limit: i64,
+    #[serde(default)]
+    search: String,
+}
+async fn accounts(
+    app: &App,
+    filter: &str,
+    search: &str,
+    limit: i64,
+    offset: i64,
+) -> Result<Vec<Value>> {
+    let rows = database!(app.store, pool, q, {
+        sqlx::query_as::<_,(String,String,String,String,Option<String>)>(q!(
+            "SELECT u.id,u.email,r.id,r.name,p.permission_id FROM (SELECT id,email,role_id FROM app_users WHERE active AND ($1='' OR id=$2) AND strpos(email,$3)>0 ORDER BY email LIMIT $4 OFFSET $5) u JOIN roles r ON r.id=u.role_id LEFT JOIN role_permissions p ON p.role_id=r.id ORDER BY u.email,p.permission_id",
+            "SELECT u.id,u.email,r.id,r.name,p.permission_id FROM (SELECT id,email,role_id FROM app_users WHERE active AND (?='' OR id=?) AND LOCATE(?,email)>0 ORDER BY email LIMIT ? OFFSET ?) u JOIN roles r ON r.id=u.role_id LEFT JOIN role_permissions p ON p.role_id=r.id ORDER BY u.email,p.permission_id"
+        )).bind(filter).bind(filter).bind(search).bind(limit).bind(offset)
+        .fetch_all(pool).await?
+    });
+    let mut result = std::collections::BTreeMap::new();
+    for (id, email, role, name, permission) in rows {
+        let item = result
+            .entry(email)
+            .or_insert_with(|| (id, role, name, Vec::new()));
+        item.3.extend(permission);
+    }
+    Ok(result
+        .into_iter()
+        .map(|(email, (id, role, name, ids))| {
+            let permissions = granted(&role, &ids)
+                .into_iter()
+                .map(|(id, name)| json!({"id":id,"name":name}))
+                .collect::<Vec<_>>();
+            json!({"id":id,"email":email,"roleId":role,
+                "role":{"id":role,"name":name,"permissions":permissions}})
+        })
+        .collect())
+}
+pub(super) async fn users(
+    State(app): State<App>,
+    h: HeaderMap,
+    Query(query): Query<Search>,
+) -> Result<Json<Value>> {
+    admin(&app, &h).await?;
+    let Search { page, limit, .. } = query;
+    let search = query.search.trim().to_ascii_lowercase();
+    if page < 1 || !(1..=100).contains(&limit) || search.len() > 254 || search.contains('\0') {
+        return Err(BAD);
+    }
+    let offset = (page - 1).checked_mul(limit).ok_or(BAD)?;
+    let total = database!(app.store, pool, q, {
+        sqlx::query_scalar::<_, i64>(q!(
+            "SELECT COUNT(*) FROM app_users WHERE active AND strpos(email,$1)>0",
+            "SELECT COUNT(*) FROM app_users WHERE active AND LOCATE(?,email)>0"
+        ))
+        .bind(&search)
+        .fetch_one(pool)
+        .await?
+    });
+    let items = accounts(&app, "", &search, limit, offset).await?;
+    let pages = (total + limit - 1) / limit;
+    Ok(Json(json!({"success":true,"data":items,"meta":{
+        "page":page,"limit":limit,"totalItems":total,"totalPages":pages,
+        "hasNextPage":page<pages,"hasPrevPage":page>1}})))
+}
+pub(super) async fn user(
+    State(app): State<App>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<Value>> {
+    admin(&app, &h).await?;
+    key(&id)?;
+    Ok(data(
+        accounts(&app, &id, "", 1, 0).await?.pop().ok_or(MISSING)?,
+    ))
 }

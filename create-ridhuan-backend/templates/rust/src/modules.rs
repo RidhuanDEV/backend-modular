@@ -36,11 +36,8 @@ fn id() -> String {
 struct Failure(StatusCode);
 impl IntoResponse for Failure {
     fn into_response(self) -> Response {
-        (
-            self.0,
-            Json(json!({"error":self.0.canonical_reason().unwrap_or("Error")})),
-        )
-            .into_response()
+        let reason = self.0.canonical_reason().unwrap_or("Error");
+        (self.0, Json(crate::failure(self.0, reason))).into_response()
     }
 }
 impl From<sqlx::Error> for Failure {
@@ -63,7 +60,7 @@ const MISSING: Failure = Failure(StatusCode::NOT_FOUND);
 // @feature:rbac || uploads || notifications:end
 const BUSY: Failure = Failure(StatusCode::SERVICE_UNAVAILABLE);
 fn data(value: Value) -> Json<Value> {
-    Json(json!({"data":value}))
+    Json(json!({"success":true,"data":value}))
 }
 
 macro_rules! pg {
@@ -264,7 +261,8 @@ impl App {
                         .delete(roles::remove),
                 )
                 .route("/api/roles/{id}/permissions", post(roles::assign))
-                .route("/api/users/{id}", axum::routing::patch(roles::membership))
+                .route("/api/users", get(roles::users))
+                .route("/api/users/{id}", get(roles::user).patch(roles::membership))
                 .route("/api/permissions", get(roles::permissions))
         }
         // @feature:rbac:end
@@ -276,6 +274,10 @@ impl App {
                     get(messages::list).post(messages::create),
                 )
                 .route("/api/notifications/stream", get(messages::stream))
+                .route(
+                    "/api/notifications/{id}/read",
+                    axum::routing::patch(messages::read),
+                )
         }
         // @feature:notifications:end
         // @feature:uploads:start

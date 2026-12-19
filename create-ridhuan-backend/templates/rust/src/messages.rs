@@ -1,4 +1,5 @@
 use super::*;
+use axum::extract::Path;
 use axum::response::sse::{Event, KeepAlive, Sse};
 use tokio_stream::wrappers::ReceiverStream;
 
@@ -39,7 +40,7 @@ pub(super) async fn create(
     database!(app.store, pool, q, {
         let mut tx = pool.begin().await?;
         let inserted=sqlx::query(q!("INSERT INTO notifications(id,recipient,title,body,email_status,created_at) SELECT $1,id,$2,$3,$4,$5 FROM app_users WHERE id=$6 AND active=TRUE","INSERT INTO notifications(id,recipient,title,body,email_status,created_at) SELECT ?,id,?,?,?,? FROM app_users WHERE id=? AND active=TRUE"))
- .bind(&key).bind(m.title).bind(m.body).bind(if m.send_email{"PENDING"}else{"DISABLED"}).bind(now()).bind(m.recipient_id).execute(&mut *tx).await?;
+ .bind(&key).bind(m.title).bind(m.body).bind(if m.send_email{"PENDING"}else{"DISABLED"}).bind(now()).bind(&m.recipient_id).execute(&mut *tx).await?;
         if inserted.rows_affected() == 0 {
             return Err(MISSING);
         }
@@ -58,18 +59,57 @@ pub(super) async fn create(
         audit!(tx, q, user.id, "notification.create");
         tx.commit().await?;
     });
-    Ok((StatusCode::CREATED, data(json!({"id":key}))))
+    let item = inbox(&app, &m.recipient_id, &key).await?.pop();
+    Ok((StatusCode::CREATED, data(item.ok_or(MISSING)?)))
 }
 
-async fn inbox(app: &App, uid: &str) -> Result<Vec<Value>> {
+async fn inbox(app: &App, uid: &str, filter: &str) -> Result<Vec<Value>> {
     let rows = database!(app.store, pool, q, {
-        sqlx::query_as::<_,(String,String,String,String)>(q!("SELECT id,title,body,email_status FROM notifications WHERE recipient=$1 ORDER BY created_at DESC,id DESC LIMIT 100","SELECT id,title,body,email_status FROM notifications WHERE recipient=? ORDER BY created_at DESC,id DESC LIMIT 100")).bind(uid).fetch_all(pool).await?
+        sqlx::query_as::<_,(String,String,String,String,Option<String>,String)>(q!(
+            "SELECT id,title,body,email_status,to_char(to_timestamp(read_at) AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'),to_char(to_timestamp(created_at) AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') FROM notifications WHERE recipient=$1 AND ($2='' OR id=$3) ORDER BY created_at DESC,id DESC LIMIT 100",
+            "SELECT id,title,body,email_status,DATE_FORMAT('1970-01-01' + INTERVAL read_at SECOND,'%Y-%m-%dT%H:%i:%sZ'),DATE_FORMAT('1970-01-01' + INTERVAL created_at SECOND,'%Y-%m-%dT%H:%i:%sZ') FROM notifications WHERE recipient=? AND (?='' OR id=?) ORDER BY created_at DESC,id DESC LIMIT 100"
+        )).bind(uid).bind(filter).bind(filter).fetch_all(pool).await?
     });
-    Ok(rows.into_iter().map(|(id,title,body,status)|json!({"id":id,"title":title,"body":body,"emailStatus":status})).collect())
+    Ok(rows
+        .into_iter()
+        .map(|(id, title, body, status, read, created)| {
+            json!({"id":id,"recipientId":uid,"title":title,"body":body,
+                "emailStatus":status,"readAt":read,"createdAt":created})
+        })
+        .collect())
 }
 pub(super) async fn list(State(app): State<App>, headers: HeaderMap) -> Result<Json<Value>> {
     let user = principal(&app, &headers).await?;
-    Ok(data(Value::Array(inbox(&app, &user.id).await?)))
+    Ok(data(Value::Array(inbox(&app, &user.id, "").await?)))
+}
+// Repeating the request keeps the first read time. Another owner's id looks missing.
+pub(super) async fn read(
+    State(app): State<App>,
+    headers: HeaderMap,
+    Path(key): Path<String>,
+) -> Result<Json<Value>> {
+    let user = principal(&app, &headers).await?;
+    if Uuid::parse_str(&key).is_err() {
+        return Err(BAD);
+    }
+    database!(app.store, pool, q, {
+        let mut tx = pool.begin().await?;
+        let changed = sqlx::query(q!(
+            "UPDATE notifications SET read_at=$1 WHERE id=$2 AND recipient=$3 AND read_at IS NULL",
+            "UPDATE notifications SET read_at=? WHERE id=? AND recipient=? AND read_at IS NULL"
+        ))
+        .bind(now())
+        .bind(&key)
+        .bind(&user.id)
+        .execute(&mut *tx)
+        .await?;
+        if changed.rows_affected() == 1 {
+            audit!(tx, q, &user.id, "notification.read");
+        }
+        tx.commit().await?;
+    });
+    let item = inbox(&app, &user.id, &key).await?.pop();
+    Ok(data(item.ok_or(MISSING)?))
 }
 struct Slot(App, String);
 impl Drop for Slot {
@@ -108,7 +148,7 @@ pub(super) async fn stream(State(app): State<App>, headers: HeaderMap) -> Result
         while !app.draining.load(std::sync::atomic::Ordering::Relaxed)
             && principal(&app, &headers).await.is_ok()
         {
-            let Ok(items) = inbox(&app, &user.id).await else {
+            let Ok(items) = inbox(&app, &user.id, "").await else {
                 break;
             };
             if last.as_ref() != Some(&items) {

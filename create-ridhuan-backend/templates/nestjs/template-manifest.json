@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-nestjs.git",
-    "commit": "935299dad4a53ed2b40759760b3680718f22cb21",
+    "commit": "d6438feec90764c76117b1d6f3fddca4bcacb750",
     "dirty": false
   },
   "requirements": {
@@ -105,10 +105,10 @@
     "src/modules/permissions/permissions.controller.ts": "a21deb37868fc9b28ea91b4fe13dfa43db9f8e78b4ed5d76ddfc0959dea9fa76",
     "src/modules/permissions/permissions.module.ts": "2d680c6e543cef4b4ebada149205d1cffaa647b736eef671211e95898b265c4e",
     "src/modules/permissions/permissions.service.ts": "ba7e8c437189a67c25e2f65fbe1eb98cc756ebe68e32db2cbeaf27d5858a3b24",
-    "src/modules/roles/dto/role.dto.ts": "99bf1df0994bf7c895732ad048bd3e52dba1e7449f4a8122dacb1db7096f6384",
+    "src/modules/roles/dto/role.dto.ts": "cde758a27eed41f1eca6177b34b4e16ee3005c88ba3b55c1f765037efe1931bb",
     "src/modules/roles/roles.controller.ts": "5a6c74acc9b12a39779e4f6a3d5836468f4bac14a2b925a8469d45926adace27",
     "src/modules/roles/roles.module.ts": "34cc723e6ad6de6d51ea582f016757cf07aa4f329d0fbdb1370e5adaca8c2159",
-    "src/modules/roles/roles.service.ts": "4e08ba31d274e271cfbebb17151502c7db4b2f38e2c89c7306c72eb3453deaf0",
+    "src/modules/roles/roles.service.ts": "fb1040a29a70b4d5bc8af10e3d32771e11eedd6328ea177da3a1840c2d14bd0a",
     "src/modules/system/system.controller.ts": "b534bbb2dc52841369f9d4628cf4195a703d79d5d07b0c4d0b702fa1c13f04cf",
     "src/modules/system/system.module.ts": "4515a40cec0cbe93ad54066754ca29cd6180867f386e9836ff3732b6095d60f2",
     "src/modules/uploads/dto/upload.dto.ts": "db2a29d16566f800257cac7394e7303b0b20c5f68ecda358432c41dc7abcea90",
