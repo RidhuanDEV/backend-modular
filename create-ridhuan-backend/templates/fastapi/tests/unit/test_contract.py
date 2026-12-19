@@ -317,6 +317,24 @@ def test_openapi_documents_the_error_envelope_per_pipeline() -> None:
     # @feature:auth:end
 
 
+def test_unmatched_requests_keep_the_envelope() -> None:
+    app = create_app(settings())
+
+    async def call(method: str, path: str) -> httpx.Response:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://fixture"
+        ) as client:
+            return await client.request(method, path)
+
+    missing = asyncio.run(call("GET", "/api/missing"))
+    assert missing.status_code == 404
+    assert missing.json() == {"success": False, "message": "Not Found"}
+    wrong = asyncio.run(call("DELETE", "/live"))
+    assert wrong.status_code == 405
+    assert wrong.json() == {"success": False, "message": "Method Not Allowed"}
+    assert wrong.headers["allow"] == "GET"
+
+
 def test_unexpected_errors_keep_the_envelope(
     capsys: pytest.CaptureFixture[str],
 ) -> None:

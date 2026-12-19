@@ -9,6 +9,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.routing import APIRoute
 from pydantic import JsonValue, TypeAdapter
 from sqlalchemy.exc import DBAPIError
+from starlette.exceptions import HTTPException
 
 from app.api.dependencies import AppRuntime
 from app.api.middleware import PolicyMiddleware
@@ -307,6 +308,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ) -> JSONResponse:
         return JSONResponse(
             {"success": False, "message": "Invalid request"}, status_code=400
+        )
+
+    # Unknown routes, wrong methods and unreadable bodies come from Starlette with {"detail"}.
+    @app.exception_handler(HTTPException)
+    async def http_error(request: Request, error: HTTPException) -> JSONResponse:
+        return JSONResponse(
+            {"success": False, "message": error.detail},
+            status_code=error.status_code,
+            headers=error.headers,
         )
 
     # Unexpected errors keep the envelope instead of Starlette's plain-text 500.

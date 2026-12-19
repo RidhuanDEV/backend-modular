@@ -111,6 +111,30 @@ func TestLiveCORS(t *testing.T) {
 	}
 }
 
+func TestUnmatchedRequestsKeepTheEnvelope(t *testing.T) {
+	server, err := testBareServer(testConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		method, path, allow string
+		status              int
+	}{
+		{http.MethodGet, "/api/missing", "", http.StatusNotFound},
+		{http.MethodDelete, "/live", http.MethodGet, http.StatusMethodNotAllowed},
+	} {
+		rec := httptest.NewRecorder()
+		server.Router.ServeHTTP(rec, httptest.NewRequest(test.method, test.path, nil))
+		var body Failure
+		if err = json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatalf("%s %s: %v", test.method, test.path, err)
+		}
+		if rec.Code != test.status || body.Success || body.Message == "" || rec.Header().Get("Allow") != test.allow {
+			t.Fatalf("%s %s: %d %+v Allow=%q", test.method, test.path, rec.Code, body, rec.Header().Get("Allow"))
+		}
+	}
+}
+
 func TestUnknownPolicyRejected(t *testing.T) {
 	c := testConfig()
 	c.Policies["missing.endpoint"] = config.PolicyOverride{Audit: "none"}

@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-fastapi.git",
-    "commit": "fe65b04bc1ce70ef905872178334692c22b8c5ff",
+    "commit": "cf944d788c45cc5eafcd6c8bd3344045d658926a",
     "dirty": false
   },
   "requirements": {
@@ -80,7 +80,7 @@
     "src/app/database/errors.py": "6f483f34e20b8dd064dd3060e2abf73d0f2825ef289f8cf197cfa1b918a9d5be",
     "src/app/database/models.py": "ca4aa519e51e7faffae7ff992d2fc27d6fc2352e30f8d0112b01dcd1f85911bf",
     "src/app/database/types.py": "03d9361edabeab787ba8e189691739e4273017164e2d32d31a1be3dc9985c37b",
-    "src/app/main.py": "81a267c964e93f8334ad4049d2e777454534b02189dc325f163099021ca9de4d",
+    "src/app/main.py": "ac3283dd2e28fd542315914f04d08f7cc711ea4bb1d621b8286f5a10f4e05cc4",
     "src/app/modules/auth/models.py": "1e22d91691fa7be4930bf95dbf25ed1a60928b5de7e14747bb49156123296783",
     "src/app/modules/auth/refresh_cookie.py": "412db6fcef1752d1077735d6f9d331cf962bfd8268e631a133054d53a3a7226a",
     "src/app/modules/auth/router.py": "c68c578ff591c033b1613f9d0753c7ebb5996037b897ab7d845e34d392ef797a",
@@ -125,7 +125,7 @@
     "template-features.json": "2154770f42add0792a8f65c18b817474961a512ea88e3b1c113f00fd7895687e",
     "tests/integration/test_database.py": "53a2f75c8325f973e3f5c0b15c2169a99f6e293c68c1889af7a5a3eaa71b3513",
     "tests/unit/test_blocking.py": "8bcaa8d8d12e1dc287c26e1867cd878f76e23085e980fb36c640b82c3c081a13",
-    "tests/unit/test_contract.py": "1866ddf1909e95e83787648d10168c5485683b88fff93b60a7edc505a2d5c4dc",
+    "tests/unit/test_contract.py": "ba1e006407feb7fca91a16939e957a8b77b615ce8cc294ea05cb009980eaff82",
     "tests/unit/test_mail.py": "f69e6ef304744f356d2d88c509ccbc78e6ab5898ddc9758d5c3da78f3f3481bb",
     "tests/unit/test_session.py": "2d37520696c241008f30260a5778926a114053dd2f81065524b5abccea01306c",
     "uv.lock": "cdbb6d77b92c8b694206a695724df1b164e1fc464d5b872c283724dd94cd6dd2"
