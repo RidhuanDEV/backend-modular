@@ -112,7 +112,7 @@ At the default API port **5080**:
 | `/ready` | Required database and distributed-quota dependencies |
 | `/health` | Lightweight compatibility health endpoint |
 
-The docs paths are explicitly implemented by this template. Login/refresh returns the access token as `data.accessToken` and the refresh credential as `data.refreshToken`. Protected requests use `Authorization: Bearer <access-token>`.
+The docs paths are explicitly implemented by this template. Login/refresh returns the access token as `data.token` (also kept as `data.accessToken` for existing clients) and the refresh credential as `data.refreshToken`. Protected requests use `Authorization: Bearer <access-token>`.
 
 ## Project structure
 

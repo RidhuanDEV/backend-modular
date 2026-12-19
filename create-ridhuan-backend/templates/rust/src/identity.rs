@@ -131,9 +131,12 @@ pub(super) async fn register(
     State(app): State<App>,
     Json(input): Json<Credentials>,
 ) -> Result<impl IntoResponse> {
+    let input = input.checked()?;
+    let email = input.email.clone();
+    let id = create(&app.store, app.hashes.clone(), input, MEMBER).await?;
     Ok((
         StatusCode::CREATED,
-        data(json!({"id":create(&app.store,app.hashes.clone(),input,MEMBER).await?})),
+        data(json!({"id":id,"email":email,"roleId":MEMBER})),
     ))
 }
 
@@ -149,6 +152,8 @@ struct Claims {
 pub(super) struct User {
     pub id: String,
     pub role: String,
+    email: String,
+    role_id: String,
 }
 pub(super) async fn principal(app: &App, h: &HeaderMap) -> Result<User> {
     let token = h
@@ -170,14 +175,21 @@ pub(super) async fn principal(app: &App, h: &HeaderMap) -> Result<User> {
     if c.token_use != "access" || c.exp <= now() {
         return Err(UNAUTHORIZED);
     }
-    let role = database!(app.store, pool, q, {
-        sqlx::query_scalar::<_,String>(q!("SELECT r.name FROM app_users u JOIN roles r ON u.role_id=r.id JOIN refresh_sessions s ON u.id=s.user_id WHERE u.id=$1 AND s.family=$2 AND u.active AND s.revoked=0 AND s.consumed=0 AND s.idle_until>$3 LIMIT 1","SELECT r.name FROM app_users u JOIN roles r ON u.role_id=r.id JOIN refresh_sessions s ON u.id=s.user_id WHERE u.id=? AND s.family=? AND u.active AND s.revoked=0 AND s.consumed=0 AND s.idle_until>? LIMIT 1")).bind(&c.sub).bind(c.sid).bind(now()).fetch_optional(pool).await?.ok_or(UNAUTHORIZED)?
+    let (email, role_id, role) = database!(app.store, pool, q, {
+        sqlx::query_as::<_,(String,String,String)>(q!("SELECT u.email,r.id,r.name FROM app_users u JOIN roles r ON u.role_id=r.id JOIN refresh_sessions s ON u.id=s.user_id WHERE u.id=$1 AND s.family=$2 AND u.active AND s.revoked=0 AND s.consumed=0 AND s.idle_until>$3 LIMIT 1","SELECT u.email,r.id,r.name FROM app_users u JOIN roles r ON u.role_id=r.id JOIN refresh_sessions s ON u.id=s.user_id WHERE u.id=? AND s.family=? AND u.active AND s.revoked=0 AND s.consumed=0 AND s.idle_until>? LIMIT 1")).bind(&c.sub).bind(c.sid).bind(now()).fetch_optional(pool).await?.ok_or(UNAUTHORIZED)?
     });
-    Ok(User { id: c.sub, role })
+    Ok(User {
+        id: c.sub,
+        role,
+        email,
+        role_id,
+    })
 }
 pub(super) async fn me(State(app): State<App>, h: HeaderMap) -> Result<Json<Value>> {
     let user = principal(&app, &h).await?;
-    Ok(data(json!({"id":user.id,"role":user.role})))
+    Ok(data(
+        json!({"id":user.id,"email":user.email,"roleId":user.role_id,"role":user.role}),
+    ))
 }
 fn cookie_mode(h: &HeaderMap) -> bool {
     h.get("x-requested-with")

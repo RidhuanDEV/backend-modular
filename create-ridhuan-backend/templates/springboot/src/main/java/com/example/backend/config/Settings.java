@@ -149,7 +149,8 @@ public final class Settings {
     uri("S3_ENDPOINT", "http://localhost:9000");
     if (!s3Prefix().matches("[a-z0-9][a-z0-9._-]{0,127}")) invalid("S3_PREFIX");
     // @feature:uploads:end
-    for (String origin : text("CORS_ORIGINS", "http://localhost:3000").split(",", -1)) {
+    for (String origin :
+        text("CORS_ORIGINS", "http://localhost:5173,http://localhost:3000").split(",", -1)) {
       URI value;
       try {
         value = URI.create(origin.trim());

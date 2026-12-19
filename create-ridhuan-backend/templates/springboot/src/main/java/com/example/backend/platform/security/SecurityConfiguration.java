@@ -69,7 +69,10 @@ public class SecurityConfiguration {
   CorsConfigurationSource cors(Settings settings) {
     var c = new CorsConfiguration();
     c.setAllowedOrigins(
-        Arrays.stream(settings.text("CORS_ORIGINS", "http://localhost:3000").split(","))
+        Arrays.stream(
+                settings
+                    .text("CORS_ORIGINS", "http://localhost:5173,http://localhost:3000")
+                    .split(","))
             .map(String::trim)
             .toList());
     c.setAllowedMethods(List.of("GET", "POST", "PATCH", "DELETE", "OPTIONS"));

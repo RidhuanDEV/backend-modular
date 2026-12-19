@@ -63,11 +63,12 @@ public sealed class BackendService(
     private static AuthUserResult AuthMap(User u) =>
         new(
             u.Id,
-            u.Email
+            u.Email,
             // @feature:rbac:start
-            ,
-            u.RoleId
-        // @feature:rbac:end
+            u.RoleId,
+            // @feature:rbac:end
+            u.CreatedAt,
+            u.UpdatedAt
         );
 
     // Emails are case-insensitive identities; MySQL uses a binary collation, so normalize here.

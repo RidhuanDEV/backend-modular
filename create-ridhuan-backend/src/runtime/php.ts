@@ -35,6 +35,13 @@ function phpExecutable(): string {
   throw new Error("Cannot resolve PHP launcher to php.exe; set RIDHUAN_PHP_BINARY to its absolute path");
 }
 
+// Exact launchers emitted by setup-php's add_tools.ps1, up to 2.40 and from 2.41. Both run a file named
+// composer, and Edit-ComposerConfig creates the adjacent composer.phar copy.
+const setupPhpLaunchers: ReadonlySet<string> = new Set([
+  "SET BIN_TARGET=%~dp0/composer\nphp %BIN_TARGET% %*",
+  'php "%~dp0composer" %*',
+].map(line => "@ECHO off\nsetlocal DISABLEDELAYEDEXPANSION\n" + line));
+
 export function phpCommand(commandName: "php" | "composer", args: readonly string[], cwd: string): PhpCommand {
   if (!isAbsolute(cwd) || !existsSync(cwd)) throw new Error("PHP working directory must exist and be absolute");
   if (commandName === "php") return { executable: phpExecutable(), args };
@@ -51,9 +58,7 @@ export function phpCommand(commandName: "php" | "composer", args: readonly strin
     if (/\.(bat|cmd)$/i.test(file)) {
       const body = readFileSync(file, "utf8");
       const phar = join(dirname(file), "composer.phar");
-      // Exact launcher emitted by the pinned setup-php add_tools.ps1; its
-      // Edit-ComposerConfig creates the adjacent composer.phar copy.
-      const setupPhpLauncher = body.replace(/^\uFEFF/, "").trim().replaceAll("\r\n", "\n") === "@ECHO off\nsetlocal DISABLEDELAYEDEXPANSION\nSET BIN_TARGET=%~dp0/composer\nphp %BIN_TARGET% %*";
+      const setupPhpLauncher = setupPhpLaunchers.has(body.replace(/^\uFEFF/, "").trim().replaceAll("\r\n", "\n"));
       if ((/^php\s+"%~dp0composer\.phar"\s+%\*\s*$/im.test(body) || setupPhpLauncher) && existsSync(phar)) {
         return { executable: phpExecutable(), args: [phar, ...args] };
       }

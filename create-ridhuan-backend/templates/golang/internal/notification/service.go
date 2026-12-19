@@ -33,7 +33,7 @@ type CreateInput struct {
 	RecipientID string `json:"recipientId" format:"uuid"`
 	Title       string `json:"title" minLength:"1" maxLength:"160"`
 	Body        string `json:"body" minLength:"1" maxLength:"4000"`
-	SendEmail   bool   `json:"sendEmail"`
+	SendEmail   bool   `json:"sendEmail" required:"false"`
 }
 type Service struct {
 	Pool db.Connection

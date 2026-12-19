@@ -31,6 +31,17 @@ public sealed class ContractSchemaTransformer : IOpenApiSchemaTransformer
                 success.Enum = [JsonValue.Create(type != typeof(Failure))];
         }
         // @feature:auth:start
+        // The shared token name is derived from AccessToken, so the generator misses that it is always set.
+        if (
+            type == typeof(AuthTokensResult)
+            && schema.Properties?.TryGetValue("token", out var shared) == true
+            && shared is OpenApiSchema token
+        )
+        {
+            schema.Required ??= new HashSet<string>();
+            schema.Required.Add("token");
+            token.Type &= ~JsonSchemaType.Null;
+        }
         if (
             type == typeof(UpdateUserRequest)
             // @feature:rbac:start
