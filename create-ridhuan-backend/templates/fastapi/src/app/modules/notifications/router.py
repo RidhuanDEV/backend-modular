@@ -66,7 +66,7 @@ async def stream_access(
 ) -> StreamAccess:
     # Validate access and cursor before headers. Only immutable values survive
     # the function-scoped database session; polling opens its own short sessions.
-    actor = ctx.require_actor().id
+    actor = ctx.require_actor_id()
     after = await service.cursor(ctx, last_event_id)
     # Reserve the slot before headers so an over-limit client gets 429, not a broken stream.
     return StreamAccess(

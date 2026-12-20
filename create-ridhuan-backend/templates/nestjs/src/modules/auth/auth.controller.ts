@@ -21,6 +21,7 @@ import { RateLimitService } from "../../common/rate-limit/rate-limit.service";
 import {
   AuthResponseDto,
   AuthUserResponseDto,
+  CurrentUserResponseDto,
   LoginDto,
   RefreshDto,
   RegisterDto,
@@ -112,7 +113,7 @@ export class AuthController {
   @Endpoint("auth.me")
   async me(
     @CurrentActor() actor: Actor,
-  ): Promise<Success<AuthUserResponseDto>> {
+  ): Promise<Success<CurrentUserResponseDto>> {
     return success(await this.service.me(actor));
   }
 }

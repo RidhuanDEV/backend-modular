@@ -16,6 +16,7 @@ Read and follow [AGENTS.md](AGENTS.md) as the authoritative engineering contract
   - `modular-springboot/` (`springboot`)
   - `modular-laravel/` (`laravel`)
   - `modular-rust/` (`rust`)
+- 3 frontend sources: `modular-react/`, `modular-vue/`, `modular-angular/`. `src/core/` must stay identical in all three.
 - `docs/` — architecture, verification, and hardening documentation.
 - `.github/workflows/cli-templates.yml` — CI packaging, consumer, macOS smoke, Compose, and release pipeline.
 

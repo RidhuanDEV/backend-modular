@@ -336,6 +336,19 @@ builder.Services.AddSingleton<IObjectStorage>(s => s.GetRequiredService<ObjectSt
 // @feature:redis:start
 builder.Services.AddScoped<ResponseCache>();
 
+// @feature:auth:start
+builder.Services.AddSingleton(services =>
+    ActivatorUtilities.CreateInstance<AccessCache<ActiveUser>>(services, "user", false)
+);
+
+// @feature:auth:end
+// @feature:rbac:start
+builder.Services.AddSingleton(services =>
+    ActivatorUtilities.CreateInstance<AccessCache<RoleGrants>>(services, "role", true)
+);
+
+// @feature:rbac:end
+
 // @feature:redis:end
 builder.Services.AddHttpContextAccessor();
 
@@ -421,6 +434,8 @@ builder
     })
     .AddJsonOptions(o =>
     {
+        // Unknown fields are client mistakes. .NET drops them silently by default.
+        o.JsonSerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
         o.JsonSerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
         o.JsonSerializerOptions.Converters.Add(
             new ModularBackend.Api.Contracts.UtcInstantConverter()

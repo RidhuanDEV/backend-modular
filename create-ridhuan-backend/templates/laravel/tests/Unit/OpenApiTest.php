@@ -187,6 +187,18 @@ final class OpenApiTest extends TestCase
             $expectedAuthFields,
             array_keys($schemas['AuthUserResource']['properties']),
         );
+        self::assertSame(
+            '#/components/schemas/CurrentUserResource',
+            $spec['paths']['/api/auth/me']['get']['responses']['200'][
+                'content'
+            ]['application/json']['schema']['properties']['data']['$ref'],
+        );
+        // @feature:rbac:start
+        self::assertSame(
+            ['type' => 'array', 'items' => ['type' => 'string']],
+            $schemas['CurrentUserResource']['properties']['permissions'],
+        );
+        // @feature:rbac:end
         // @feature:auth:end
         // @feature:uploads:start
         self::assertSame(

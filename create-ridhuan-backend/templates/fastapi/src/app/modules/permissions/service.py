@@ -42,7 +42,7 @@ async def create(ctx: Context, name: str) -> PermissionResponse:
 
 
 async def update(ctx: Context, id: UUID, name: str | None) -> PermissionResponse:
-    await permissions_within_actor(ctx.require_actor(), {id})
+    await permissions_within_actor(await ctx.current_user(), {id})
     row = await get(ctx, id)
     assert_not_system_name(SYSTEM_PERMISSIONS, "permission", row.name)
     assert_not_system_name(SYSTEM_PERMISSIONS, "permission", name)
@@ -56,7 +56,7 @@ async def update(ctx: Context, id: UUID, name: str | None) -> PermissionResponse
 
 
 async def delete(ctx: Context, id: UUID) -> None:
-    await permissions_within_actor(ctx.require_actor(), {id})
+    await permissions_within_actor(await ctx.current_user(), {id})
     row = await get(ctx, id)
     assert_not_system_name(SYSTEM_PERMISSIONS, "permission", row.name)
     before = public_permission(row)

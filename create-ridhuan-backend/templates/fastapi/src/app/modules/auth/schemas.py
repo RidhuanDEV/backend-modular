@@ -4,12 +4,12 @@ from uuid import UUID
 from pydantic import Field, field_validator
 
 from app.api.schemas import DTO
-from app.core.inputs import Email
+from app.core.inputs import Email, NewPassword
 
 
 class Register(DTO):
     email: Email
-    password: str = Field(min_length=6, max_length=1024)
+    password: NewPassword
 
     @field_validator("email", mode="before")
     @classmethod
@@ -34,6 +34,16 @@ class AuthUser(DTO):
     # @feature:rbac:end
     createdAt: datetime
     updatedAt: datetime
+
+
+class CurrentUser(AuthUser):
+    # @feature:rbac:start
+    # Live grants for showing or hiding UI. Every endpoint still checks access.
+    permissions: list[str]
+    # @feature:rbac:end
+    # @feature:!rbac:start
+    pass
+    # @feature:!rbac:end
 
 
 class Tokens(DTO):

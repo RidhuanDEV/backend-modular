@@ -43,12 +43,13 @@ The rules below apply to features present in this checkout. For a reduced projec
 
 - **OWASP ASVS 5.0 Data & File Safety:** Use Eloquent / query builder parameter bindings exclusively (zero raw SQL string interpolation). Keep `public/` private-safe (never store private uploads in `public/`), enforce canonical path containment on local storage, validate magic bytes (`ext-fileinfo`) + allowed MIME types, and enforce `UPLOAD_MAX_BYTES`.
 - **CORS & Docs Hardening:** Enforce exact-origin CORS (`CORS_ORIGINS`) with explicit allowed methods and headers, failing closed when empty in production. Serve `/docs` UI with strict `Content-Security-Policy` and Subresource Integrity (SRI) on external assets.
-- **JWT & Live RBAC:** Pin allowed JWT algorithms (`HS256` via `firebase/php-jwt`) and validate `iss`, `aud`, `exp`, and `token_use`. Authorize protected routes via live database user/role/permission queries — never trust stale token permissions — and enforce anti-privilege-escalation checks on role/permission mutations.
+- **JWT & RBAC:** Pin allowed JWT algorithms (`HS256` via `firebase/php-jwt`) and validate `iss`, `aud`, `exp`, and `token_use`. Authorize protected routes against the grants in the database or the access cache of section 5, never against token claims, and enforce anti-privilege-escalation checks on role/permission mutations.
 - **Refresh Sessions & Cookies:** Issue rotating opaque refresh tokens with family-locked reuse revocation committed outside the failed response; enforce `REFRESH_TOKEN_IDLE_DAYS` and `REFRESH_TOKEN_ABSOLUTE_DAYS` (`ABSOLUTE >= IDLE`). When `REFRESH_TOKEN_TRANSPORT=cookie`, enforce `HttpOnly`, mandatory `Secure` in production, configured `SameSite`, and require the `X-Requested-With` CSRF header on refresh/logout.
 - **Abuse Controls:** Enforce timing-safe unknown-user login verification, password max-length / byte-limit DoS bounds before bcrypt hashing, and per-IP + per-normalized-account login rate limiting (shared Redis store required when `APP_INSTANCE_COUNT > 1`).
 
 ## 3. API Contracts & OpenAPI (`/shadow-api`)
 
+- **Strict input:** Refuse unknown fields, unknown query parameters, wrong types, empty or blank names, repeated IDs and values over their limit. Never ignore or convert them silently. The limits are listed in [docs/API.md](docs/API.md#input-limits).
 - **Authoritative OpenAPI Source:** Registry-backed routes (`routes/`), FormRequests, API Resources, `contracts/endpoints.json`, and Scramble (`dedoc/scramble`) are authoritative. Verify and export specs via `composer build` (`php artisan backend:verify-contract` + `php artisan backend:openapi-export`), serving `/docs`, `/docs/openapi.json`, and `/docs/specs/*`.
 - **Strict Input & Serialization:** Reject unknown request fields on FormRequests. Serialize strictly allowlisted API Resources / readonly DTOs — never raw Eloquent models or credential hashes. Enforce bounded pagination (`limit <= 100`) and leak-free 5xx error envelopes (`APP_DEBUG=false`).
 - **Docs Gating & Idempotency:** Gate `/docs`, `/docs/openapi.json`, and `/docs/specs/*` behind `DOCS_ENABLED=false` by default in production. Design retryable write endpoints with idempotency keys or natural unique constraints.
@@ -61,10 +62,28 @@ The rules below apply to features present in this checkout. For a reduced projec
 
 ## 5. Cache, Jobs, Realtime & Email (`/shadow-cache`, `/shadow-concurrency`, `/shadow-realtime`, `/shadow-email`)
 
+<!-- @feature:auth && redis:start -->
+- **Access cache:** `app/Infrastructure/Cache/AccessCache.php` keeps user status and role permissions for at most `ACCESS_CACHE_TTL_SECONDS` (60 seconds). Mark every endpoint that changes access, moves money or cannot be undone with `live: true`, so it always reads the database. Clear the cache through `clearUser($id)` or `clearRoles()` inside the transaction, only after the commit. Never grant access from a failed read. Without Redis, checks go to the database.
+<!-- @feature:auth && redis:end -->
 - **Response Caching:** Key every cached response by route path (always including `{id}` / route parameters), canonical query string, authenticated principal/role scope, and version/generation. Re-check authorization and apply security headers (`SecurityHeaders`) on cache hits; enforce finite TTLs; never call `KEYS *` or `FLUSHDB`; avoid global lock contention on unrelated writes.
 - **Durable Outbox Worker:** `php artisan notifications:work` drains SQL outbox rows with at-least-once delivery, `FOR UPDATE SKIP LOCKED` lease claiming, child-process lease renewal, full-jitter exponential backoff, bounded `WORKER_CONCURRENCY`, and clean `SIGTERM` drain.
 - **SSE Streams:** Emit `X-Accel-Buffering: no` and `Cache-Control: no-cache, no-transform`, enforce per-user and `SSE_MAX_CONNECTIONS_PER_INSTANCE` caps (bounded below `FPM_MAX_CHILDREN`), check active auth/revocation mid-stream, never pass JWTs in URL query strings, and abort cleanly on `SIGTERM`.
 - **Email Safety:** Reject `\r`, `\n`, and `\0` in all headers (`From`, `To`, `Subject`/notification title), enforce a non-production sink/allowlist guard when `SMTP_ENABLED=true`, and keep SMTP strictly outside DB transactions.
+
+## PHP and Laravel rules
+
+Follow these in addition to the numbered sections.
+
+- Start every file with `declare(strict_types=1)` and keep PHPStan at its highest level without ignores.
+- Validate in a `BackendRequest`. It refuses unknown fields and broken JSON, which Laravel otherwise drops or reads as empty.
+- Write `filled` after `sometimes`. Laravel skips every other rule for an empty string, so `?page=` would reach the code unchecked.
+- Pass data on as `readonly` objects, not as arrays from the request.
+- Run work that depends on saved data in `DB::afterCommit`.
+- PHP workers share no memory. Put anything that workers must agree on in Redis, the database or the file cache.
+- Use `Actor::user()` for access checks only. It may hold cached facts, so read other columns through `Actor::fresh()`.
+- Keep `Model::preventLazyLoading` on and load relations explicitly.
+- Every route comes from `EndpointRegistry`. Do not add one to `routes/`.
+- Return resources, never models.
 
 ## 6. Operations, Containers & Verification (`/shadow-ops`)
 

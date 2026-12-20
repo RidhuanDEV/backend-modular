@@ -101,7 +101,7 @@ async def list_users(ctx: Context, query: UserQuery) -> UserList:
 
 async def create(ctx: Context, dto: CreateUser) -> UserResponse:
     # @feature:rbac:start
-    role = await role_within_actor(ctx.session, ctx.require_actor(), dto.roleId)
+    role = await role_within_actor(ctx.session, await ctx.current_user(), dto.roleId)
     # @feature:rbac:end
     user = User(
         email=str(dto.email),
@@ -123,13 +123,13 @@ async def update_user(ctx: Context, id: UUID, dto: UpdateUser) -> UserResponse:
     if user is None:
         raise ApiError(404, "User not found")
     # @feature:rbac:start
-    await role_within_actor(ctx.session, ctx.require_actor(), user.role_id)
+    await role_within_actor(ctx.session, await ctx.current_user(), user.role_id)
     # @feature:rbac:end
     before = public_user(user)
     # @feature:rbac:start
     if dto.roleId is not None and dto.roleId != user.role_id:
         next_role = await role_within_actor(
-            ctx.session, ctx.require_actor(), dto.roleId
+            ctx.session, await ctx.current_user(), dto.roleId
         )
         holders = await SystemPermissionHolders(ctx.session).lock()
         user.role = next_role
@@ -146,7 +146,7 @@ async def update_user(ctx: Context, id: UUID, dto: UpdateUser) -> UserResponse:
 
 
 async def delete_user(ctx: Context, id: UUID) -> None:
-    actor = ctx.require_actor()
+    actor = await ctx.current_user()
     if actor.id == id:
         raise ApiError(403, "Cannot delete your own account")
     user = await user_by_id(ctx.session, id, lock=True)

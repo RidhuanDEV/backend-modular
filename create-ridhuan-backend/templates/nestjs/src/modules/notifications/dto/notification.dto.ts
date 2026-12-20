@@ -8,6 +8,7 @@ import {
   MinLength,
 } from "class-validator";
 import { ApiPropertyOptional } from "@nestjs/swagger";
+import { IsOmittable, Trim } from "../../../common/dto/input";
 
 export class NotificationQueryDto {
   @ApiPropertyOptional({
@@ -21,6 +22,7 @@ export class NotificationQueryDto {
 
 export class CreateNotificationDto {
   @IsUUID() recipientId!: string;
+  @Trim()
   @IsString()
   @MinLength(1)
   @MaxLength(160)
@@ -28,8 +30,8 @@ export class CreateNotificationDto {
     message: "title must not contain CR, LF, or NUL characters",
   })
   title!: string;
-  @IsString() @MinLength(1) @MaxLength(4000) body!: string;
-  @IsOptional() @IsBoolean() sendEmail?: boolean;
+  @Trim() @IsString() @MinLength(1) @MaxLength(4000) body!: string;
+  @IsOmittable() @IsBoolean() sendEmail?: boolean;
 }
 
 export class NotificationResponseDto {

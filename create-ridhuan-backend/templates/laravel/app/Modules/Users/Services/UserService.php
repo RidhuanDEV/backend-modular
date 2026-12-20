@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Users\Services;
 
+// @feature:redis:start
+use App\Infrastructure\Cache\AccessCache;
+// @feature:redis:end
 // @feature:auth:start
 use App\Modules\Auth\Models\RefreshFamily;
 // @feature:auth:end
@@ -26,6 +29,9 @@ use Illuminate\Support\Facades\Hash;
 final class UserService
 {
     public function __construct(
+        // @feature:redis:start
+        private readonly AccessCache $access,
+        // @feature:redis:end
         // @feature:rbac:start
         private readonly AccessPolicy $policy,
         // @feature:rbac:end
@@ -187,6 +193,9 @@ final class UserService
                 // @feature:rbac:end
             ]);
             // @feature:audit:end
+            // @feature:redis:start
+            $this->access->clearUser($id);
+            // @feature:redis:end
         });
 
         return $this->get($id);
@@ -223,6 +232,9 @@ final class UserService
                 // @feature:rbac:end
             ]);
             // @feature:audit:end
+            // @feature:redis:start
+            $this->access->clearUser($id);
+            // @feature:redis:end
         });
     }
 }

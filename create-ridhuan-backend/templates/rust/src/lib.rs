@@ -19,7 +19,9 @@ use store::Store;
 type Reply = (StatusCode, Json<Value>);
 // `success` and `message` match the other backends. `error` stays for existing clients.
 fn failure(status: StatusCode, error: &str) -> Value {
-    let message = status.canonical_reason().unwrap_or("Error");
+    explained(status.canonical_reason().unwrap_or("Error"), error)
+}
+fn explained(message: &str, error: &str) -> Value {
     json!({"success":false,"message":message,"error":error})
 }
 fn unavailable() -> Reply {
@@ -74,7 +76,10 @@ async fn request_context(request: Request, next: Next) -> Response {
         .and_then(|h| h.to_str().ok())
         .and_then(|s| uuid::Uuid::parse_str(s).ok())
         .unwrap_or_else(uuid::Uuid::new_v4);
-    let mut response = match tokio::time::timeout(Duration::from_secs(6), next.run(request)).await {
+    // A file needs time to arrive over a slow connection.
+    let is_upload = request.method() == "POST" && request.uri().path() == "/api/upload";
+    let deadline = Duration::from_secs(if is_upload { 60 } else { 6 });
+    let mut response = match tokio::time::timeout(deadline, next.run(request)).await {
         Ok(response) => enveloped(response),
         Err(_) => unavailable().into_response(),
     };

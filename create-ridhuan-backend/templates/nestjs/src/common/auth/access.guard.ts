@@ -30,6 +30,9 @@ import type {
   ApiRequest,
 } from "../http/request-context";
 import { RateLimitService } from "../rate-limit/rate-limit.service";
+// @feature:redis && auth:start
+import { AccessCacheService } from "../cache/access-cache.service";
+// @feature:redis && auth:end
 
 // @feature:auth:start
 interface AccessClaims {
@@ -82,7 +85,32 @@ export class AccessGuard implements CanActivate {
     private readonly config: ConfigService<AppConfig, true>,
     private readonly prisma: PrismaService,
     private readonly rate: RateLimitService,
+    // @feature:redis:start
+    private readonly access: AccessCacheService,
+    // @feature:redis:end
   ) {}
+
+  private async loadUser(id: string): Promise<Omit<Actor, "id"> | null> {
+    return this.prisma.user.findFirst({
+      where: { id, deletedAt: null },
+      select: {
+        email: true,
+        // @feature:rbac:start
+        roleId: true,
+        // @feature:rbac:end
+      },
+    });
+  }
+
+  // @feature:rbac:start
+  private async loadPermissions(roleId: string): Promise<string[]> {
+    const grants = await this.prisma.rolePermission.findMany({
+      where: { roleId },
+      select: { permission: { select: { name: true } } },
+    });
+    return grants.map((grant) => grant.permission.name);
+  }
+  // @feature:rbac:end
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const id = this.reflector.get<EndpointId>(
@@ -120,19 +148,16 @@ export class AccessGuard implements CanActivate {
         policy.rateLimit,
         request.ip || request.socket.remoteAddress || "unknown",
       );
-    const user = await this.prisma.user.findFirst({
-      where: { id: claims.sub, deletedAt: null },
-      select: {
-        id: true,
-        email: true,
-        // @feature:rbac:start
-        roleId: true,
-        // @feature:rbac:end
-      },
-    });
+    const readUser = () => this.loadUser(claims.sub);
+    const source = { user: readUser };
+    // @feature:redis:start
+    if (!policy.live)
+      source.user = () => this.access.users.get(claims.sub, readUser);
+    // @feature:redis:end
+    const user = await source.user();
     if (!user) throw new UnauthorizedException("User no longer active");
     const actor: Actor = {
-      id: user.id,
+      id: claims.sub,
       email: user.email,
       // @feature:rbac:start
       roleId: user.roleId,
@@ -142,13 +167,16 @@ export class AccessGuard implements CanActivate {
     request.accessExpiresAt = claims.exp * 1000;
     // @feature:rbac:start
     if (policy.permission) {
-      const granted = await this.prisma.rolePermission.count({
-        where: {
-          roleId: actor.roleId,
-          permission: { name: policy.permission },
-        },
-      });
-      if (granted === 0) throw new ForbiddenException("Permission denied");
+      const readGrants = () => this.loadPermissions(actor.roleId);
+      const grants: { names: () => Promise<string[] | null> } = {
+        names: readGrants,
+      };
+      // @feature:redis:start
+      if (!policy.live)
+        grants.names = () => this.access.roles.get(actor.roleId, readGrants);
+      // @feature:redis:end
+      if (!(await grants.names())?.includes(policy.permission))
+        throw new ForbiddenException("Permission denied");
     }
     // @feature:rbac:end
     return true;

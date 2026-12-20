@@ -28,6 +28,8 @@ import {
   resolveFeatures,
 } from "./features.js";
 import { validateDeployment, writeDeployment } from "./deployment.js";
+import { frontends } from "./frontends.mjs";
+import { frontendSteps, installFrontend, pairedProject, scaffoldFrontend, useRefreshCookie } from "./scaffold/frontend.js";
 import { scaffoldRust } from "./scaffold/rust.js";
 import { applyFeaturePruning } from "./scaffold/prune.js";
 import { dedicatedFrameworks, defaultFramework } from "./frameworks.mjs";
@@ -39,6 +41,7 @@ import { gettingStarted, nextSteps, projectGuide } from "./instructions.js";
 import { serializeEnvValue } from "./scaffold/env.js";
 import type {
   DatabaseProvider,
+  FrontendId,
   FeatureId,
   FeaturePreset,
   PromptOption,
@@ -126,6 +129,13 @@ function validateAnswers(answers: ProjectAnswers): void {
   if (answers.goModulePath) validateGoModule(answers.goModulePath);
 }
 
+function chooseFrontend(): Promise<FrontendId | undefined> {
+  return selectPrompt<FrontendId | undefined>("Frontend", [
+    { label: "None", value: undefined, hint: "API only" },
+    ...Object.values(frontends).map((item) => ({ label: item.label, value: item.id, hint: item.hint })),
+  ]);
+}
+
 export async function runCli(): Promise<void> {
   const argsList = process.argv.slice(2);
   if (argsList[0] === "module" && argsList[1] === "add") return addModule(argsList.slice(2));
@@ -173,9 +183,18 @@ export async function runCli(): Promise<void> {
         ["minimal", "auth-rbac", "full"].map(value => ({ label: value, value }))));
       if (!args.mode) flags.push("--mode", await selectPrompt("Setup mode",
         ["manual", "docker"].map(value => ({ label: value, value }))));
+      if (!args.frontend && !args.noFrontend) {
+        const choice = await chooseFrontend();
+        if (choice) flags.push("--frontend", choice);
+      }
     }
     return scaffoldRust(root, { ...plan, argv: flags }, version);
   }
+  const frontend =
+    args.frontend ??
+    (automatic || args.noFrontend
+      ? undefined
+      : await chooseFrontend());
   const descriptor = templateRegistry[template];
   const source = join(root, "templates", template);
   const manifest = await readManifest(source, template);
@@ -269,6 +288,10 @@ export async function runCli(): Promise<void> {
     if (args.storage === "s3" && !requested.includes("uploads")) {
       requested.push("uploads");
     }
+    if (frontend && !requested.includes("rbac")) {
+      requested.push("rbac");
+      if (!dryRun) process.stdout.write("Added auth and rbac, which the frontend needs\n");
+    }
     const resolved = resolveFeatures(requested, featureManifest);
     selectedFeatures = resolved.features;
     if (!dryRun && resolved.autoAdded.length > 0) {
@@ -304,8 +327,9 @@ export async function runCli(): Promise<void> {
       automatic,
     ));
   validateProjectName(projectName);
-  const targetDirectory = resolve(realpathSync(process.cwd()), projectName);
-  if (!dryRun) checkTarget(targetDirectory, plan.regenerate);
+  const projectDirectory = resolve(realpathSync(process.cwd()), projectName);
+  const targetDirectory = frontend ? join(projectDirectory, "backend") : projectDirectory;
+  if (!dryRun) checkTarget(projectDirectory, plan.regenerate);
   const appPort =
     args.port ??
     parsePort(
@@ -407,6 +431,7 @@ export async function runCli(): Promise<void> {
   const namespace = namespaceParts.join("");
   const answers: ProjectAnswers = {
     ...(args.deployment ? { deployment: args.deployment } : {}),
+    ...(frontend ? { frontend } : {}),
     databaseProvider,
     targetDirectory,
     projectName,
@@ -470,7 +495,7 @@ export async function runCli(): Promise<void> {
     throw new Error("--go-module is only valid for Go");
   if (dryRun) {
     await verifySnapshot(source, manifest);
-    return preview(targetDirectory, plan.regenerate, portable(answers), plan.save, version, !args.noInstall && mode === "manual");
+    return preview(projectDirectory, plan.regenerate, portable(answers), plan.save, version, !args.noInstall && mode === "manual");
   }
   if (!args.noInstall) preflight(answers, manifest);
   if (!automatic && mode === "manual") {
@@ -498,8 +523,9 @@ export async function runCli(): Promise<void> {
     `Creating ${projectName}; package ${answers.packageName}; namespace ${answers.namespace}\n`,
   );
   const scaffold = scaffoldAdapters[template];
-  checkTarget(targetDirectory, plan.regenerate);
-  if (plan.regenerate || !lstatSync(targetDirectory, { throwIfNoEntry: false })) await mkdir(targetDirectory);
+  checkTarget(projectDirectory, plan.regenerate);
+  if (plan.regenerate || !lstatSync(projectDirectory, { throwIfNoEntry: false })) await mkdir(projectDirectory);
+  if (frontend) await mkdir(targetDirectory);
   await scaffold(source, answers);
   let lockfilePruned = false;
   if (featureManifest !== undefined) {
@@ -520,7 +546,11 @@ export async function runCli(): Promise<void> {
     gettingStarted(answers, manifest, lockfilePruned),
   );
   await writeDeployment(answers, lockfilePruned);
-  if (plan.save) await saveConfig(targetDirectory, portable(answers));
+  if (frontend) {
+    await useRefreshCookie(targetDirectory);
+    await scaffoldFrontend(root, projectDirectory, frontend, pairedProject(answers));
+  }
+  if (plan.save) await saveConfig(projectDirectory, portable(answers));
   const guidePath = join(targetDirectory, "docs", "GUIDEBOOK.md");
   await writeFile(guidePath, projectGuide(await readFile(guidePath, "utf8"), answers));
   const readmePath = join(targetDirectory, "README.md");
@@ -529,11 +559,15 @@ export async function runCli(): Promise<void> {
     `> Generated project **${projectName}**: start with [GETTING-STARTED.md](GETTING-STARTED.md). API http://localhost:${appPort}.\n\n${await readFile(readmePath, "utf8")}`,
   );
   // Ignore materialization and secret creation precede Git, including when installation fails.
-  const repository = command("git", ["init"], targetDirectory);
+  const repository = command("git", ["init"], projectDirectory);
   if (repository.error || repository.status !== 0)
     process.stdout.write("Warning: git init failed; run git init in the project yourself.\n");
   if (!args.noInstall) installDependencies(answers, lockfilePruned);
+  const installsFrontend = frontend !== undefined && !args.noInstall && mode === "manual";
+  if (installsFrontend) installFrontend(projectDirectory);
+  const steps = nextSteps(answers, args.noInstall, lockfilePruned);
+  if (frontend) steps.push(...frontendSteps(!installsFrontend));
   process.stdout.write(
-    `\nCreated ${projectName}. Next steps:\n${nextSteps(answers, args.noInstall, lockfilePruned).join("\n")}\n`,
+    `\nCreated ${projectName}. Next steps:\n${steps.join("\n")}\n`,
   );
 }

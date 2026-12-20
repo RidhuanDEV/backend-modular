@@ -55,6 +55,24 @@ final class AccessPolicy
             ->exists();
     }
 
+    /** @return list<string> */
+    public function permissionNames(User $user): array
+    {
+        return array_values(
+            Permission::query()
+                ->whereIn(
+                    'id',
+                    DB::table('role_permissions')
+                        ->where('role_id', $user->role_id)
+                        ->select('permission_id'),
+                )
+                ->orderBy('name')
+                ->get()
+                ->map(fn(Permission $permission): string => $permission->name)
+                ->all(),
+        );
+    }
+
     /** @param list<string> $names */
     public static function notSystemName(
         array $names,

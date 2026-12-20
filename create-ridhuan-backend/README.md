@@ -6,6 +6,23 @@ Choose **Express, NestJS, Go, ASP.NET Core, FastAPI, Spring Boot, Laravel, or Ru
 
 **Rust Axum** · Run `npx create-ridhuan-backend@2.0.0 orders --template rust --database postgresql --preset minimal`. Choose `mysql` for MySQL. Rust 1.100.1 and a C toolchain are needed for builds. Pass `--no-install` to defer Cargo fetch. Supply DATABASE_URL privately and follow GETTING-STARTED.md. The Cargo package stays named modular-rust to preserve the lockfile. The server binds to loopback by default. Review APP_BIND and host port publication before exposing it. Choose minimal (default), auth-rbac, full or --features. The generator prunes modules and uses Cargo-resolved dependency subsets. Uploads support conditional writes and recovery for local or S3 PNG storage. Use `--mode docker` to generate Compose instructions and skip the host Cargo fetch. Unsupported options fail before project creation.
 
+## Add a frontend
+
+```sh
+npx create-ridhuan-backend@latest my-app --template nestjs --frontend react --yes
+```
+
+Choose `react`, `vue` or `angular`. The project then has two independent folders:
+
+| Path | What it is |
+| --- | --- |
+| `backend/` | The selected backend, exactly as without this option |
+| `frontend/` | The admin interface, with its own README, rules and docs |
+| `README.md`, `AGENTS.md`, `CLAUDE.md` | How the two fit together |
+| `compose.yaml` | Runs both behind http://localhost:3000 |
+
+The frontend needs `auth` and `rbac`, so the CLI adds them. Features that the backend lacks, such as `notifications` or `uploads`, are left out of the frontend too. The CLI sets the backend to send the refresh token as an `httpOnly` cookie. For Rust it writes `backend/.env` with random values for Compose. Without `--frontend`, nothing changes.
+
 ## Preview and repeat generation
 
 These examples use a local build from this checkout. Run them from the CLI directory.
@@ -24,7 +41,7 @@ node dist/bin/index.js review --regenerate orders
 - `--regenerate <source>` reads the saved configuration from a sibling project. Choose a **new** destination, even if an existing directory is empty. The source and its secrets stay untouched. Dependencies are deferred. Compare changes before merging, check the port and configure external services before starting the new project. A failed generation can leave an incomplete destination. Use a fresh name for the next attempt.
 - An older project without saved choices can use a hand-written configuration and `--config` with a new destination. Replay uses the current CLI templates. Pin your CLI version for reproducible scaffolds.
 
-A configuration requires `schemaVersion` and `template`. Select either a preset or a feature array. Additional optional fields are `database`, `deployment`, `mode`, `port` (integer), `redis` (boolean), `storage`, `java-package` and `go-module`. Framework restrictions apply. Rust accepts the legacy `--experimental` flag but no longer requires it. Reuse the saved preset or resolved features with either provider.
+A configuration requires `schemaVersion` and `template`. Select either a preset or a feature array. Additional optional fields are `frontend`, `database`, `deployment`, `mode`, `port` (integer), `redis` (boolean), `storage`, `java-package` and `go-module`. Framework restrictions apply. Rust accepts the legacy `--experimental` flag but no longer requires it. Reuse the saved preset or resolved features with either provider.
 
 ```json
 {

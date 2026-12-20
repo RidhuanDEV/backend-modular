@@ -113,18 +113,18 @@ type NameBody struct {
 
 // @feature:auth:start
 type Credentials struct {
-	Email    string `json:"email" format:"email"`
+	Email    string `json:"email" format:"email" maxLength:"255"`
 	Password string `json:"password" minLength:"1"`
 }
 type CreateUserBody struct {
-	Email    string `json:"email" format:"email"`
+	Email    string `json:"email" format:"email" maxLength:"255"`
 	Password string `json:"password" minLength:"6"`
 	// @feature:rbac:start
 	RoleID string `json:"roleId" format:"uuid"`
 	// @feature:rbac:end
 }
 type UpdateUserBody struct {
-	Email *string `json:"email,omitempty" format:"email"`
+	Email *string `json:"email,omitempty" format:"email" maxLength:"255"`
 	// @feature:rbac:start
 	RoleID *string `json:"roleId,omitempty" format:"uuid"`
 	// @feature:rbac:end
@@ -134,7 +134,7 @@ type UpdateUserBody struct {
 
 // @feature:rbac:start
 type PermissionAssignment struct {
-	PermissionIDs []string `json:"permissionIds" minItems:"1"`
+	PermissionIDs []string `json:"permissionIds" minItems:"1" uniqueItems:"true"`
 }
 
 // @feature:rbac:end

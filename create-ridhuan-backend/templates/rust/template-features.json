@@ -4,7 +4,9 @@
     "auth": {
       "requires": [],
       "files": [
-        "src/identity.rs"
+        "src/identity.rs",
+        "src/access.rs",
+        "src/cache.rs"
       ],
       "dependencies": [
         "serde",
@@ -19,7 +21,9 @@
         "auth"
       ],
       "files": [
-        "src/roles.rs"
+        "src/privilege.rs",
+        "src/roles.rs",
+        "src/users.rs"
       ]
     },
     "audit": {
@@ -28,7 +32,9 @@
     },
     "redis": {
       "requires": [],
-      "files": [],
+      "files": [
+        "src/cache.rs"
+      ],
       "dependencies": [
         "redis"
       ]

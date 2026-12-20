@@ -317,6 +317,20 @@ def test_openapi_documents_the_error_envelope_per_pipeline() -> None:
     # @feature:auth:end
 
 
+# @feature:auth:start
+def test_endpoints_that_change_access_read_the_database() -> None:
+    for id, policy in REGISTRY.items():
+        changes = policy.method != "GET" and policy.module in {
+            "user",
+            "roles",
+            "permissions",
+        }
+        assert policy.live == changes, id
+
+
+# @feature:auth:end
+
+
 def test_unmatched_requests_keep_the_envelope() -> None:
     app = create_app(settings())
 

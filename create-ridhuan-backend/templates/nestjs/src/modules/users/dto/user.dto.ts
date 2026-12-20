@@ -1,6 +1,5 @@
 import {
   IsEmail,
-  IsOptional,
   IsString,
   // @feature:rbac:start
   IsUUID,
@@ -8,19 +7,20 @@ import {
   MaxLength,
   MinLength,
 } from "class-validator";
+import { IsOmittable } from "../../../common/dto/input";
 import { MaxUtf8Bytes } from "../../../common/dto/password";
 
 export class CreateUserDto {
-  @IsEmail() email!: string;
+  @IsEmail() @MaxLength(255) email!: string;
   @IsString() @MinLength(6) @MaxLength(128) @MaxUtf8Bytes(72) password!: string;
   // @feature:rbac:start
   @IsUUID() roleId!: string;
   // @feature:rbac:end
 }
 export class UpdateUserDto {
-  @IsOptional() @IsEmail() email?: string;
+  @IsOmittable() @IsEmail() @MaxLength(255) email?: string;
   // @feature:rbac:start
-  @IsOptional() @IsUUID() roleId?: string;
+  @IsOmittable() @IsUUID() roleId?: string;
   // @feature:rbac:end
 }
 export class UserResponseDto {

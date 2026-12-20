@@ -205,7 +205,8 @@ func TestFeatureCRUDAndExpressWireShapes(t *testing.T) {
 	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM permissions WHERE id=$1", p.ID) })
 	assertExpressShape(t, "permission.get", call(t, s, "GET", "/api/permissions/"+p.ID, token, nil, 200))
 	assertExpressShape(t, "permission.update", call(t, s, "PATCH", "/api/permissions/"+p.ID, token, map[string]string{"name": "changed_" + suffix}, 200))
-	assertExpressShape(t, "role.assignPermissions", call(t, s, "POST", "/api/roles/"+r.ID+"/permissions", token, map[string][]string{"permissionIds": {p.ID, p.ID}}, 200))
+	assertExpressShape(t, "role.assignPermissions", call(t, s, "POST", "/api/roles/"+r.ID+"/permissions", token, map[string][]string{"permissionIds": {p.ID}}, 200))
+	call(t, s, "POST", "/api/roles/"+r.ID+"/permissions", token, map[string][]string{"permissionIds": {p.ID, p.ID}}, 400)
 	before, err := sqlc.New(pool).ListRolePermissionIDs(t.Context(), r.ID)
 	if err != nil || len(before) != 1 {
 		t.Fatal(before, err)

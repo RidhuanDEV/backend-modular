@@ -18,6 +18,7 @@ import type { Actor } from "../../common/http/request-context";
 import type {
   IssuedTokens,
   AuthUserResponseDto,
+  CurrentUserResponseDto,
   LoginDto,
   RegisterDto,
 } from "./dto/auth.dto";
@@ -347,14 +348,23 @@ export class AuthService {
     return { token, refreshToken: raw };
   }
 
-  async me(actor: Actor): Promise<AuthUserResponseDto> {
+  async me(actor: Actor): Promise<CurrentUserResponseDto> {
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: actor.id },
       // @feature:rbac:start
-      include: { role: true },
+      include: {
+        role: { include: { permissions: { include: { permission: true } } } },
+      },
       // @feature:rbac:end
     });
-    return this.toUser(user);
+    return {
+      ...this.toUser(user),
+      // @feature:rbac:start
+      permissions: user.role.permissions
+        .map((grant) => grant.permission.name)
+        .sort(),
+      // @feature:rbac:end
+    };
   }
 
   async logout(value: string, requestId?: string): Promise<void> {

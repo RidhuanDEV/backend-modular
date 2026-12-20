@@ -9,7 +9,8 @@
         "src/main/java/com/example/backend/platform/security/Access.java",
         "src/main/java/com/example/backend/platform/cache/**",
         "src/main/java/com/example/backend/operations/SeedService.java",
-        "src/test/java/com/example/backend/SystemsTest.java"
+        "src/test/java/com/example/backend/SystemsTest.java",
+        "src/test/java/com/example/backend/platform/cache/AccessCacheTest.java"
       ],
       "migrations": {
         "postgresql": [
@@ -39,7 +40,8 @@
       "files": [
         "src/main/java/com/example/backend/roles/**",
         "src/main/java/com/example/backend/permissions/**",
-        "src/test/java/com/example/backend/SystemsTest.java"
+        "src/test/java/com/example/backend/SystemsTest.java",
+        "src/test/java/com/example/backend/platform/cache/AccessCacheTest.java"
       ],
       "migrations": {
         "postgresql": [],
@@ -72,7 +74,8 @@
     "redis": {
       "requires": [],
       "files": [
-        "src/main/java/com/example/backend/platform/cache/**"
+        "src/main/java/com/example/backend/platform/cache/**",
+        "src/test/java/com/example/backend/platform/cache/AccessCacheTest.java"
       ],
       "migrations": {
         "postgresql": [],
@@ -84,6 +87,7 @@
       "envKeys": [
         "REDIS_*",
         "CACHE_ENABLED",
+        "ACCESS_CACHE_TTL_SECONDS",
         "RATE_LIMIT_STORE"
       ],
       "composeServices": [

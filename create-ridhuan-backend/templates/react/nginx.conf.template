@@ -1,0 +1,41 @@
+# The page and the API share one origin, so the refresh cookie stays first-party.
+server {
+  listen 8080;
+  root /usr/share/nginx/html;
+  server_tokens off;
+  # Leaves room for a 10 MB file in a form.
+  client_max_body_size 11m;
+
+  add_header X-Content-Type-Options nosniff always;
+  add_header Referrer-Policy same-origin always;
+  add_header Content-Security-Policy "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+
+  location /api/ {
+    proxy_pass ${BACKEND_URL};
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    # This server is the edge, so it replaces addresses sent by the visitor.
+    # Behind another proxy, use $proxy_add_x_forwarded_for instead.
+    proxy_set_header X-Forwarded-For $remote_addr;
+    # Live notifications send a sign of life every 15 seconds.
+    proxy_read_timeout 60s;
+  }
+
+  # File names contain a hash, so a new release never reuses one.
+  location ~* \.(?:js|css|woff2)$ {
+    expires 1y;
+    try_files $uri =404;
+  }
+
+  location = /healthz {
+    access_log off;
+    return 204;
+  }
+
+  # Every other address belongs to the router in the browser.
+  location / {
+    expires -1;
+    try_files $uri /index.html;
+  }
+}

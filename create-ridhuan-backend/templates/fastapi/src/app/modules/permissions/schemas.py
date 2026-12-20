@@ -1,18 +1,19 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import Field, field_validator
+from pydantic import field_validator
 
 from app.api.schemas import DTO
+from app.core.inputs import PermissionName
 from app.modules.permissions.models import Permission
 
 
 class Named(DTO):
-    name: str = Field(min_length=1, max_length=128)
+    name: PermissionName
 
 
 class Rename(DTO):
-    name: str | None = Field(default=None, min_length=1, max_length=128)
+    name: PermissionName | None = None
 
     @field_validator("name", mode="before")
     @classmethod

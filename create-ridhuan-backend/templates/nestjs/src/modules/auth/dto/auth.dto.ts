@@ -8,12 +8,12 @@ import {
 import { MaxUtf8Bytes } from "../../../common/dto/password";
 
 export class RegisterDto {
-  @IsEmail() email!: string;
+  @IsEmail() @MaxLength(255) email!: string;
   @IsString() @MinLength(6) @MaxLength(128) @MaxUtf8Bytes(72) password!: string;
 }
 
 export class LoginDto {
-  @IsEmail() email!: string;
+  @IsEmail() @MaxLength(255) email!: string;
   @IsString() @MinLength(1) password!: string;
 }
 
@@ -30,6 +30,13 @@ export class AuthUserResponseDto {
   // @feature:rbac:end
   createdAt!: string;
   updatedAt!: string;
+}
+
+export class CurrentUserResponseDto extends AuthUserResponseDto {
+  // @feature:rbac:start
+  /** Live grants for showing or hiding UI. Every endpoint still checks access. */
+  permissions!: string[];
+  // @feature:rbac:end
 }
 
 export class AuthResponseDto {

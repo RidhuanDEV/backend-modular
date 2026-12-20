@@ -256,6 +256,7 @@ final class EndpointRegistry
                 'internal',
                 'off',
                 'application/json',
+                live: true,
             ),
             new EndpointDefinition(
                 EndpointId::user_update,
@@ -272,6 +273,7 @@ final class EndpointRegistry
                 'internal',
                 'off',
                 'application/json',
+                live: true,
             ),
             new EndpointDefinition(
                 EndpointId::user_delete,
@@ -288,6 +290,7 @@ final class EndpointRegistry
                 'internal',
                 'off',
                 'application/json',
+                live: true,
             ),
             // @feature:auth:end
             // @feature:rbac:start
@@ -338,6 +341,7 @@ final class EndpointRegistry
                 'internal',
                 'off',
                 'application/json',
+                live: true,
             ),
             new EndpointDefinition(
                 EndpointId::role_update,
@@ -354,6 +358,7 @@ final class EndpointRegistry
                 'internal',
                 'off',
                 'application/json',
+                live: true,
             ),
             new EndpointDefinition(
                 EndpointId::role_delete,
@@ -370,6 +375,7 @@ final class EndpointRegistry
                 'internal',
                 'off',
                 'application/json',
+                live: true,
             ),
             new EndpointDefinition(
                 EndpointId::role_assignPermissions,
@@ -386,6 +392,7 @@ final class EndpointRegistry
                 'internal',
                 'off',
                 'application/json',
+                live: true,
             ),
             new EndpointDefinition(
                 EndpointId::permission_list,
@@ -434,6 +441,7 @@ final class EndpointRegistry
                 'internal',
                 'off',
                 'application/json',
+                live: true,
             ),
             new EndpointDefinition(
                 EndpointId::permission_update,
@@ -450,6 +458,7 @@ final class EndpointRegistry
                 'internal',
                 'off',
                 'application/json',
+                live: true,
             ),
             new EndpointDefinition(
                 EndpointId::permission_delete,
@@ -466,6 +475,7 @@ final class EndpointRegistry
                 'internal',
                 'off',
                 'application/json',
+                live: true,
             ),
             // @feature:rbac:end
             // @feature:uploads:start
@@ -655,6 +665,7 @@ final class EndpointRegistry
                 $rate,
                 $cache,
                 $d->media,
+                $d->live,
             );
         }, $definitions);
     }

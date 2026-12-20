@@ -50,10 +50,11 @@ The rules below apply to features present in this checkout. For a reduced projec
 - **Browser & Docs Defenses:** Configure exact-origin CORS (fail-closed in production) and apply strict `Content-Security-Policy` + SRI on `/docs`.
 - **JWT & Passwords:** Pin JWT signing algorithms in `golang-jwt/jwt/v5` and verify `token_use`. Hash passwords with strong bcrypt/Argon2 parameters via `golang.org/x/crypto` and preserve timing-safe verification for unknown accounts.
 - **Refresh Sessions & Cookies:** Rotate opaque refresh tokens on every refresh, revoke the token family on replay/reuse, and enforce `REFRESH_TOKEN_IDLE_DAYS` and `REFRESH_TOKEN_ABSOLUTE_DAYS`. Set refresh cookies with `HttpOnly`, mandatory `Secure` in production, and `SameSite`, backed by the `X-Requested-With` CSRF guard.
-- **RBAC & Rate Limiting:** Authorize against live database role/permission grants (never stale client claims) and enforce anti-privilege-escalation invariants. Rate-limit login by both IP and normalized account identifier; require shared Redis rate limiting across multiple replicas.
+- **RBAC & Rate Limiting:** Authorize against the grants in the database or the access cache of section 5, never against token claims, and enforce anti-privilege-escalation invariants. Rate-limit login by both IP and normalized account identifier; require shared Redis rate limiting across multiple replicas.
 
 ## 3. API & Contract Governance (`/shadow-api`)
 
+- **Strict input:** Refuse unknown fields, unknown query parameters, wrong types, empty or blank names, repeated IDs and values over their limit. Never ignore or convert them silently. The limits are listed in [docs/API.md](docs/API.md#input-limits).
 - **Authoritative OpenAPI Source:** Register every endpoint and policy in `internal/httpapi/registry.go` with Huma v2 operations and typed transport DTOs in `internal/httpapi/` (served at `/docs/openapi.json` and verified by `parity_test.go` and `architecture_test.go`).
 - **Input & Output Contracts:** Reject unknown request fields (`DisallowUnknownFields` / Huma strict schema), serialize via explicit Response DTOs (never raw DB rows, password hashes, or token hashes), and bound pagination (`limit <= 100`).
 - **Errors, Docs Gating & Idempotency:** Return leak-free 5xx error envelopes, gate `/docs` and `/docs/specs/*` behind `DOCS_ENABLED=false` in production, and design retryable mutations for idempotent handling.
@@ -67,10 +68,27 @@ The rules below apply to features present in this checkout. For a reduced projec
 
 ## 5. Cache, Jobs, Realtime & Email (`/shadow-cache`, `/shadow-concurrency`, `/shadow-realtime`, `/shadow-email`)
 
+<!-- @feature:auth && redis:start -->
+- **Access cache:** `internal/cache/access.go` keeps user status and role permissions for at most `ACCESS_CACHE_TTL_SECONDS` (60 seconds). Mark every endpoint that changes access, moves money or cannot be undone with `Live: true`, so it always reads the database. Clear the cache through `Server.clearAccess`, only after the commit. Never grant access from a failed read. Without Redis, checks go to the database.
+<!-- @feature:auth && redis:end -->
 - **Caching:** Key cached responses by route path (including `{id}` params), query string, principal/role scope, and version/generation. Re-check authorization on sensitive cache hits, apply security headers on cached responses, set finite TTLs, avoid global single-row lock contention on unrelated writes, and never run `KEYS *` or `FLUSHDB`.
 - **Durable Email Outbox:** Enqueue email jobs inside the DB transaction and process via `go run ./cmd/worker` using `FOR UPDATE SKIP LOCKED` leases, full-jitter exponential backoff, bounded concurrency, and graceful `SIGTERM` draining.
 - **SSE Streams:** Send `X-Accel-Buffering: no` and `Cache-Control: no-cache, no-transform`, enforce per-user and per-instance connection caps, check active auth/revocation mid-stream, never pass long-lived JWTs in URL query strings, use short DB reads (no open tx while streaming), and cancel stream contexts cleanly on `SIGTERM`.
 - **Email Safety:** Reject `\r`, `\n`, and `\0` in `From`, `To`, `Subject`, and notification titles. Enforce non-production sink/allowlist guards whenever `SMTP_ENABLED=true`, and never send SMTP synchronously inside a DB transaction.
+
+## Go rules
+
+Follow these in addition to the numbered sections.
+
+- Handle every error where it happens. Wrap it with `%w`, and either return it or log it, not both.
+- Pass `ctx` as the first argument to everything that does I/O. Use `context.WithoutCancel` only for work that must finish after the client leaves, such as a shared cache read, and give it its own timeout.
+- Every goroutine needs an owner, a way to stop and a bounded number. Run `go test -race` on Linux after changing concurrent code.
+- Never copy a struct that holds a mutex. Hold locks for memory access only, never during I/O.
+- Write struct literals with field names. Positional values break silently when a field is added.
+- Register routes only through `register`. It ties the handler to its registry entry, its access check and its OpenAPI operation.
+- Put input limits in the huma tags: `maxLength`, `minItems`, `uniqueItems`, `enum`. huma reads an empty query value as missing, so `checkQuery` refuses it before the handler runs.
+- Edit SQL in `queries/` and run `make sqlc`. Never edit generated files.
+- A nil pointer inside an interface is not nil. Return a plain `nil`.
 
 ## 6. Operations & Containers (`/shadow-ops`)
 

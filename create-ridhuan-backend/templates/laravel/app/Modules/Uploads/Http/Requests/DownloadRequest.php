@@ -11,7 +11,7 @@ final class DownloadRequest extends BackendRequest
     /** @return array<string, list<string>> */
     public function rules(): array
     {
-        return ['download' => ['sometimes', 'in:true,false']];
+        return ['download' => ['sometimes', 'filled', 'in:true,false']];
     }
 
     public function download(): bool

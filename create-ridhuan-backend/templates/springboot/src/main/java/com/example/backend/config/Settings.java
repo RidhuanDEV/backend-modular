@@ -108,6 +108,7 @@ public final class Settings {
       integer("RATE_" + group + "_WINDOW_SECONDS", 60, 1, 3600);
     }
     // @feature:redis:start
+    accessCacheSeconds();
     String namespace = text("REDIS_NAMESPACE", "backend");
     if (!namespace.matches("[A-Za-z0-9_-]{1,80}")) invalid("REDIS_NAMESPACE");
     try {
@@ -189,6 +190,14 @@ public final class Settings {
   public Duration seconds(String key, int fallback) {
     return Duration.ofSeconds(integer(key, fallback, 1, 86400000));
   }
+
+  // @feature:redis:start
+  /** How long old access can survive when a change cannot reach Redis. */
+  public int accessCacheSeconds() {
+    return integer("ACCESS_CACHE_TTL_SECONDS", 60, 1, 300);
+  }
+
+  // @feature:redis:end
 
   /** Each rotated refresh token lives at most this long. */
   public Duration refreshIdle() {

@@ -6,6 +6,7 @@ import { PrismaService } from "../../platform/database/prisma.service";
 import { AuditService } from "../../common/audit/audit.service";
 // @feature:audit:end
 // @feature:redis:start
+import { AccessCacheService } from "../../common/cache/access-cache.service";
 import {
   CacheService,
   isPaginationMeta,
@@ -17,7 +18,7 @@ import { EndpointPolicyService } from "../../common/endpoint/endpoint.registry";
 // @feature:audit || redis:end
 import type { Actor } from "../../common/http/request-context";
 import { pagination, type PaginationMeta } from "../../common/http/response";
-import type { PageQueryDto } from "../../common/dto/pagination.dto";
+import { sortColumn, type PageQueryDto } from "../../common/dto/pagination.dto";
 import type {
   AssignPermissionsDto,
   CreateRoleDto,
@@ -91,6 +92,7 @@ export class RolesService {
     // @feature:audit || redis:end
     // @feature:redis:start
     private readonly cache: CacheService,
+    private readonly access: AccessCacheService,
     // @feature:redis:end
   ) {}
 
@@ -111,9 +113,7 @@ export class RolesService {
     const where: Prisma.RoleWhereInput = {
       ...(matches ? { id: { in: matches.ids } } : {}),
     };
-    const sortBy = ["name", "createdAt", "updatedAt"].includes(query.sortBy)
-      ? query.sortBy
-      : "createdAt";
+    const sortBy = sortColumn(query.sortBy, ["name", "createdAt", "updatedAt"]);
     const [items, pageCount] = await this.prisma.$transaction([
       this.prisma.role.findMany({
         where,
@@ -279,6 +279,7 @@ export class RolesService {
       // @feature:audit:end
     })();
     // @feature:redis:start
+    await this.access.roles.clear();
     await this.cache.invalidate("roles");
     await this.cache.invalidate("users");
     // @feature:redis:end
@@ -339,6 +340,7 @@ export class RolesService {
       // @feature:audit:end
     })();
     // @feature:redis:start
+    await this.access.roles.clear();
     await this.cache.invalidate("roles");
     await this.cache.invalidate("users");
     // @feature:redis:end

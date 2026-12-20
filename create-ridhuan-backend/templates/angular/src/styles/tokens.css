@@ -1,0 +1,49 @@
+/* Change the look here. Components use these names only. See DESIGN.md. */
+:root {
+  color-scheme: light dark;
+
+  --color-page: light-dark(#f8fafc, #0f172a);
+  --color-surface: light-dark(#ffffff, #1e293b);
+  --color-hover: light-dark(#f1f5f9, #334155);
+  --color-text: light-dark(#0f172a, #f1f5f9);
+  --color-text-quiet: light-dark(#475569, #cbd5e1);
+  --color-line: light-dark(#e2e8f0, #334155);
+  /* Control borders need 3:1 against the surface. */
+  --color-control: light-dark(#64748b, #94a3b8);
+
+  --color-accent: light-dark(#1d4ed8, #93c5fd);
+  --color-accent-hover: light-dark(#1e40af, #bfdbfe);
+  --color-on-accent: light-dark(#ffffff, #0f172a);
+  --color-danger: light-dark(#b91c1c, #fca5a5);
+  --color-danger-hover: light-dark(#991b1b, #fecaca);
+  --color-on-danger: light-dark(#ffffff, #0f172a);
+  --color-danger-surface: light-dark(#fef2f2, #450a0a);
+  --color-success: light-dark(#15803d, #86efac);
+  --color-success-surface: light-dark(#f0fdf4, #052e16);
+
+  --font-body: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --text-small: 0.875rem;
+  --text-base: 1rem;
+  --text-title: 1.5rem;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+
+  --radius-control: 0.375rem;
+  --radius-panel: 0.5rem;
+  --shadow-dialog: 0 20px 40px rgb(0 0 0 / 0.25);
+  --sidebar: 14rem;
+  --target: 2.75rem;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+}

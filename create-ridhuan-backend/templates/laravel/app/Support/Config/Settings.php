@@ -198,6 +198,7 @@ final class Settings
             self::integer('backend.rate.' . $group . '.max', 1, 1000000);
             self::integer('backend.rate.' . $group . '.seconds', 1, 3600);
         }
+        self::integer('backend.accessCacheSeconds', 1, 300);
         self::integer('backend.worker.concurrency', 1, 16);
         self::integer('backend.worker.attempts', 1, 5);
         self::integer('backend.worker.timeout', 1, 600);

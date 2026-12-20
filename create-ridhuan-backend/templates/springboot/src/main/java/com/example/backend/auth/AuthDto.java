@@ -7,9 +7,11 @@ import org.jspecify.annotations.Nullable;
 public final class AuthDto {
   private AuthDto() {}
 
-  public record Register(@NotBlank @Email String email, @NotBlank @Size(min = 6) String password) {}
+  public record Register(
+      @NotBlank @Email @Size(max = 255) String email, @NotBlank @Size(min = 6) String password) {}
 
-  public record Login(@NotBlank @Email String email, @NotBlank @Size(max = 72) String password) {}
+  public record Login(
+      @NotBlank @Email @Size(max = 255) String email, @NotBlank @Size(max = 72) String password) {}
 
   public record Refresh(@NotBlank String refreshToken) {}
 

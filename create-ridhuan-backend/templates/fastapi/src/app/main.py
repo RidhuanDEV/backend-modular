@@ -51,6 +51,11 @@ from app.modules.notifications.router import router as notifications
 # @feature:notifications:end
 # @feature:redis:start
 from app.platform.cache.service import Cache
+
+# @feature:auth:start
+from app.modules.users.access import AccessCache
+
+# @feature:auth:end
 from app.platform.redis import redis_client
 # @feature:redis:end
 # isort: on
@@ -219,6 +224,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         limiter=limiter,
         # @feature:redis:start
         cache=Cache(settings, redis),
+        # @feature:auth:start
+        access=AccessCache(settings, redis, sessions(engine)),
+        # @feature:auth:end
         # @feature:redis:end
         # @feature:uploads:start
         storage=Storage(settings),

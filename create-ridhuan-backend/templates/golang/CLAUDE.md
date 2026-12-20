@@ -28,3 +28,5 @@ make sqlc                     # regenerate sqlc queries + DB instrumentation aft
 - Commit required audit logs in the same SQL transaction as mutations; keep storage/SMTP/network I/O outside open DB transactions.
 - Never edit released migrations, auto-migrate/seed on `cmd/api` startup, or run unrequested git mutations (`commit`/`push`/`reset`).
 - Report readiness honestly (`IMPLEMENTED -> VERIFIED-LOCAL -> REVIEWED -> READY-TO-MERGE`) — skipped DB tests are `NOT_RUN`, not passes.
+
+Before writing code, read the [Go rules](AGENTS.md#go-rules).

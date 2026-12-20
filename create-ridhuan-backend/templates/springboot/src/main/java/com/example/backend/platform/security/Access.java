@@ -1,5 +1,9 @@
 package com.example.backend.platform.security;
 
+// @feature:redis:start
+import com.example.backend.platform.cache.AccessCache;
+import com.example.backend.platform.cache.AccessCache.ActiveUser;
+// @feature:redis:end
 import com.example.backend.platform.http.ApiException;
 import com.example.backend.platform.jobs.Db;
 import com.example.backend.users.UserEntity;
@@ -45,8 +49,21 @@ public class Access {
   private final UserRepository users;
   private final Db jdbc;
   private final Clock clock;
+  // @feature:redis:start
+  private final AccessCache cache;
 
-  public Access(UserRepository users, Db jdbc, Clock clock) {
+  // @feature:redis:end
+
+  public Access(
+      UserRepository users,
+      Db jdbc,
+      // @feature:redis:start
+      AccessCache cache,
+      // @feature:redis:end
+      Clock clock) {
+    // @feature:redis:start
+    this.cache = cache;
+    // @feature:redis:end
     this.users = users;
     this.jdbc = jdbc;
     this.clock = clock;
@@ -91,13 +108,67 @@ public class Access {
 
   // @feature:rbac:end
 
-  public void require(String permission) {
+  /** Endpoints marked {@code live} in the registry always read access from the database. */
+  public void require(String permission, boolean live) {
+    UUID actor = actor();
+    // @feature:redis:start
+    if (!live) {
+      requireCached(actor, permission);
+      return;
+    }
+    // @feature:redis:end
     // @feature:rbac:start
-    if (!permission.isEmpty() && !permissions(actor()).contains(permission))
-      throw ApiException.denied();
+    if (!permission.isEmpty()) {
+      if (!permissions(actor).contains(permission)) throw ApiException.denied();
+      return;
+    }
     // @feature:rbac:end
-    active(actor());
+    active(actor);
   }
+
+  // @feature:redis:start
+  private void requireCached(UUID actor, String permission) {
+    // @feature:rbac:start
+    if (!permission.isEmpty()) {
+      UUID role = cachedUser(actor).roleId();
+      if (!cache.permissions(role, () -> rolePermissions(role)).contains(permission))
+        throw ApiException.denied();
+      return;
+    }
+    // @feature:rbac:end
+    cachedUser(actor);
+  }
+
+  private ActiveUser cachedUser(UUID actor) {
+    return cache.user(actor, () -> loadUser(actor)).orElseThrow(ApiException::unauthorized);
+  }
+
+  private Optional<ActiveUser> loadUser(UUID id) {
+    return users
+        .findById(id)
+        .filter(user -> user.deletedAt == null)
+        .map(
+            user ->
+                new ActiveUser(
+                    // @feature:rbac:start
+                    user.roleId,
+                    // @feature:rbac:end
+                    user.id));
+  }
+
+  /** Call inside the transaction that changes the user; it takes effect after the commit. */
+  public void userChanged(UUID id) {
+    cache.clearUser(id);
+  }
+
+  // @feature:redis:end
+  // @feature:redis && rbac:start
+  /** Call inside the transaction that changes a role or permission. */
+  public void rolesChanged() {
+    cache.clearRoles();
+  }
+
+  // @feature:redis && rbac:end
 
   // @feature:rbac:start
   public boolean isRoot(UUID actor) {

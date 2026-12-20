@@ -230,6 +230,14 @@ final class ContractsTest extends DatabaseCase
         $member->role_id = $role->id;
         $member->save();
         $token = app(JwtService::class)->sign($member);
+        $this->getJson('/api/auth/me', $this->headers($token))
+            ->assertOk()
+            ->assertJsonPath('data.permissions', ['manage_roles']);
+        $role->permissions()->detach();
+        $this->getJson('/api/auth/me', $this->headers($token))
+            ->assertOk()
+            ->assertJsonPath('data.permissions', []);
+        $role->permissions()->sync([$manage->id]);
         $other = Permission::query()
             ->where('name', 'manage_users')
             ->firstOrFail();

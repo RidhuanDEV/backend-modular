@@ -135,6 +135,19 @@ func TestUnmatchedRequestsKeepTheEnvelope(t *testing.T) {
 	}
 }
 
+func TestEndpointsThatChangeAccessReadTheDatabase(t *testing.T) {
+	policies, err := Resolve(testConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, ep := range policies {
+		changes := ep.Method != http.MethodGet && (ep.Module == "user" || ep.Module == "roles" || ep.Module == "permissions")
+		if ep.Live != changes {
+			t.Errorf("%s: Live is %t, want %t", id, ep.Live, changes)
+		}
+	}
+}
+
 func TestUnknownPolicyRejected(t *testing.T) {
 	c := testConfig()
 	c.Policies["missing.endpoint"] = config.PolicyOverride{Audit: "none"}

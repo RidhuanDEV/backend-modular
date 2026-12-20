@@ -28,3 +28,5 @@ TEST_DB_PROVIDER=postgresql TEST_DATABASE_URL=... uv run --locked pytest
 - Keep storage/SMTP/network I/O outside open DB transactions and use short sessions for SSE streams.
 - Never edit released Alembic revisions, auto-migrate/seed on startup, or run unrequested git mutations (`commit`/`push`/`reset`).
 - Report readiness honestly (`IMPLEMENTED -> VERIFIED-LOCAL -> REVIEWED -> READY-TO-MERGE`) and tear down owned test fixtures in `finally`.
+
+Before writing code, read the [Python and FastAPI rules](AGENTS.md#python-and-fastapi-rules).

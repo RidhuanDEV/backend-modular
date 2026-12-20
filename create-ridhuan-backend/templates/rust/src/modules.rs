@@ -15,7 +15,6 @@ use axum::{
     extract::State,
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
-    routing::{get, post},
 };
 use serde_json::{Value, json};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -32,47 +31,98 @@ fn id() -> String {
     Uuid::new_v4().to_string()
 }
 
+/// The message is shown to people, so it never carries internal details.
 #[derive(Debug)]
-struct Failure(StatusCode);
+struct Failure(StatusCode, &'static str);
 impl IntoResponse for Failure {
     fn into_response(self) -> Response {
         let reason = self.0.canonical_reason().unwrap_or("Error");
-        (self.0, Json(crate::failure(self.0, reason))).into_response()
+        (self.0, Json(crate::explained(self.1, reason))).into_response()
     }
 }
 impl From<sqlx::Error> for Failure {
     fn from(e: sqlx::Error) -> Self {
-        if e.as_database_error()
-            .is_some_and(|db| db.is_unique_violation() || db.is_foreign_key_violation())
-        {
-            Self(StatusCode::CONFLICT)
-        } else {
-            Self(StatusCode::SERVICE_UNAVAILABLE)
+        match e.as_database_error() {
+            Some(db) if db.is_unique_violation() => TAKEN,
+            Some(db) if db.is_foreign_key_violation() => IN_USE,
+            _ => {
+                tracing::error!(error = %e, "database request failed");
+                BUSY
+            }
         }
     }
 }
 type Result<T> = std::result::Result<T, Failure>;
-const BAD: Failure = Failure(StatusCode::BAD_REQUEST);
-const DENIED: Failure = Failure(StatusCode::FORBIDDEN);
-const UNAUTHORIZED: Failure = Failure(StatusCode::UNAUTHORIZED);
+const BAD: Failure = Failure(StatusCode::BAD_REQUEST, "Check the submitted values");
+const DENIED: Failure = Failure(StatusCode::FORBIDDEN, "You do not have access to this");
+const UNAUTHORIZED: Failure = Failure(StatusCode::UNAUTHORIZED, "Sign in to continue");
 // @feature:rbac || uploads || notifications:start
-const MISSING: Failure = Failure(StatusCode::NOT_FOUND);
+const MISSING: Failure = Failure(StatusCode::NOT_FOUND, "Not found");
 // @feature:rbac || uploads || notifications:end
-const BUSY: Failure = Failure(StatusCode::SERVICE_UNAVAILABLE);
+const TAKEN: Failure = Failure(StatusCode::CONFLICT, "This value is already in use");
+const IN_USE: Failure = Failure(StatusCode::CONFLICT, "This item is still in use");
+const CROWDED: Failure = Failure(StatusCode::TOO_MANY_REQUESTS, "Too many requests");
+const BUSY: Failure = Failure(StatusCode::SERVICE_UNAVAILABLE, "Service unavailable");
 fn data(value: Value) -> Json<Value> {
     Json(json!({"success":true,"data":value}))
 }
+// @feature:rbac || uploads || notifications:start
+/// Returns the form that is stored, so a lookup never misses because of letter case.
+fn uuid(raw: &str) -> Result<String> {
+    let parsed = Uuid::parse_str(raw).ok().filter(|_| raw.len() == 36);
+    parsed.map(|id| id.to_string()).ok_or(BAD)
+}
+// @feature:rbac || uploads || notifications:end
+// @feature:rbac || notifications:start
+/// Trimmed text with 1 to `maximum` characters. PostgreSQL cannot store NUL.
+fn text(raw: &str, maximum: usize) -> Result<String> {
+    let text = raw.trim();
+    if text.is_empty() || text.chars().count() > maximum || text.contains('\0') {
+        return Err(BAD);
+    }
+    Ok(text.to_owned())
+}
+// @feature:rbac || notifications:end
+/// For optional fields: they may be missing, but `null` is refused.
+fn present<'de, D, T>(source: D) -> std::result::Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::Deserialize<'de>,
+{
+    T::deserialize(source).map(Some)
+}
 
 macro_rules! pg {
-    ($pg:literal,$my:literal) => {
+    ($pg:expr,$my:expr) => {
         $pg
     };
 }
 macro_rules! my {
-    ($pg:literal,$my:literal) => {
+    ($pg:expr,$my:expr) => {
         $my
     };
 }
+// @feature:rbac || uploads || notifications:start
+// Columns hold Unix seconds. The API sends ISO 8601 in UTC.
+macro_rules! pg_time {
+    ($column:literal) => {
+        concat!(
+            "to_char(to_timestamp(",
+            $column,
+            ") AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')"
+        )
+    };
+}
+macro_rules! my_time {
+    ($column:literal) => {
+        concat!(
+            "DATE_FORMAT('1970-01-01' + INTERVAL ",
+            $column,
+            " SECOND,'%Y-%m-%dT%H:%i:%sZ')"
+        )
+    };
+}
+// @feature:rbac || uploads || notifications:end
 macro_rules! database {
     ($store:expr,$pool:ident,$sql:ident,$body:block) => {
         match &$store {
@@ -107,6 +157,12 @@ macro_rules! audit {
     };
 }
 
+#[path = "access.rs"]
+mod access;
+// @feature:redis:start
+#[path = "cache.rs"]
+mod cache;
+// @feature:redis:end
 // @feature:uploads:start
 #[path = "files.rs"]
 mod files;
@@ -122,12 +178,15 @@ mod mail;
 mod messages;
 // @feature:notifications:end
 // @feature:rbac:start
+#[macro_use]
+#[path = "privilege.rs"]
+mod privilege;
 #[path = "roles.rs"]
 mod roles;
+#[path = "users.rs"]
+mod users;
 // @feature:rbac:end
-// @feature:rbac || uploads || notifications:start
-use identity::principal;
-// @feature:rbac || uploads || notifications:end
+use access::{Access, Endpoint, Routes, User};
 // @feature:auth:end
 #[path = "runtime.rs"]
 mod runtime;
@@ -146,11 +205,16 @@ pub struct App {
     // @feature:notifications:end
     // @feature:uploads:start
     uploads: Option<Arc<dyn object_store::ObjectStore>>,
+    upload_limit: usize,
     // @feature:uploads:end
     // @feature:redis:start
-    redis: Option<redis::Client>,
+    redis: Option<Arc<runtime::SharedRedis>>,
     namespace: Arc<String>,
+    quota: runtime::Quota,
     // @feature:redis:end
+    // @feature:auth && redis:start
+    cache: Option<Arc<cache::AccessCache>>,
+    // @feature:auth && redis:end
     // @feature:auth:start
     idle: i64,
     absolute: i64,
@@ -177,10 +241,9 @@ impl App {
         // @feature:auth:end
         // @feature:redis:start
         let redis = if enabled("redis") {
-            Some(
-                redis::Client::open(env::var("REDIS_URL").map_err(|_| "missing REDIS_URL")?)
-                    .map_err(|_| "invalid REDIS_URL")?,
-            )
+            let url = env::var("REDIS_URL").map_err(|_| "missing REDIS_URL")?;
+            let client = redis::Client::open(url).map_err(|_| "invalid REDIS_URL")?;
+            Some(Arc::new(runtime::SharedRedis::new(client)))
         } else {
             None
         };
@@ -195,6 +258,12 @@ impl App {
             return Err("invalid REDIS_NAMESPACE");
         }
         // @feature:redis:end
+        // @feature:auth && redis:start
+        let cache = redis
+            .clone()
+            .map(|shared| cache::AccessCache::new(shared, &namespace).map(Arc::new))
+            .transpose()?;
+        // @feature:auth && redis:end
         // @feature:auth:start
         let days = |key: &str, default: &str| {
             env::var(key)
@@ -219,6 +288,7 @@ impl App {
             } else {
                 None
             },
+            upload_limit: files::limit()?,
             // @feature:uploads:end
             store,
             // @feature:auth:start
@@ -232,7 +302,11 @@ impl App {
             // @feature:redis:start
             redis,
             namespace: Arc::new(namespace),
+            quota: runtime::Quota::from_env()?,
             // @feature:redis:end
+            // @feature:auth && redis:start
+            cache,
+            // @feature:auth && redis:end
             // @feature:auth:start
             idle,
             absolute,
@@ -241,56 +315,129 @@ impl App {
     }
     // @feature:auth:start
     pub fn routes(self) -> Router {
-        let mut routes = Router::new();
+        // @feature:uploads:start
+        let upload_limit = self.upload_limit;
+        // @feature:uploads:end
+        let mut routes = Routes::new(self);
         if enabled("auth") {
             routes = routes
-                .route("/api/auth/register", post(identity::register))
-                .route("/api/auth/login", post(identity::login))
-                .route("/api/auth/me", get(identity::me))
-                .route("/api/auth/refresh", post(identity::refresh))
-                .route("/api/auth/logout", post(identity::logout));
+                .add(
+                    Endpoint::post("/api/auth/register", Access::Public),
+                    identity::register,
+                )
+                .add(
+                    Endpoint::post("/api/auth/login", Access::Public),
+                    identity::login,
+                )
+                .add(
+                    Endpoint::get("/api/auth/me", Access::User).live(),
+                    identity::me,
+                )
+                .add(
+                    Endpoint::post("/api/auth/refresh", Access::Public),
+                    identity::refresh,
+                )
+                .add(
+                    Endpoint::post("/api/auth/logout", Access::Public),
+                    identity::logout,
+                );
         }
         // @feature:rbac:start
         if enabled("rbac") {
+            let manage = Access::Permission("manage_users");
             routes = routes
-                .route("/api/roles", get(roles::list).post(roles::create))
-                .route(
-                    "/api/roles/{id}",
-                    get(roles::get_one)
-                        .patch(roles::update)
-                        .delete(roles::remove),
+                .add(Endpoint::get("/api/users", manage), users::list)
+                .add(Endpoint::post("/api/users", manage).live(), users::create)
+                .add(Endpoint::get("/api/users/{id}", manage), users::get_one)
+                .add(
+                    Endpoint::patch("/api/users/{id}", manage).live(),
+                    users::update,
                 )
-                .route("/api/roles/{id}/permissions", post(roles::assign))
-                .route("/api/users", get(roles::users))
-                .route("/api/users/{id}", get(roles::user).patch(roles::membership))
-                .route("/api/permissions", get(roles::permissions))
+                .add(
+                    Endpoint::delete("/api/users/{id}", manage).live(),
+                    users::remove,
+                );
+            let manage = Access::Permission("manage_roles");
+            routes = routes
+                .add(Endpoint::get("/api/roles", manage), roles::list)
+                .add(Endpoint::post("/api/roles", manage).live(), roles::create)
+                .add(Endpoint::get("/api/roles/{id}", manage), roles::get_one)
+                .add(
+                    Endpoint::patch("/api/roles/{id}", manage).live(),
+                    roles::update,
+                )
+                .add(
+                    Endpoint::delete("/api/roles/{id}", manage).live(),
+                    roles::remove,
+                )
+                .add(
+                    Endpoint::post("/api/roles/{id}/permissions", manage).live(),
+                    roles::assign,
+                );
+            let manage = Access::Permission("manage_permissions");
+            routes = routes
+                .add(
+                    Endpoint::get("/api/permissions", manage),
+                    roles::permissions,
+                )
+                .add(
+                    Endpoint::post("/api/permissions", manage).live(),
+                    roles::create_permission,
+                )
+                .add(
+                    Endpoint::get("/api/permissions/{id}", manage),
+                    roles::permission,
+                )
+                .add(
+                    Endpoint::patch("/api/permissions/{id}", manage).live(),
+                    roles::rename_permission,
+                )
+                .add(
+                    Endpoint::delete("/api/permissions/{id}", manage).live(),
+                    roles::remove_permission,
+                );
         }
         // @feature:rbac:end
         // @feature:notifications:start
         if enabled("notifications") {
+            let send = Access::Permission("manage_notifications");
             routes = routes
-                .route(
-                    "/api/notifications",
-                    get(messages::list).post(messages::create),
+                .add(
+                    Endpoint::get("/api/notifications", Access::User),
+                    messages::list,
                 )
-                .route("/api/notifications/stream", get(messages::stream))
-                .route(
-                    "/api/notifications/{id}/read",
-                    axum::routing::patch(messages::read),
+                .add(Endpoint::post("/api/notifications", send), messages::create)
+                .add(
+                    Endpoint::get("/api/notifications/stream", Access::User),
+                    messages::stream,
                 )
+                .add(
+                    Endpoint::patch("/api/notifications/{id}/read", Access::User),
+                    messages::read,
+                );
         }
         // @feature:notifications:end
         // @feature:uploads:start
         if enabled("uploads") {
+            let access = Access::User;
+            // @feature:rbac:start
+            let access = if enabled("rbac") {
+                Access::Permission("manage_uploads")
+            } else {
+                access
+            };
+            // @feature:rbac:end
+            // The extra room is for the multipart headers.
+            let limit = axum::extract::DefaultBodyLimit::max(upload_limit + 65_536);
             routes = routes
-                .route(
-                    "/api/upload",
-                    post(files::upload).layer(axum::extract::DefaultBodyLimit::max(1_100_000)),
+                .add(
+                    Endpoint::post("/api/upload", access),
+                    axum::handler::Handler::layer(files::upload, limit),
                 )
-                .route("/api/upload/{id}", get(files::metadata))
+                .add(Endpoint::get("/api/upload/{id}", access), files::metadata);
         }
         // @feature:uploads:end
-        routes.with_state(self)
+        routes.finish()
     }
     pub async fn seed(store: &Store) -> std::result::Result<(), &'static str> {
         if !enabled("auth") {

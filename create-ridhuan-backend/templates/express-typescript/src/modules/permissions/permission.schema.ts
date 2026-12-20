@@ -2,13 +2,13 @@ import { z } from "zod";
 
 export const createPermissionSchema = z
   .object({
-    name: z.string().min(1).max(128),
+    name: z.string().trim().min(1).max(128),
   })
   .strict();
 
 export const updatePermissionSchema = z
   .object({
-    name: z.string().min(1).max(128).optional(),
+    name: z.string().trim().min(1).max(128).optional(),
   })
   .strict();
 

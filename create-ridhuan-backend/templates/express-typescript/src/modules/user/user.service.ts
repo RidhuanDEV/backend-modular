@@ -2,6 +2,7 @@ import { UserRepository } from "./user.repository.js";
 import { prisma } from "../../config/prisma.js";
 // @feature:redis:start
 import { cacheService } from "../../core/cache/cache.service.js";
+import { userAccess } from "../../core/cache/access-cache.js";
 import {
   userCacheSchema,
   userListCacheSchema,
@@ -177,6 +178,7 @@ export class UserService {
     });
 
     // @feature:redis:start
+    await userAccess.clear(id);
     await cacheService.del(`${CACHE_PREFIX}:${id}`);
     await cacheService.invalidatePattern(`${CACHE_PREFIX}:list:*`);
     // @feature:redis:end
@@ -223,6 +225,7 @@ export class UserService {
     });
 
     // @feature:redis:start
+    await userAccess.clear(id);
     await cacheService.del(`${CACHE_PREFIX}:${id}`);
     await cacheService.invalidatePattern(`${CACHE_PREFIX}:list:*`);
     // @feature:redis:end

@@ -87,6 +87,11 @@ class Policy:
     cache: CacheMode = "off"
     authenticated: bool = True
     permission: str | None = None
+    # @feature:auth:start
+    # Check the user and permissions in the database on every call instead of the access
+    # cache. Set it on sensitive actions such as access changes, payments or refunds.
+    live: bool = False
+    # @feature:auth:end
 
     @property
     def audit_capability(self) -> Literal["mutation", "none"]:
@@ -238,6 +243,7 @@ _policies = [
         # @feature:rbac:start
         permission="manage_users",
         # @feature:rbac:end
+        live=True,
     ),
     Policy(
         EndpointId.USER_UPDATE,
@@ -250,6 +256,7 @@ _policies = [
         # @feature:rbac:start
         permission="manage_users",
         # @feature:rbac:end
+        live=True,
     ),
     Policy(
         EndpointId.USER_DELETE,
@@ -263,6 +270,7 @@ _policies = [
         # @feature:rbac:start
         permission="manage_users",
         # @feature:rbac:end
+        live=True,
     ),
     # @feature:auth:end
     # @feature:rbac:start
@@ -286,6 +294,7 @@ _policies = [
         audit="required",
         # @feature:audit:end
         permission="manage_roles",
+        live=True,
     ),
     Policy(
         EndpointId.ROLE_UPDATE,
@@ -296,6 +305,7 @@ _policies = [
         audit="required",
         # @feature:audit:end
         permission="manage_roles",
+        live=True,
     ),
     Policy(
         EndpointId.ROLE_DELETE,
@@ -307,6 +317,7 @@ _policies = [
         audit="required",
         # @feature:audit:end
         permission="manage_roles",
+        live=True,
     ),
     Policy(
         EndpointId.ROLE_GRANTS,
@@ -317,6 +328,7 @@ _policies = [
         audit="required",
         # @feature:audit:end
         permission="manage_roles",
+        live=True,
     ),
     Policy(
         EndpointId.PERMISSION_LIST,
@@ -342,6 +354,7 @@ _policies = [
         audit="required",
         # @feature:audit:end
         permission="manage_permissions",
+        live=True,
     ),
     Policy(
         EndpointId.PERMISSION_UPDATE,
@@ -352,6 +365,7 @@ _policies = [
         audit="required",
         # @feature:audit:end
         permission="manage_permissions",
+        live=True,
     ),
     Policy(
         EndpointId.PERMISSION_DELETE,
@@ -363,6 +377,7 @@ _policies = [
         audit="required",
         # @feature:audit:end
         permission="manage_permissions",
+        live=True,
     ),
     # @feature:rbac:end
     # @feature:uploads:start

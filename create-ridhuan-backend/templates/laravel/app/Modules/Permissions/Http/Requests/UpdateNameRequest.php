@@ -12,7 +12,9 @@ final class UpdateNameRequest extends BackendRequest
     /** @return array<string, list<string>> */
     public function rules(): array
     {
-        return ['name' => ['sometimes', 'string', 'min:1', 'max:128']];
+        return [
+            'name' => ['sometimes', 'filled', 'string', 'min:1', 'max:128'],
+        ];
     }
 
     public function nameValue(): ?string

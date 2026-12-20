@@ -1,9 +1,15 @@
-import { IsOptional, IsString, MaxLength, MinLength } from "class-validator";
+import { IsString, MaxLength, MinLength } from "class-validator";
+import { IsOmittable, Trim } from "../../../common/dto/input";
 export class CreatePermissionDto {
-  @IsString() @MinLength(1) @MaxLength(128) name!: string;
+  @Trim() @IsString() @MinLength(1) @MaxLength(128) name!: string;
 }
 export class UpdatePermissionDto {
-  @IsOptional() @IsString() @MinLength(1) @MaxLength(128) name?: string;
+  @IsOmittable()
+  @Trim()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(128)
+  name?: string;
 }
 export class PermissionResponseDto {
   id!: string;

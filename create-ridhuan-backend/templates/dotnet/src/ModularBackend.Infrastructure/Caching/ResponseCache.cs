@@ -20,6 +20,8 @@ public sealed class RedisConnection(IOptions<RedisOptions> options) : IDisposabl
         config.ConnectTimeout = 1000;
         config.AsyncTimeout = 1000;
         config.ConnectRetry = 0;
+        // Without Redis, commands must fail at once instead of waiting in a queue.
+        config.BacklogPolicy = BacklogPolicy.FailFast;
         return ConnectionMultiplexer.Connect(config);
     });
     public IDatabase Database => connection.Value.GetDatabase();
@@ -38,6 +40,8 @@ public sealed class ResponseCache(
     ILogger<ResponseCache> logger
 )
 {
+    private static readonly TimeSpan Limit = TimeSpan.FromMilliseconds(500);
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow,
@@ -68,7 +72,7 @@ public sealed class ResponseCache(
                 .Select(x => x.Version)
                 .SingleAsync(ct);
             cacheKey = options.Value.Prefix + ":" + generation + ":" + key;
-            var raw = await redis.Database.StringGetAsync(cacheKey).WaitAsync(ct);
+            var raw = await redis.Database.StringGetAsync(cacheKey).WaitAsync(Limit, ct);
             if (!raw.IsNull)
             {
                 var result = JsonSerializer.Deserialize<T>(raw.ToString(), Json);
@@ -77,12 +81,7 @@ public sealed class ResponseCache(
             }
         }
         catch (Exception ex)
-            when (ex
-                    is RedisException
-                        or RedisTimeoutException
-                        or JsonException
-                        or ArgumentException
-            )
+            when (ex is RedisException or TimeoutException or JsonException or ArgumentException)
         {
             logger.LogDebug("Cache read miss: {ErrorType}", ex.GetType().Name);
         }
@@ -96,9 +95,9 @@ public sealed class ResponseCache(
                         JsonSerializer.Serialize(fresh, Json),
                         TimeSpan.FromSeconds(options.Value.TtlSeconds)
                     )
-                    .WaitAsync(ct);
+                    .WaitAsync(Limit, ct);
             }
-            catch (Exception ex) when (ex is RedisException or RedisTimeoutException)
+            catch (Exception ex) when (ex is RedisException or TimeoutException)
             {
                 logger.LogDebug("Cache write unavailable");
             }

@@ -2,7 +2,7 @@ import { z } from "zod";
 
 // Emails are compared case-insensitively; normalize before validation and storage.
 export const emailField = (message = "Invalid email address") =>
-  z.string().trim().toLowerCase().email(message);
+  z.string().trim().toLowerCase().max(255).email(message);
 
 // bcrypt ignores bytes after 72, so longer passwords would silently collide.
 export const newPasswordField = () =>

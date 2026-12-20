@@ -82,6 +82,9 @@ type Server struct {
 	// @feature:redis:start
 	Cache *cache.Cache
 	// @feature:redis:end
+	// @feature:redis && auth:start
+	access accessCache
+	// @feature:redis && auth:end
 	Limiter    *ratelimit.Limiter
 	Policies   map[EndpointID]Endpoint
 	Router     chi.Router
@@ -161,6 +164,9 @@ func NewServer(
 		registered: map[EndpointID]struct{}{},
 		Logger:     logger,
 	}
+	// @feature:redis && auth:start
+	s.access = s.newAccessCache()
+	// @feature:redis && auth:end
 	// @feature:notifications:start
 	s.Notifications = &notification.Service{
 		Pool: pool,

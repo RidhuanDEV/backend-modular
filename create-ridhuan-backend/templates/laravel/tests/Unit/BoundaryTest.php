@@ -305,8 +305,10 @@ final class BoundaryTest extends TestCase
             'database.connections.mysql.database' => 'backend',
             'database.connections.mysql.username' => 'backend',
             'cache.stores.redis' => ['driver' => 'array'],
+            'cache.stores.access' => ['driver' => 'array'],
         ]);
         Cache::purge('redis');
+        Cache::purge('access');
 
         $actor = new User();
         $actor->id = Str::uuid()->toString();
@@ -315,6 +317,16 @@ final class BoundaryTest extends TestCase
         $actor->role_id = Str::uuid()->toString();
         // @feature:rbac:end
         $bearer = app(JwtService::class)->sign($actor);
+        Cache::store('access')->put("access:v1:user:value:{$actor->id}", [
+            'marker' => '',
+            'value' => [
+                'id' => $actor->id,
+                // @feature:rbac:start
+                'role_id' => $actor->role_id,
+                // @feature:rbac:end
+                'email' => $actor->email,
+            ],
+        ]);
 
         Auth::viaRequest('backend-jwt', static fn(): User => $actor);
         Gate::define('backend.permission', static fn(): bool => true);
@@ -469,6 +481,46 @@ final class BoundaryTest extends TestCase
         );
         // @feature:auth:end
     }
+
+    // @feature:notifications:start
+    public function test_the_development_server_keeps_a_worker_free(): void
+    {
+        config([
+            'backend.sse.connections' => '4',
+            'backend.sse.perUser' => '2',
+        ]);
+        $before = getenv('PHP_CLI_SERVER_WORKERS');
+        $refused = static function (StreamSlots $slots): bool {
+            try {
+                $slots->release($slots->acquire());
+
+                return false;
+            } catch (ApiException $error) {
+                self::assertSame(503, $error->status);
+
+                return true;
+            }
+        };
+        try {
+            putenv('PHP_CLI_SERVER_WORKERS');
+            self::assertTrue($refused(new StreamSlots('cli-server', 'Linux')));
+            self::assertFalse($refused(new StreamSlots('fpm-fcgi', 'Linux')));
+            putenv('PHP_CLI_SERVER_WORKERS=2');
+            $slots = new StreamSlots('cli-server', 'Linux');
+            self::assertTrue(
+                $refused(new StreamSlots('cli-server', 'Windows')),
+            );
+            $lease = $slots->acquire();
+            self::assertTrue($refused($slots));
+            $slots->release($lease);
+        } finally {
+            putenv(
+                'PHP_CLI_SERVER_WORKERS' .
+                    ($before === false ? '' : '=' . $before),
+            );
+        }
+    }
+    // @feature:notifications:end
 
     public function test_stream_slots_enforces_per_user_cap_and_redaction_processor_masks_secrets(): void
     {

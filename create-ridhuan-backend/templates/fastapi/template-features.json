@@ -8,7 +8,8 @@
         "src/app/modules/users/**",
         "src/app/core/security.py",
         "src/app/core/inputs.py",
-        "tests/unit/test_session.py"
+        "tests/unit/test_session.py",
+        "tests/integration/test_access_cache.py"
       ],
       "migrations": {},
       "dependencies": [
@@ -33,7 +34,8 @@
       ],
       "files": [
         "src/app/modules/roles/**",
-        "src/app/modules/permissions/**"
+        "src/app/modules/permissions/**",
+        "tests/integration/test_access_cache.py"
       ],
       "migrations": {},
       "dependencies": [],
@@ -60,7 +62,8 @@
       "requires": [],
       "files": [
         "src/app/platform/redis.py",
-        "src/app/platform/cache/**"
+        "src/app/platform/cache/**",
+        "tests/integration/test_access_cache.py"
       ],
       "migrations": {},
       "dependencies": [
@@ -71,6 +74,7 @@
       "envKeys": [
         "REDIS_*",
         "CACHE_ENABLED",
+        "ACCESS_CACHE_TTL_SECONDS",
         "RATE_LIMIT_STORE"
       ],
       "composeServices": [
@@ -110,7 +114,8 @@
       ],
       "files": [
         "src/app/modules/notifications/**",
-        "src/app/platform/jobs/models.py"
+        "src/app/platform/jobs/models.py",
+        "tests/unit/test_notification_stream.py"
       ],
       "migrations": {},
       "dependencies": [],

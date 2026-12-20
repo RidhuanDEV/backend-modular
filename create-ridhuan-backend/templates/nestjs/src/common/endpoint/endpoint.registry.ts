@@ -15,6 +15,7 @@ import {
 import {
   AuthResponseDto,
   AuthUserResponseDto,
+  CurrentUserResponseDto,
 } from "../../modules/auth/dto/auth.dto";
 // @feature:auth:end
 // @feature:rbac:start
@@ -63,6 +64,13 @@ export interface EndpointDefinition {
   cache: CacheMode;
   rateLimit: RateGroup;
   status: number;
+  // @feature:auth:start
+  /**
+   * Check the user and permissions in the database on every call instead of the
+   * access cache. Wrap sensitive actions such as access changes, payments or refunds.
+   */
+  live?: true;
+  // @feature:auth:end
 }
 
 const definition = (
@@ -93,6 +101,13 @@ const definition = (
   ...(permission ? { permission } : {}),
   // @feature:rbac:end
 });
+
+// @feature:auth:start
+const live = (endpoint: EndpointDefinition): EndpointDefinition => ({
+  ...endpoint,
+  live: true,
+});
+// @feature:auth:end
 
 export const endpointRegistry = {
   "health.get": definition(
@@ -251,47 +266,53 @@ export const endpointRegistry = {
     "manage_users",
     // @feature:rbac:end
   ),
-  "user.create": definition(
-    "POST",
-    "/api/users",
-    "user",
-    "Create user",
-    false,
-    "required",
-    "off",
-    "internal",
-    201,
-    // @feature:rbac:start
-    "manage_users",
-    // @feature:rbac:end
+  "user.create": live(
+    definition(
+      "POST",
+      "/api/users",
+      "user",
+      "Create user",
+      false,
+      "required",
+      "off",
+      "internal",
+      201,
+      // @feature:rbac:start
+      "manage_users",
+      // @feature:rbac:end
+    ),
   ),
-  "user.update": definition(
-    "PATCH",
-    "/api/users/{id}",
-    "user",
-    "Update user",
-    false,
-    "required",
-    "off",
-    "internal",
-    200,
-    // @feature:rbac:start
-    "manage_users",
-    // @feature:rbac:end
+  "user.update": live(
+    definition(
+      "PATCH",
+      "/api/users/{id}",
+      "user",
+      "Update user",
+      false,
+      "required",
+      "off",
+      "internal",
+      200,
+      // @feature:rbac:start
+      "manage_users",
+      // @feature:rbac:end
+    ),
   ),
-  "user.delete": definition(
-    "DELETE",
-    "/api/users/{id}",
-    "user",
-    "Delete user",
-    false,
-    "required",
-    "off",
-    "internal",
-    204,
-    // @feature:rbac:start
-    "manage_users",
-    // @feature:rbac:end
+  "user.delete": live(
+    definition(
+      "DELETE",
+      "/api/users/{id}",
+      "user",
+      "Delete user",
+      false,
+      "required",
+      "off",
+      "internal",
+      204,
+      // @feature:rbac:start
+      "manage_users",
+      // @feature:rbac:end
+    ),
   ),
   // @feature:auth:end
   // @feature:rbac:start
@@ -319,53 +340,61 @@ export const endpointRegistry = {
     200,
     "manage_roles",
   ),
-  "role.create": definition(
-    "POST",
-    "/api/roles",
-    "roles",
-    "Create role",
-    false,
-    "required",
-    "off",
-    "internal",
-    201,
-    "manage_roles",
+  "role.create": live(
+    definition(
+      "POST",
+      "/api/roles",
+      "roles",
+      "Create role",
+      false,
+      "required",
+      "off",
+      "internal",
+      201,
+      "manage_roles",
+    ),
   ),
-  "role.update": definition(
-    "PATCH",
-    "/api/roles/{id}",
-    "roles",
-    "Update role",
-    false,
-    "required",
-    "off",
-    "internal",
-    200,
-    "manage_roles",
+  "role.update": live(
+    definition(
+      "PATCH",
+      "/api/roles/{id}",
+      "roles",
+      "Update role",
+      false,
+      "required",
+      "off",
+      "internal",
+      200,
+      "manage_roles",
+    ),
   ),
-  "role.delete": definition(
-    "DELETE",
-    "/api/roles/{id}",
-    "roles",
-    "Delete role",
-    false,
-    "required",
-    "off",
-    "internal",
-    204,
-    "manage_roles",
+  "role.delete": live(
+    definition(
+      "DELETE",
+      "/api/roles/{id}",
+      "roles",
+      "Delete role",
+      false,
+      "required",
+      "off",
+      "internal",
+      204,
+      "manage_roles",
+    ),
   ),
-  "role.assignPermissions": definition(
-    "POST",
-    "/api/roles/{id}/permissions",
-    "roles",
-    "Assign permissions",
-    false,
-    "required",
-    "off",
-    "internal",
-    200,
-    "manage_roles",
+  "role.assignPermissions": live(
+    definition(
+      "POST",
+      "/api/roles/{id}/permissions",
+      "roles",
+      "Assign permissions",
+      false,
+      "required",
+      "off",
+      "internal",
+      200,
+      "manage_roles",
+    ),
   ),
   "permission.list": definition(
     "GET",
@@ -391,41 +420,47 @@ export const endpointRegistry = {
     200,
     "manage_permissions",
   ),
-  "permission.create": definition(
-    "POST",
-    "/api/permissions",
-    "permissions",
-    "Create permission",
-    false,
-    "required",
-    "off",
-    "internal",
-    201,
-    "manage_permissions",
+  "permission.create": live(
+    definition(
+      "POST",
+      "/api/permissions",
+      "permissions",
+      "Create permission",
+      false,
+      "required",
+      "off",
+      "internal",
+      201,
+      "manage_permissions",
+    ),
   ),
-  "permission.update": definition(
-    "PATCH",
-    "/api/permissions/{id}",
-    "permissions",
-    "Update permission",
-    false,
-    "required",
-    "off",
-    "internal",
-    200,
-    "manage_permissions",
+  "permission.update": live(
+    definition(
+      "PATCH",
+      "/api/permissions/{id}",
+      "permissions",
+      "Update permission",
+      false,
+      "required",
+      "off",
+      "internal",
+      200,
+      "manage_permissions",
+    ),
   ),
-  "permission.delete": definition(
-    "DELETE",
-    "/api/permissions/{id}",
-    "permissions",
-    "Delete permission",
-    false,
-    "required",
-    "off",
-    "internal",
-    204,
-    "manage_permissions",
+  "permission.delete": live(
+    definition(
+      "DELETE",
+      "/api/permissions/{id}",
+      "permissions",
+      "Delete permission",
+      false,
+      "required",
+      "off",
+      "internal",
+      204,
+      "manage_permissions",
+    ),
   ),
   // @feature:rbac:end
   // @feature:uploads:start
@@ -518,7 +553,7 @@ const responseTypes: Partial<
   "auth.register": { type: AuthUserResponseDto },
   "auth.login": { type: AuthResponseDto },
   "auth.refresh": { type: AuthResponseDto },
-  "auth.me": { type: AuthUserResponseDto },
+  "auth.me": { type: CurrentUserResponseDto },
   "user.list": { type: UserResponseDto, list: true },
   "user.get": { type: UserResponseDto },
   "user.create": { type: UserResponseDto },

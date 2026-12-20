@@ -82,7 +82,7 @@
       "dependencies": ["ioredis"],
       "devDependencies": [],
       "scripts": ["test:redis"],
-      "envKeys": ["REDIS_*", "CACHE_ENABLED", "RATE_LIMIT_STORE"],
+      "envKeys": ["REDIS_*", "CACHE_ENABLED", "ACCESS_CACHE_TTL_SECONDS", "RATE_LIMIT_STORE"],
       "composeServices": ["redis"]
     },
     "uploads": {

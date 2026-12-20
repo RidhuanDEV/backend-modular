@@ -13,7 +13,15 @@ final class RefreshRequest extends BackendRequest
     public function rules(): array
     {
         // Optional so cookie mode can read the httpOnly cookie instead; the controller enforces presence.
-        return ['refreshToken' => ['sometimes', 'string', 'min:1', 'max:512']];
+        return [
+            'refreshToken' => [
+                'sometimes',
+                'filled',
+                'string',
+                'min:1',
+                'max:512',
+            ],
+        ];
     }
 
     public function token(): ?string

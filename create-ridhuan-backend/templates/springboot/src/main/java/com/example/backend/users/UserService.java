@@ -29,6 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class UserService {
+  private static final Set<String> SORT_FIELDS = Set.of("email", "createdAt", "updatedAt");
+
   private final UserRepository repository;
   // @feature:rbac:start
   private final RoleService roles;
@@ -84,8 +86,10 @@ public class UserService {
     if (q.page() < 1
         || q.limit() < 1
         || q.limit() > 100
-        || !Set.of("asc", "desc").contains(q.orderBy()))
-      throw new ApiException(400, "Invalid pagination");
+        || q.page() > Integer.MAX_VALUE / q.limit() // the row offset must fit an int
+        || !Set.of("asc", "desc").contains(q.orderBy())
+        || !SORT_FIELDS.contains(q.sortBy())
+        || q.search().length() > 255) throw new ApiException(400, "Invalid list query");
     Set<String> allowedFields = new HashSet<>(Set.of("id", "email"));
     // @feature:rbac:start
     allowedFields.add("roleId");
@@ -101,10 +105,8 @@ public class UserService {
             : null;
     if (cached != null) return cached;
     // @feature:redis:end
-    String sort =
-        Set.of("email", "createdAt", "updatedAt").contains(q.sortBy()) ? q.sortBy() : "createdAt";
     Sort ordering =
-        Sort.by(q.orderBy().equals("asc") ? Sort.Direction.ASC : Sort.Direction.DESC, sort)
+        Sort.by(q.orderBy().equals("asc") ? Sort.Direction.ASC : Sort.Direction.DESC, q.sortBy())
             .and(Sort.by("id"));
     Specification<UserEntity> specification =
         (root, query, builder) ->
@@ -238,6 +240,7 @@ public class UserService {
     // @feature:audit:end
     // @feature:redis:start
     cache.invalidate();
+    access.userChanged(id);
     // @feature:redis:end
     return dto(e);
   }
@@ -263,6 +266,7 @@ public class UserService {
     // @feature:audit:end
     // @feature:redis:start
     cache.invalidate();
+    access.userChanged(id);
     // @feature:redis:end
   }
 

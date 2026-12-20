@@ -80,6 +80,30 @@ func documentRefreshCookie(op *huma.Operation, id EndpointID) {
 
 // @feature:auth:end
 
+// checkQuery refuses parameters that the endpoint does not declare, and empty
+// values for typed ones, which huma reads as missing.
+func checkQuery(ctx huma.Context, r *http.Request) error {
+	if r.URL.RawQuery == "" || !strings.HasPrefix(r.URL.Path, "/api/") {
+		return nil
+	}
+	declared := map[string]string{}
+	for _, parameter := range ctx.Operation().Parameters {
+		if parameter.In == "query" {
+			declared[parameter.Name] = parameter.Schema.Type
+		}
+	}
+	for name, values := range r.URL.Query() {
+		kind, known := declared[name]
+		if !known {
+			return badRequest("Unknown query parameter: " + name)
+		}
+		if len(values) != 1 || (kind != huma.TypeString && values[0] == "") {
+			return badRequest("Invalid query parameter: " + name)
+		}
+	}
+	return nil
+}
+
 func (s *Server) enforce(ep Endpoint) func(huma.Context, func(huma.Context)) {
 	return func(ctx huma.Context, next func(huma.Context)) {
 		// @feature:otel:start
@@ -125,12 +149,12 @@ func (s *Server) enforce(ep Endpoint) func(huma.Context, func(huma.Context)) {
 		// @feature:auth:start
 		if claims != nil {
 			var err error
-			actor, err = s.Auth.LoadActor(ctx.Context(), claims)
+			actor, err = s.loadActor(ctx.Context(), ep, claims)
 			if err != nil {
 				writeError(w, err)
 				return
 			}
-			if err = s.Auth.Authorize(ctx.Context(), actor, ep.Permission); err != nil {
+			if err = s.authorize(ctx.Context(), ep, actor); err != nil {
 				writeError(w, err)
 				return
 			}
@@ -145,6 +169,10 @@ func (s *Server) enforce(ep Endpoint) func(huma.Context, func(huma.Context)) {
 				writeError(w, badRequest("Content-Type must be application/json"))
 				return
 			}
+		}
+		if err := checkQuery(ctx, r); err != nil {
+			writeError(w, err)
+			return
 		}
 		ctx = huma.WithValue(ctx, actorKey{}, actor)
 		ctx = huma.WithValue(ctx, requestKey{}, r)
@@ -194,6 +222,9 @@ func register[I, T any](s *Server, id EndpointID, handler func(context.Context, 
 			return nil, apiError(err)
 		}
 		// @feature:redis:start
+		// @feature:auth:start
+		s.clearAccess(ctx, ep, r)
+		// @feature:auth:end
 		if ep.Method != http.MethodGet {
 			if err = s.Cache.Invalidate(ctx); err != nil {
 				s.Logger.Warn("cache invalidation failed", "error", err)

@@ -1,144 +1,117 @@
 use super::*;
-use axum::extract::{Path, Query};
-use serde::Deserialize;
-
+use axum::extract::Path;
 use identity::{ADMIN, MEMBER};
-const LIST: &str = "00000000-0000-4000-8000-000000000003";
-const SEND: &str = "00000000-0000-4000-8000-000000000004";
+use serde::Deserialize;
+use std::collections::HashSet;
 
-fn grants() -> Vec<(&'static str, &'static str)> {
-    let mut entries = vec![(LIST, "roles.read")];
-    if enabled("notifications") {
-        entries.push((SEND, "notifications.send"))
-    }
-    entries
+const SYSTEM_ROLE: Failure = Failure(
+    StatusCode::FORBIDDEN,
+    "The admin and user roles cannot be created, renamed or deleted",
+);
+const SYSTEM_PERMISSION: Failure = Failure(
+    StatusCode::FORBIDDEN,
+    "Built-in permissions cannot be renamed or deleted",
+);
+const NO_PERMISSION: Failure = Failure(StatusCode::NOT_FOUND, "Permission not found");
+
+/// Permission names of a role, straight from the database.
+pub(super) async fn names(app: &App, role: &str) -> Result<Vec<String>> {
+    Ok(database!(app.store, pool, q, {
+        sqlx::query_scalar(q!(
+            "SELECT p.name FROM role_permissions g JOIN permissions p ON p.id=g.permission_id WHERE g.role_id=$1 ORDER BY p.name",
+            "SELECT p.name FROM role_permissions g JOIN permissions p ON p.id=g.permission_id WHERE g.role_id=? ORDER BY p.name"
+        ))
+        .bind(role)
+        .fetch_all(pool)
+        .await?
+    }))
 }
-// The administrator role holds every grant without stored rows.
-fn granted(role: &str, ids: &[String]) -> Vec<(&'static str, &'static str)> {
-    grants()
-        .into_iter()
-        .filter(|(key, _)| role == ADMIN || ids.iter().any(|id| id == key))
-        .collect()
+pub(super) async fn allowed(app: &App, user: &User, permission: &str, live: bool) -> Result<bool> {
+    let role = &user.role_id;
+    let granted = access::cached(
+        app,
+        &format!("role:{role}"),
+        &[access::ROLES],
+        live,
+        names(app, role),
+    )
+    .await?;
+    Ok(granted.iter().any(|name| name == permission))
 }
-pub(super) async fn allowed(app: &App, user: &identity::User, permission: &str) -> Result<()> {
-    if user.role == "admin" {
-        return Ok(());
+/// Call after the commit of every change to roles, permissions or grants.
+async fn changed(app: &App) {
+    let _ = app;
+    // @feature:redis:start
+    if let Some(cache) = &app.cache {
+        cache.clear(access::ROLES).await;
     }
-    if !enabled("rbac") {
-        return Err(DENIED);
-    }
-    let id = grants()
-        .into_iter()
-        .find(|(_, name)| *name == permission)
-        .ok_or(DENIED)?
-        .0;
-    database!(app.store, pool, q, {
-        sqlx::query_scalar::<_,String>(q!(
- "SELECT p.permission_id FROM role_permissions p JOIN app_users u ON u.role_id=p.role_id WHERE u.id=$1 AND u.active AND p.permission_id=$2",
- "SELECT p.permission_id FROM role_permissions p JOIN app_users u ON u.role_id=p.role_id WHERE u.id=? AND u.active AND p.permission_id=?"
- )).bind(&user.id).bind(id).fetch_optional(pool).await?.ok_or(DENIED)?;
-    });
-    Ok(())
-}
-async fn admin(app: &App, h: &HeaderMap) -> Result<String> {
-    let user = principal(app, h).await?;
-    if user.role != "admin" {
-        return Err(DENIED);
-    }
-    Ok(user.id)
-}
-fn key(id: &str) -> Result<()> {
-    if Uuid::parse_str(id).is_ok_and(|uuid| uuid.to_string() == id) {
-        Ok(())
-    } else {
-        Err(BAD)
-    }
-}
-fn mutable(id: &str) -> Result<()> {
-    key(id)?;
-    if id == ADMIN || id == MEMBER {
-        return Err(DENIED);
-    }
-    Ok(())
+    // @feature:redis:end
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct Role {
+pub(super) struct Name {
     name: String,
 }
-impl Role {
-    fn checked(&self) -> Result<String> {
-        let name = self.name.trim().to_ascii_lowercase();
-        if name.is_empty()
-            || name.len() > 64
-            || !name
-                .bytes()
-                .all(|c| c.is_ascii_alphanumeric() || b"-_ ".contains(&c))
-            || matches!(name.as_str(), "admin" | "user")
-        {
-            return Err(BAD);
-        }
-        Ok(name)
+fn role_name(input: &Name) -> Result<String> {
+    let name = text(&input.name, 64)?;
+    if matches!(name.as_str(), "admin" | "user") {
+        return Err(SYSTEM_ROLE);
     }
+    Ok(name)
+}
+fn custom(role: &str) -> Result<()> {
+    if role == ADMIN || role == MEMBER {
+        return Err(SYSTEM_ROLE);
+    }
+    Ok(())
 }
 
-pub(super) async fn permissions(State(app): State<App>, h: HeaderMap) -> Result<Json<Value>> {
-    admin(&app, &h).await?;
-    Ok(data(json!(
-        grants()
-            .into_iter()
-            .map(|(id, name)| json!({"id":id,"name":name}))
-            .collect::<Vec<_>>()
-    )))
+type RoleRow = (String, String, Option<String>, Option<String>);
+macro_rules! role_rows {
+    ($executor:expr,$q:ident,$filter:expr) => {
+        sqlx::query_as::<_, RoleRow>($q!(
+            "SELECT r.id,r.name,p.id,p.name FROM roles r LEFT JOIN role_permissions g ON g.role_id=r.id LEFT JOIN permissions p ON p.id=g.permission_id WHERE ($1='' OR r.id=$2) ORDER BY r.name,r.id,p.name",
+            "SELECT r.id,r.name,p.id,p.name FROM roles r LEFT JOIN role_permissions g ON g.role_id=r.id LEFT JOIN permissions p ON p.id=g.permission_id WHERE (?='' OR r.id=?) ORDER BY r.name,r.id,p.name"
+        ))
+        .bind($filter)
+        .bind($filter)
+        .fetch_all($executor)
+        .await?
+    };
 }
-
-async fn read(app: &App, filter: &str) -> Result<Vec<Value>> {
-    let rows = database!(app.store, pool, q, {
-        sqlx::query_as::<_,(String,String,Option<String>)>(q!(
- "SELECT r.id,r.name,p.permission_id FROM (SELECT id,name FROM roles WHERE ($1='' OR id=$2) ORDER BY name LIMIT 100) r LEFT JOIN role_permissions p ON r.id=p.role_id ORDER BY r.name,p.permission_id",
- "SELECT r.id,r.name,p.permission_id FROM (SELECT id,name FROM roles WHERE (?='' OR id=?) ORDER BY name LIMIT 100) r LEFT JOIN role_permissions p ON r.id=p.role_id ORDER BY r.name,p.permission_id"
- )).bind(filter).bind(filter)
- .fetch_all(pool).await?
-    });
-    let mut result = std::collections::BTreeMap::new();
-    for (id, name, permission) in rows {
-        let item = result.entry(name).or_insert_with(|| (id, Vec::new()));
-        if let Some(key) = permission {
-            item.1.push(key)
+/// Rows of one role are adjacent.
+fn roles(rows: Vec<RoleRow>) -> Vec<Value> {
+    let mut roles: Vec<(String, String, Vec<Value>)> = Vec::new();
+    for (id, name, permission, label) in rows {
+        if roles.last().is_none_or(|(last, ..)| *last != id) {
+            roles.push((id, name, Vec::new()));
+        }
+        if let (Some(permission), Some((.., grants))) = (permission, roles.last_mut()) {
+            grants.push(json!({"permission":{"id":permission,"name":label}}));
         }
     }
-    Ok(result
+    roles
         .into_iter()
-        .map(|(name, (id, ids))| {
-            let permissions = granted(&id, &ids)
-                .into_iter()
-                .map(|(_, label)| label)
-                .collect::<Vec<_>>();
-            json!({"id":id,"name":name,"permissions":permissions})
-        })
-        .collect())
+        .map(|(id, name, grants)| json!({"id":id,"name":name,"permissions":grants}))
+        .collect()
 }
-pub(super) async fn list(State(app): State<App>, h: HeaderMap) -> Result<Json<Value>> {
-    allowed(&app, &principal(&app, &h).await?, "roles.read").await?;
-    Ok(data(Value::Array(read(&app, "").await?)))
+pub(super) async fn list(State(app): State<App>) -> Result<Json<Value>> {
+    let rows = database!(app.store, pool, q, { role_rows!(pool, q, "") });
+    Ok(data(Value::Array(roles(rows))))
 }
-pub(super) async fn get_one(
-    State(app): State<App>,
-    h: HeaderMap,
-    Path(id): Path<String>,
-) -> Result<Json<Value>> {
-    allowed(&app, &principal(&app, &h).await?, "roles.read").await?;
-    key(&id)?;
-    Ok(data(read(&app, &id).await?.pop().ok_or(MISSING)?))
+pub(super) async fn get_one(State(app): State<App>, Path(id): Path<String>) -> Result<Json<Value>> {
+    let id = uuid(&id)?;
+    let rows = database!(app.store, pool, q, { role_rows!(pool, q, &id) });
+    Ok(data(roles(rows).pop().ok_or(MISSING)?))
 }
+
 pub(super) async fn create(
     State(app): State<App>,
-    h: HeaderMap,
-    Json(role): Json<Role>,
+    actor: User,
+    Json(input): Json<Name>,
 ) -> Result<impl IntoResponse> {
-    let actor = admin(&app, &h).await?;
-    let name = role.checked()?;
+    let name = role_name(&input)?;
     let key = id();
     database!(app.store, pool, q, {
         let mut tx = pool.begin().await?;
@@ -150,102 +123,124 @@ pub(super) async fn create(
         .bind(&name)
         .execute(&mut *tx)
         .await?;
-        audit!(tx, q, actor, "role.created");
+        audit!(tx, q, &actor.id, "role.created");
         tx.commit().await?;
     });
     Ok((StatusCode::CREATED, data(json!({"id":key,"name":name}))))
 }
 
+/// Finds a role and checks that the actor holds everything it grants.
+macro_rules! manageable_role {
+    ($tx:ident,$q:ident,$held:expr,$id:expr) => {
+        sqlx::query_scalar::<_, String>($q!(
+            "SELECT id FROM roles WHERE id=$1 FOR UPDATE",
+            "SELECT id FROM roles WHERE id=? FOR UPDATE"
+        ))
+        .bind($id)
+        .fetch_optional(&mut *$tx)
+        .await?
+        .ok_or(MISSING)?;
+        privilege::within($held, &held_by_role!($tx, $q, $id))?;
+    };
+}
 pub(super) async fn update(
     State(app): State<App>,
-    h: HeaderMap,
+    actor: User,
     Path(id): Path<String>,
-    Json(role): Json<Role>,
+    Json(input): Json<Name>,
 ) -> Result<Json<Value>> {
-    let actor = admin(&app, &h).await?;
-    mutable(&id)?;
-    let name = role.checked()?;
+    let id = uuid(&id)?;
+    custom(&id)?;
+    let name = role_name(&input)?;
     database!(app.store, pool, q, {
         let mut tx = pool.begin().await?;
-        if sqlx::query(q!(
+        lock_access!(tx);
+        let held = held_by_user!(tx, q, &actor.id);
+        manageable_role!(tx, q, &held, &id);
+        sqlx::query(q!(
             "UPDATE roles SET name=$1 WHERE id=$2",
             "UPDATE roles SET name=? WHERE id=?"
         ))
         .bind(&name)
         .bind(&id)
         .execute(&mut *tx)
-        .await?
-        .rows_affected()
-            == 0
-        {
-            return Err(MISSING);
-        }
-        audit!(tx, q, actor, "role.updated");
+        .await?;
+        audit!(tx, q, &actor.id, "role.updated");
         tx.commit().await?;
     });
+    changed(&app).await;
     Ok(data(json!({"id":id,"name":name})))
 }
 
+/// A role that still has users, also deleted ones, is refused by its foreign key.
 pub(super) async fn remove(
     State(app): State<App>,
-    h: HeaderMap,
+    actor: User,
     Path(id): Path<String>,
 ) -> Result<StatusCode> {
-    let actor = admin(&app, &h).await?;
-    mutable(&id)?;
+    let id = uuid(&id)?;
+    custom(&id)?;
     database!(app.store, pool, q, {
         let mut tx = pool.begin().await?;
-        if sqlx::query(q!(
+        lock_access!(tx);
+        let held = held_by_user!(tx, q, &actor.id);
+        manageable_role!(tx, q, &held, &id);
+        sqlx::query(q!(
             "DELETE FROM roles WHERE id=$1",
             "DELETE FROM roles WHERE id=?"
         ))
-        .bind(id)
+        .bind(&id)
         .execute(&mut *tx)
-        .await?
-        .rows_affected()
-            == 0
-        {
-            return Err(MISSING);
-        }
-        audit!(tx, q, actor, "role.deleted");
+        .await?;
+        audit!(tx, q, &actor.id, "role.deleted");
         tx.commit().await?;
     });
+    changed(&app).await;
     Ok(StatusCode::NO_CONTENT)
 }
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct Grants {
     permission_ids: Vec<String>,
 }
-
+impl Grants {
+    fn checked(&self) -> Result<HashSet<String>> {
+        let ids: HashSet<_> = self
+            .permission_ids
+            .iter()
+            .map(|id| uuid(id))
+            .collect::<Result<_>>()?;
+        if ids.is_empty() || ids.len() != self.permission_ids.len() {
+            return Err(BAD);
+        }
+        Ok(ids)
+    }
+}
+/// Replaces the grants. The actor must hold what it removes and what it adds.
 pub(super) async fn assign(
     State(app): State<App>,
-    h: HeaderMap,
+    actor: User,
     Path(id): Path<String>,
     Json(body): Json<Grants>,
-) -> Result<StatusCode> {
-    let actor = admin(&app, &h).await?;
-    mutable(&id)?;
-    let perms = body.permission_ids;
-    let valid = grants();
-    if perms.len() > valid.len()
-        || perms
-            .iter()
-            .any(|key| !valid.iter().any(|(id, _)| key == id))
-        || perms.iter().collect::<std::collections::HashSet<_>>().len() != perms.len()
-    {
-        return Err(BAD);
-    }
-    database!(app.store, pool, q, {
+) -> Result<Json<Value>> {
+    let id = uuid(&id)?;
+    let wanted = body.checked()?;
+    let saved = database!(app.store, pool, q, {
         let mut tx = pool.begin().await?;
-        sqlx::query_scalar::<_, String>(q!(
-            "SELECT id FROM roles WHERE id=$1 FOR UPDATE",
-            "SELECT id FROM roles WHERE id=? FOR UPDATE"
-        ))
-        .bind(&id)
-        .fetch_optional(&mut *tx)
-        .await?
-        .ok_or(MISSING)?;
+        lock_access!(tx);
+        let unheld = unheld!(tx);
+        let held = held_by_user!(tx, q, &actor.id);
+        manageable_role!(tx, q, &held, &id);
+        let known: HashSet<String> = sqlx::query_scalar("SELECT id FROM permissions")
+            .fetch_all(&mut *tx)
+            .await?
+            .into_iter()
+            .collect();
+        if !wanted.is_subset(&known) {
+            return Err(NO_PERMISSION);
+        }
+        privilege::within(&held, &wanted)?;
         sqlx::query(q!(
             "DELETE FROM role_permissions WHERE role_id=$1",
             "DELETE FROM role_permissions WHERE role_id=?"
@@ -253,144 +248,149 @@ pub(super) async fn assign(
         .bind(&id)
         .execute(&mut *tx)
         .await?;
-        for perm in perms {
+        for permission in &wanted {
             sqlx::query(q!(
                 "INSERT INTO role_permissions(role_id,permission_id) VALUES($1,$2)",
                 "INSERT INTO role_permissions(role_id,permission_id) VALUES(?,?)"
             ))
             .bind(&id)
-            .bind(perm)
+            .bind(permission)
             .execute(&mut *tx)
             .await?;
         }
-        audit!(tx, q, actor, "role.permissions");
+        still_held!(tx, unheld);
+        audit!(tx, q, &actor.id, "role.permissions");
+        let saved = role_rows!(&mut *tx, q, &id);
         tx.commit().await?;
+        saved
     });
-    Ok(StatusCode::NO_CONTENT)
-}
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub(super) struct Membership {
-    role_id: String,
-}
-pub(super) async fn membership(
-    State(app): State<App>,
-    h: HeaderMap,
-    Path(id): Path<String>,
-    Json(body): Json<Membership>,
-) -> Result<StatusCode> {
-    let actor = admin(&app, &h).await?;
-    key(&id)?;
-    key(&body.role_id)?;
-    if actor == id || body.role_id == ADMIN {
-        return Err(DENIED);
-    }
-    database!(app.store, pool, q, {
-        let mut tx = pool.begin().await?;
-        if sqlx::query(q!(
-            "UPDATE app_users SET role_id=$1 WHERE id=$2 AND role_id<>$3",
-            "UPDATE app_users SET role_id=? WHERE id=? AND role_id<>?"
-        ))
-        .bind(body.role_id)
-        .bind(id)
-        .bind(ADMIN)
-        .execute(&mut *tx)
-        .await?
-        .rows_affected()
-            == 0
-        {
-            return Err(MISSING);
-        }
-        audit!(tx, q, actor, "user.role");
-        tx.commit().await?;
-    });
-    Ok(StatusCode::NO_CONTENT)
+    changed(&app).await;
+    Ok(data(roles(saved).pop().ok_or(MISSING)?))
 }
 
-fn first() -> i64 {
-    1
-}
-fn size() -> i64 {
-    10
-}
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(super) struct Search {
-    #[serde(default = "first")]
-    page: i64,
-    #[serde(default = "size")]
-    limit: i64,
-    #[serde(default)]
-    search: String,
-}
-async fn accounts(
-    app: &App,
-    filter: &str,
-    search: &str,
-    limit: i64,
-    offset: i64,
-) -> Result<Vec<Value>> {
+async fn catalog(app: &App, filter: &str) -> Result<Vec<Value>> {
     let rows = database!(app.store, pool, q, {
-        sqlx::query_as::<_,(String,String,String,String,Option<String>)>(q!(
-            "SELECT u.id,u.email,r.id,r.name,p.permission_id FROM (SELECT id,email,role_id FROM app_users WHERE active AND ($1='' OR id=$2) AND strpos(email,$3)>0 ORDER BY email LIMIT $4 OFFSET $5) u JOIN roles r ON r.id=u.role_id LEFT JOIN role_permissions p ON p.role_id=r.id ORDER BY u.email,p.permission_id",
-            "SELECT u.id,u.email,r.id,r.name,p.permission_id FROM (SELECT id,email,role_id FROM app_users WHERE active AND (?='' OR id=?) AND LOCATE(?,email)>0 ORDER BY email LIMIT ? OFFSET ?) u JOIN roles r ON r.id=u.role_id LEFT JOIN role_permissions p ON p.role_id=r.id ORDER BY u.email,p.permission_id"
-        )).bind(filter).bind(filter).bind(search).bind(limit).bind(offset)
-        .fetch_all(pool).await?
-    });
-    let mut result = std::collections::BTreeMap::new();
-    for (id, email, role, name, permission) in rows {
-        let item = result
-            .entry(email)
-            .or_insert_with(|| (id, role, name, Vec::new()));
-        item.3.extend(permission);
-    }
-    Ok(result
-        .into_iter()
-        .map(|(email, (id, role, name, ids))| {
-            let permissions = granted(&role, &ids)
-                .into_iter()
-                .map(|(id, name)| json!({"id":id,"name":name}))
-                .collect::<Vec<_>>();
-            json!({"id":id,"email":email,"roleId":role,
-                "role":{"id":role,"name":name,"permissions":permissions}})
-        })
-        .collect())
-}
-pub(super) async fn users(
-    State(app): State<App>,
-    h: HeaderMap,
-    Query(query): Query<Search>,
-) -> Result<Json<Value>> {
-    admin(&app, &h).await?;
-    let Search { page, limit, .. } = query;
-    let search = query.search.trim().to_ascii_lowercase();
-    if page < 1 || !(1..=100).contains(&limit) || search.len() > 254 || search.contains('\0') {
-        return Err(BAD);
-    }
-    let offset = (page - 1).checked_mul(limit).ok_or(BAD)?;
-    let total = database!(app.store, pool, q, {
-        sqlx::query_scalar::<_, i64>(q!(
-            "SELECT COUNT(*) FROM app_users WHERE active AND strpos(email,$1)>0",
-            "SELECT COUNT(*) FROM app_users WHERE active AND LOCATE(?,email)>0"
+        sqlx::query_as::<_, (String, String)>(q!(
+            "SELECT id,name FROM permissions WHERE ($1='' OR id=$2) ORDER BY name",
+            "SELECT id,name FROM permissions WHERE (?='' OR id=?) ORDER BY name"
         ))
-        .bind(&search)
-        .fetch_one(pool)
+        .bind(filter)
+        .bind(filter)
+        .fetch_all(pool)
         .await?
     });
-    let items = accounts(&app, "", &search, limit, offset).await?;
-    let pages = (total + limit - 1) / limit;
-    Ok(Json(json!({"success":true,"data":items,"meta":{
-        "page":page,"limit":limit,"totalItems":total,"totalPages":pages,
-        "hasNextPage":page<pages,"hasPrevPage":page>1}})))
+    Ok(rows
+        .into_iter()
+        .map(|(id, name)| json!({"id":id,"name":name}))
+        .collect())
 }
-pub(super) async fn user(
+pub(super) async fn permissions(State(app): State<App>) -> Result<Json<Value>> {
+    Ok(data(Value::Array(catalog(&app, "").await?)))
+}
+pub(super) async fn permission(
     State(app): State<App>,
-    h: HeaderMap,
     Path(id): Path<String>,
 ) -> Result<Json<Value>> {
-    admin(&app, &h).await?;
-    key(&id)?;
-    Ok(data(
-        accounts(&app, &id, "", 1, 0).await?.pop().ok_or(MISSING)?,
-    ))
+    let id = uuid(&id)?;
+    Ok(data(catalog(&app, &id).await?.pop().ok_or(NO_PERMISSION)?))
+}
+/// Every role that manages permissions gets the new one, so it can be handed out.
+pub(super) async fn create_permission(
+    State(app): State<App>,
+    actor: User,
+    Json(input): Json<Name>,
+) -> Result<impl IntoResponse> {
+    let name = text(&input.name, 128)?;
+    let key = id();
+    database!(app.store, pool, q, {
+        let mut tx = pool.begin().await?;
+        lock_access!(tx);
+        sqlx::query(q!(
+            "INSERT INTO permissions(id,name) VALUES($1,$2)",
+            "INSERT INTO permissions(id,name) VALUES(?,?)"
+        ))
+        .bind(&key)
+        .bind(&name)
+        .execute(&mut *tx)
+        .await?;
+        sqlx::query(q!(
+            "INSERT INTO role_permissions(role_id,permission_id) SELECT g.role_id,$1 FROM role_permissions g JOIN permissions p ON p.id=g.permission_id WHERE p.name='manage_permissions'",
+            "INSERT INTO role_permissions(role_id,permission_id) SELECT g.role_id,? FROM role_permissions g JOIN permissions p ON p.id=g.permission_id WHERE p.name='manage_permissions'"
+        ))
+        .bind(&key)
+        .execute(&mut *tx)
+        .await?;
+        audit!(tx, q, &actor.id, "permission.created");
+        tx.commit().await?;
+    });
+    changed(&app).await;
+    Ok((StatusCode::CREATED, data(json!({"id":key,"name":name}))))
+}
+
+macro_rules! manageable_permission {
+    ($tx:ident,$q:ident,$actor:expr,$id:expr) => {
+        let built_in: bool = sqlx::query_scalar($q!(
+            "SELECT built_in FROM permissions WHERE id=$1",
+            "SELECT built_in FROM permissions WHERE id=?"
+        ))
+        .bind($id)
+        .fetch_optional(&mut *$tx)
+        .await?
+        .ok_or(NO_PERMISSION)?;
+        if built_in {
+            return Err(SYSTEM_PERMISSION);
+        }
+        if !held_by_user!($tx, $q, $actor).contains($id) {
+            return Err(privilege::BEYOND);
+        }
+    };
+}
+pub(super) async fn rename_permission(
+    State(app): State<App>,
+    actor: User,
+    Path(id): Path<String>,
+    Json(input): Json<Name>,
+) -> Result<Json<Value>> {
+    let id = uuid(&id)?;
+    let name = text(&input.name, 128)?;
+    database!(app.store, pool, q, {
+        let mut tx = pool.begin().await?;
+        lock_access!(tx);
+        manageable_permission!(tx, q, &actor.id, &id);
+        sqlx::query(q!(
+            "UPDATE permissions SET name=$1 WHERE id=$2",
+            "UPDATE permissions SET name=? WHERE id=?"
+        ))
+        .bind(&name)
+        .bind(&id)
+        .execute(&mut *tx)
+        .await?;
+        audit!(tx, q, &actor.id, "permission.updated");
+        tx.commit().await?;
+    });
+    changed(&app).await;
+    Ok(data(json!({"id":id,"name":name})))
+}
+pub(super) async fn remove_permission(
+    State(app): State<App>,
+    actor: User,
+    Path(id): Path<String>,
+) -> Result<StatusCode> {
+    let id = uuid(&id)?;
+    database!(app.store, pool, q, {
+        let mut tx = pool.begin().await?;
+        lock_access!(tx);
+        manageable_permission!(tx, q, &actor.id, &id);
+        sqlx::query(q!(
+            "DELETE FROM permissions WHERE id=$1",
+            "DELETE FROM permissions WHERE id=?"
+        ))
+        .bind(&id)
+        .execute(&mut *tx)
+        .await?;
+        audit!(tx, q, &actor.id, "permission.deleted");
+        tx.commit().await?;
+    });
+    changed(&app).await;
+    Ok(StatusCode::NO_CONTENT)
 }

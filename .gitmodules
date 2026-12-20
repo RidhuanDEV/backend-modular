@@ -26,3 +26,12 @@
 [submodule "modular-rust"]
 	path = modular-rust
 	url = https://github.com/RidhuanDEV/modular-rust.git
+[submodule "modular-react"]
+	path = modular-react
+	url = https://github.com/RidhuanDEV/modular-react.git
+[submodule "modular-vue"]
+	path = modular-vue
+	url = https://github.com/RidhuanDEV/modular-vue.git
+[submodule "modular-angular"]
+	path = modular-angular
+	url = https://github.com/RidhuanDEV/modular-angular.git

@@ -62,6 +62,8 @@ class Settings(BaseSettings):
     rate_limit_internal_window_ms: int = Field(default=900000, ge=1)
     # @feature:redis:start
     cache_enabled: bool = False
+    # Upper bound for stale access if clearing the cache fails after a change.
+    access_cache_ttl_seconds: int = Field(default=60, ge=1, le=300)
     redis_url: SecretStr = SecretStr("redis://localhost:6379")
     redis_namespace: str = "modular-fastapi"
     # @feature:redis:end

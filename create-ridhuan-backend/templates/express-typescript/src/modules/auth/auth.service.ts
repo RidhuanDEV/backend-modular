@@ -12,7 +12,10 @@ import { prisma } from "../../config/prisma.js";
 import { env } from "../../config/env.js";
 import type { RegisterDto, LoginDto } from "./auth.schema.js";
 import type { Prisma, User } from "@prisma/client";
-import type { AuthUserResponseDto } from "./dto/auth-user-response.dto.js";
+import type {
+  AuthUserResponseDto,
+  CurrentUserResponseDto,
+} from "./dto/auth-user-response.dto.js";
 
 import { lockRefreshFamily } from "../../core/auth/refresh-family.js";
 
@@ -310,9 +313,14 @@ export class AuthService {
     });
   }
 
-  async me(userId: string) {
+  async me(userId: string): Promise<CurrentUserResponseDto> {
     const user = await repository.findById(userId);
     if (!user) throw HttpError.notFound("User not found");
-    return toAuthUserResponse(user);
+    return {
+      ...toAuthUserResponse(user),
+      // @feature:rbac:start
+      permissions: await repository.findPermissionNames(user.roleId),
+      // @feature:rbac:end
+    };
   }
 }

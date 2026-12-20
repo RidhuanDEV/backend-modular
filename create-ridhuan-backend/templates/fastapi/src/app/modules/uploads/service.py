@@ -56,7 +56,7 @@ async def create(
         if len(filename) > 255 or any(ord(char) < 32 for char in filename):
             raise ApiError(400, "Invalid file name")
         key = f"{uuid4()}.{extension}"
-        actor_id = ctx.require_actor().id
+        actor_id = ctx.require_actor_id()
         await upload.seek(0)
         # Release the auth read transaction before blocking/network storage I/O.
         await ctx.session.rollback()
@@ -88,7 +88,7 @@ async def create(
 
 
 async def get(ctx: Context, id: UUID) -> FileResponse:
-    actor = ctx.require_actor()
+    actor = await ctx.current_user()
     row = await ctx.session.get(StoredFile, id)
     # @feature:!rbac:start
     is_root = False

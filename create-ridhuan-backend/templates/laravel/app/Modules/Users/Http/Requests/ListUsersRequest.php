@@ -15,17 +15,18 @@ final class ListUsersRequest extends BackendRequest
     {
         return [
             /** @default 1 */
-            'page' => ['sometimes', 'integer', 'min:1'],
+            'page' => ['sometimes', 'filled', 'integer', 'min:1'],
             /** @default 10 */
-            'limit' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'limit' => ['sometimes', 'filled', 'integer', 'min:1', 'max:100'],
             'search' => ['sometimes', 'string', 'max:255'],
             /** @default createdAt */
-            'sortBy' => ['sometimes', 'in:email,createdAt,updatedAt'],
+            'sortBy' => ['sometimes', 'filled', 'in:email,createdAt,updatedAt'],
             /** @default desc */
-            'orderBy' => ['sometimes', 'in:asc,desc'],
+            'orderBy' => ['sometimes', 'filled', 'in:asc,desc'],
             // Unknown projection fields are a client error, not a silently empty object.
             'fields' => [
                 'sometimes',
+                'filled',
                 'string',
                 'max:255',
                 'regex:/^\s*(id|email|roleId|createdAt|updatedAt|role)\s*(,\s*(id|email|roleId|createdAt|updatedAt|role)\s*)*$/D',

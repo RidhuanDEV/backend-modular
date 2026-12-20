@@ -124,9 +124,11 @@ test("auth refresh rotation, replay revocation and public DTO", async () => {
     "createdAt",
     "email",
     "id",
+    "permissions",
     "roleId",
     "updatedAt",
   ]);
+  assert.deepEqual(field(user, "permissions"), []);
   const rotated = await request(app.getHttpServer())
     .post("/api/auth/refresh")
     .send({ refreshToken });

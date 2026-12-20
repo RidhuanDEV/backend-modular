@@ -53,10 +53,11 @@ The rules below apply to features present in this checkout. For a reduced projec
 - **Browser & Docs Defenses:** Configure exact-origin CORS (fail-closed in production) and apply strict `Content-Security-Policy` + SRI on `/docs`.
 - **JWT & Passwords:** Pin JWT signing algorithms in PyJWT and verify `token_use`. Hash passwords with Argon2id (`pwdlib[argon2]`) and preserve timing-safe verification for unknown accounts.
 - **Refresh Sessions & Cookies:** Rotate opaque refresh tokens on every refresh, revoke the token family on replay/reuse, and enforce `REFRESH_TOKEN_IDLE_DAYS` and `REFRESH_TOKEN_ABSOLUTE_DAYS`. Set refresh cookies with `HttpOnly`, mandatory `Secure` in production, and `SameSite`, backed by the `X-Requested-With` CSRF guard.
-- **RBAC & Rate Limiting:** Authorize against live database role/permission grants (never stale client claims) and enforce anti-privilege-escalation invariants. Rate-limit login by both IP and normalized account identifier; require shared Redis rate limiting across multiple replicas.
+- **RBAC & Rate Limiting:** Authorize against the grants in the database or the access cache of section 5, never against token claims, and enforce anti-privilege-escalation invariants. Rate-limit login by both IP and normalized account identifier; require shared Redis rate limiting across multiple replicas.
 
 ## 3. API & Contract Governance (`/shadow-api`)
 
+- **Strict input:** Refuse unknown fields, unknown query parameters, wrong types, empty or blank names, repeated IDs and values over their limit. Never ignore or convert them silently. The limits are listed in [docs/API.md](docs/API.md#input-limits).
 - **Authoritative OpenAPI Source:** Register every route and policy in `src/app/api/registry.py` backed by explicit Pydantic DTOs. Compile and verify the OpenAPI spec (`/docs/openapi.json`) via `uv run --locked backend openapi` and `uv run --locked python scripts/verify.py`.
 - **Input & Output Contracts:** Reject unknown request fields (`extra="forbid"`), serialize via explicit Response DTOs (never raw SQLAlchemy ORM models, password hashes, or token hashes), and bound pagination (`limit <= 100`).
 - **Errors, Docs Gating & Idempotency:** Return leak-free 5xx error envelopes, gate `/docs` and `/docs/specs/*` behind `DOCS_ENABLED=false` in production, and design retryable mutations for idempotent handling.
@@ -70,10 +71,27 @@ The rules below apply to features present in this checkout. For a reduced projec
 
 ## 5. Cache, Jobs, Realtime & Email (`/shadow-cache`, `/shadow-concurrency`, `/shadow-realtime`, `/shadow-email`)
 
+<!-- @feature:auth && redis:start -->
+- **Access cache:** `src/app/platform/cache/access.py` keeps user status and role permissions for at most `ACCESS_CACHE_TTL_SECONDS` (60 seconds). Mark every endpoint that changes access, moves money or cannot be undone with `live=True`, so it always reads the database. Clear the cache through the request context, which clears after `commit()`, only after the commit. Never grant access from a failed read. Without Redis, checks go to the database.
+<!-- @feature:auth && redis:end -->
 - **Caching:** Key cached responses by route path (including `{id}` params), query string, principal/role scope, and version/generation. Re-check authorization on sensitive cache hits, apply security headers on cached responses, set finite TTLs, avoid global single-row lock contention on unrelated writes, and never run `KEYS *` or `FLUSHDB`.
 - **Durable Email Outbox:** Enqueue email jobs inside the DB transaction and process via `uv run --locked backend worker` using `FOR UPDATE SKIP LOCKED` leases, full-jitter exponential backoff, bounded concurrency, and graceful `SIGTERM` draining.
 - **SSE Streams:** Send `X-Accel-Buffering: no` and `Cache-Control: no-cache, no-transform`, enforce per-user and per-instance connection caps, check active auth/revocation mid-stream, never pass long-lived JWTs in URL query strings, use short query sessions (no open tx while streaming), and abort open streams cleanly on `SIGTERM`.
 - **Email Safety:** Reject `\r`, `\n`, and `\0` in `From`, `To`, `Subject`, and notification titles. Enforce non-production sink/allowlist guards whenever `SMTP_ENABLED=true`, and never send SMTP synchronously inside a DB transaction.
+
+## Python and FastAPI rules
+
+Follow these in addition to the numbered sections.
+
+- Keep Pyright in strict mode and free of `Any`, `cast` and `# type: ignore`.
+- An `AsyncSession` serves one task. Work that several requests share opens its own session.
+- Protect shared work with `asyncio.shield`, so one client that leaves does not cancel it for the others. Keep a reference to every task you create, or Python may collect it while it runs.
+- Never call blocking code in an `async` function. Use `asyncio.to_thread` for files and hashing.
+- Build request models on `DTO`, which forbids unknown fields. Use the types in `src/app/core/inputs.py` for emails, passwords and names.
+- Pydantic turns `"true"` into `True`. Use `StrictBool` where the type matters.
+- Call services through the request context. It commits, writes the audit entry and clears caches in the right order.
+- Catch `Exception` only at a boundary, and never swallow `CancelledError`.
+- Every route needs an entry in `src/app/api/registry.py`.
 
 ## 6. Operations & Containers (`/shadow-ops`)
 

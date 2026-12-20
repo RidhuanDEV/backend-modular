@@ -1,7 +1,8 @@
+import { frontendIds, frontends } from "./frontends.mjs";
 import { stableIds, frameworkList, dedicatedFrameworks } from "./frameworks.mjs";
 import { parseArgs } from "node:util";
 import { isFeaturePreset, parseFeaturesFlag } from "./features.js";
-import type { CliArguments, TemplateId, DatabaseProvider } from "./types.js";
+import type { CliArguments, FrontendId, TemplateId, DatabaseProvider } from "./types.js";
 
 const aliases = new Map<string, TemplateId | keyof typeof dedicatedFrameworks>();
 for (const item of [...frameworkList, ...Object.values(dedicatedFrameworks)]) {
@@ -15,7 +16,7 @@ export function parsePort(value: string, name: string): number {
   return Number(value);
 }
 export const cliOptions = {
-    template: { type: "string", short: "t" }, database: { type: "string" }, preset: { type: "string" }, features: { type: "string" }, yes: { type: "boolean", short: "y" },
+    template: { type: "string", short: "t" }, frontend: { type: "string" }, database: { type: "string" }, preset: { type: "string" }, features: { type: "string" }, yes: { type: "boolean", short: "y" },
     "no-install": { type: "boolean" }, help: { type: "boolean", short: "h" }, version: { type: "boolean", short: "v" },
     deployment: { type: "string", multiple: true }, port: { type: "string" }, mode: { type: "string" }, "db-host": { type: "string" }, "db-port": { type: "string" },
     "db-name": { type: "string" }, "db-user": { type: "string" }, redis: { type: "boolean" }, "no-redis": { type: "boolean" },
@@ -30,6 +31,7 @@ export function parseCliArgs(args: readonly string[]): CliArguments {
   const databases: Readonly<Record<string, DatabaseProvider>> = { postgresql: "postgresql", postgres: "postgresql", pg: "postgresql", mysql: "mysql" };
   const database = values.database === undefined || !Object.hasOwn(databases, values.database) ? undefined : databases[values.database];
   if (values.database !== undefined && database === undefined) throw new Error("Database must be postgresql or mysql");
+  const frontend = values.frontend === undefined || values.frontend === "none" ? undefined : frontendId(values.frontend);
   if (values.deployment && values.deployment.length !== 1) throw new Error("Use --deployment only once");
   const deployment = values.deployment?.[0];
   if (deployment !== undefined && deployment !== "modular-monolith" && deployment !== "api-worker" && deployment !== "microservice")
@@ -53,6 +55,8 @@ export function parseCliArgs(args: readonly string[]): CliArguments {
     ...(database === undefined ? {} : { database }),
     ...(positionals[0] === undefined ? {} : { projectName: positionals[0] }),
     ...(template === undefined ? {} : { template }),
+    ...(frontend === undefined ? {} : { frontend }),
+    ...(values.frontend === "none" ? { noFrontend: true } : {}),
     ...(preset === undefined ? {} : { preset }),
     ...(features === undefined ? {} : { features }),
     ...(deployment === undefined ? {} : { deployment }),
@@ -74,6 +78,11 @@ export function parseCliArgs(args: readonly string[]): CliArguments {
     yes: values.yes ?? false, noInstall: values["no-install"] ?? false, help: values.help ?? false, version: values.version ?? false,
   };
 }
+function frontendId(value: string): FrontendId {
+  const found = Object.values(frontends).find(item => item.id === value);
+  if (!found) throw new Error(`Unknown frontend; choose ${frontendIds.join(", ")} or none`);
+  return found.id;
+}
 export function validateProjectName(name: string): void {
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/.test(name) || name.endsWith(".") ||
       /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)) throw new Error("Use a project folder name with letters, numbers, dots, underscores or hyphens (maximum 63 characters)");
@@ -90,6 +99,8 @@ export const helpText = `Usage: create-ridhuan-backend [project-name] [options]
   --regenerate <source>     Generate into a new sibling from saved choices, no install
   --template, -t <${stableIds.join("|")}>
   --template rust           Rust Axum (minimal by default), manual or Docker Compose
+  --frontend <${frontendIds.join("|")}|none>
+                            Write backend/ and frontend/ folders. Adds auth and rbac.
   --preset <minimal|auth-rbac|full>  Feature preset (modular templates)
   --features <csv>          Custom features: auth,rbac,audit,redis,uploads,notifications,email-worker,otel
   --java-package <package>  Java namespace (Spring Boot only)
@@ -111,4 +122,5 @@ export const helpText = `Usage: create-ridhuan-backend [project-name] [options]
 Passwords: masked interactive prompts, or RIDHUAN_DB_PASSWORD / RIDHUAN_S3_SECRET_KEY.
 Default passwords are generated and saved only in the ignored .env.
 npm create ridhuan-backend@latest my-api -- --template nestjs --yes
+npm create ridhuan-backend@latest my-app -- --template nestjs --frontend react --yes
 `;

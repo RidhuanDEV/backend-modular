@@ -1066,6 +1066,97 @@ public sealed class RuntimeTests
     }
 
     [TestMethod]
+    public async Task AccessCacheClearsAcrossInstancesAndNeverRestoresRevokedAccess()
+    {
+        var address = Environment.GetEnvironmentVariable("Redis__ConnectionString");
+        if (string.IsNullOrWhiteSpace(address))
+            Assert.Inconclusive("Real Redis required");
+        var options = Options.Create(
+            new CacheOptions { Enabled = true, Prefix = "integration:" + Guid.NewGuid() }
+        );
+        var scopes = host!.Services.GetRequiredService<IServiceScopeFactory>();
+        await using var scope = scopes.CreateAsyncScope();
+        var store = scope.ServiceProvider.GetRequiredService<IBackendStore>();
+        using var redis = new RedisConnection(
+            Options.Create(new RedisOptions { ConnectionString = address })
+        );
+        using var unavailable = new RedisConnection(
+            Options.Create(new RedisOptions { ConnectionString = "localhost:1" })
+        );
+        AccessCache<RoleGrants> Instance(RedisConnection connection) =>
+            new(
+                connection,
+                scopes,
+                options,
+                NullLogger<AccessCache<RoleGrants>>.Instance,
+                "role",
+                sharedMarker: true
+            );
+        var id = Guid.NewGuid();
+        async Task<int> Count(
+            AccessCache<RoleGrants> cache,
+            Func<CancellationToken, Task<RoleGrants?>> load
+        ) => (await cache.GetAsync(id, store, (_, ct) => load(ct), default))!.Permissions.Count;
+        Task<RoleGrants?> Granted(CancellationToken _) =>
+            Task.FromResult<RoleGrants?>(new(["manage_users"]));
+        Task<RoleGrants?> Revoked(CancellationToken _) => Task.FromResult<RoleGrants?>(new([]));
+        var first = Instance(redis);
+        var second = Instance(redis);
+
+        Assert.AreEqual(1, await Count(first, Granted));
+        Assert.AreEqual(1, await Count(second, Revoked), "expected a cached answer");
+        await first.ClearAsync();
+        Assert.AreEqual(0, await Count(second, Revoked));
+
+        // A read that began before a change must not restore access or be joined afterwards.
+        await first.ClearAsync();
+        var reading = new TaskCompletionSource();
+        var release = new TaskCompletionSource();
+        var slow = Count(
+            first,
+            async ct =>
+            {
+                reading.SetResult();
+                await release.Task.WaitAsync(ct);
+                return new(["manage_users"]);
+            }
+        );
+        await reading.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await second.ClearAsync();
+        Assert.AreEqual(0, await Count(first, Revoked));
+        release.SetResult();
+        await slow;
+        // The late write carries the old marker, so it is ignored and the database is read again.
+        Assert.AreEqual(0, await Count(second, Revoked), "revoked access came back");
+
+        // One caller leaving must not cancel the shared read for the others.
+        await first.ClearAsync();
+        var loads = 0;
+        using var leaving = new CancellationTokenSource();
+        async Task<RoleGrants?> Slow(IBackendStore _, CancellationToken ct)
+        {
+            Interlocked.Increment(ref loads);
+            await Task.Delay(100, ct);
+            return new(["manage_users"]);
+        }
+        var cancelled = first.GetAsync(id, store, Slow, leaving.Token);
+        var others = Enumerable
+            .Range(0, 20)
+            .Select(_ => first.GetAsync(id, store, Slow, default))
+            .ToArray();
+        await Task.Delay(30);
+        await leaving.CancelAsync();
+        await Assert.ThrowsAsync<OperationCanceledException>(() => cancelled);
+        Assert.IsTrue((await Task.WhenAll(others)).All(r => r!.Permissions.Count == 1));
+        Assert.AreEqual(1, loads);
+
+        var down = Instance(unavailable);
+        Assert.AreEqual(0, await Count(down, Revoked));
+        Assert.AreEqual(1, await Count(down, Granted), "an outage must read the database");
+        await down.ClearAsync();
+    }
+
+    [TestMethod]
     public async Task S3OfficialSdkRoundTrip()
     {
         var endpoint = Environment.GetEnvironmentVariable("Upload__Endpoint");
