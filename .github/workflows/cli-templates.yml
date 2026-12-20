@@ -179,6 +179,10 @@ jobs:
           path: create-ridhuan-backend/artifact
       - run: npm ci
       - run: npm run build
+      - name: Download Maven with retries
+        if: matrix.template == 'springboot'
+        shell: bash
+        run: bash scripts/download-maven.sh
       - name: Composer launcher detection
         if: matrix.template == 'laravel' && matrix.os == 'windows-latest'
         run: node --test scripts/test-php-launcher.mjs
@@ -244,6 +248,9 @@ jobs:
         run: |
           node --input-type=module -e 'import {appendFileSync} from "node:fs"; import {tmpdir} from "node:os"; appendFileSync(process.env.GITHUB_ENV,"MACOS_DIAGNOSTICS_ROOT="+tmpdir()+"\n"); console.log({platform:process.platform,arch:process.arch,tmpdir:tmpdir()});'
           java -XshowSettings:properties -version
+      - name: Download Maven with retries
+        shell: bash
+        run: bash scripts/download-maven.sh
       - name: Collect all six macOS native consumers
         env:
           NPM_CONFIG_LOGS_DIR: ${{ runner.temp }}/consumer-npm-logs
@@ -293,6 +300,10 @@ jobs:
           path: create-ridhuan-backend/artifact
       - run: npm ci
       - run: npm run build
+      - name: Download Maven with retries
+        if: matrix.template == 'springboot'
+        shell: bash
+        run: bash scripts/download-maven.sh
       - name: Collect Compose acceptance
         run: |
           export CLI_TARBALL="$(find artifact -name '*.tgz' -print -quit)"
