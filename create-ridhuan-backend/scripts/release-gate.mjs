@@ -5,19 +5,20 @@ import { lstatSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { dedicatedFrameworks, frameworkList } from "../src/frameworks.mjs";
+import { frontends } from "../src/frontends.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");
 const git = (...args) => execFileSync("git", args, { cwd: root, timeout: 15000 });
 const revision = /^[a-f0-9]{40}$/;
-const registry = [...frameworkList, ...Object.values(dedicatedFrameworks)];
+const registry = [...frameworkList, ...Object.values(dedicatedFrameworks), ...Object.values(frontends)];
 
 export function installedSources(catalog) {
-  const entries = [...catalog.frameworks, ...catalog.experimental];
+  const entries = [...catalog.frameworks, ...catalog.experimental, ...catalog.frontends];
   assert.equal(entries.length, registry.length);
   return registry.map(({ id }) => {
     const entry = entries.find(item => item.id === id);
-    assert(entry, "Missing framework " + id);
+    assert(entry, "Missing source " + id);
     return { id, source: entry.source, manifestSha256: entry.manifestSha256 };
   });
 }

@@ -3,6 +3,7 @@ import { join, resolve } from "node:path";
 import { deploymentOptions } from "../dist/deployment.js";
 import { createHash } from "node:crypto";
 import { defaultFramework, frameworks, dedicatedFrameworks } from "../dist/frameworks.mjs";
+import { frontends } from "../dist/frontends.mjs";
 import { featureCapabilities, readFeatureManifest, resolveFeatures } from "../dist/features.js";
 import { readManifest } from "../dist/templates.js";
 import { scaffoldAdapters } from "../dist/scaffold/adapters.js";
@@ -31,5 +32,14 @@ for (const entry of [...Object.values(frameworks), ...Object.values(dedicatedFra
     requirements: snapshot.requirements, source: snapshot.source, manifestSha256: digest });
 }
 
+const pairs = [];
+for (const { id, label, guides } of Object.values(frontends)) {
+  const text = await readFile(join(root, "templates", id, "template-manifest.json"));
+  const snapshot = JSON.parse(text);
+  if (snapshot.id !== id || !Object.hasOwn(snapshot.files, "README.md"))
+    throw new Error(id + ": invalid frontend snapshot");
+  pairs.push({ id, label, guides, source: snapshot.source, manifestSha256: createHash("sha256").update(text).digest("hex") });
+}
+
 await writeFile(join(root, "dist/framework-manifest.json"),
-  JSON.stringify({ schemaVersion: 1, defaultFramework, frameworks: entries, experimental }, null, 2) + "\n");
+  JSON.stringify({ schemaVersion: 1, defaultFramework, frameworks: entries, experimental, frontends: pairs }, null, 2) + "\n");

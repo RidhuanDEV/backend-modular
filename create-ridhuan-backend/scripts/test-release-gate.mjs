@@ -25,12 +25,12 @@ function fixture() {
     approval: { main: head, integrity: report.integrity, proofDigest } };
 }
 
-test("one reviewed archive, eight sources, 52 shared and 10 Rust scaffolds", () => {
+test("one reviewed archive, eleven sources, 52 shared and 10 Rust scaffolds", () => {
   const input = fixture();
   const report = JSON.parse(input.proof);
   assert.equal(report.cases.length, 52);
   assert.equal(report.rustCases.length, 10);
-  assert.equal(input.pins.length, 8);
+  assert.equal(input.pins.length, 11);
   assert.equal(verifyCandidate(input), input.approval.proofDigest);
   assert.equal(verifyCandidate({ ...input, approval: undefined }), input.approval.proofDigest);
 });
@@ -56,7 +56,7 @@ for (const [name, change] of Object.entries({
 
 for (const [name, change] of Object.entries({
   "foreign report": r => { r.commit = "b".repeat(40); },
-  "missing Rust": r => { r.sources.pop(); },
+  "missing frontend": r => { r.sources.pop(); },
   "duplicate source": r => { r.sources[1] = r.sources[0]; },
   "other repository": r => { r.sources[0].source.repository += "-fork"; },
   "different gitlink": r => { r.sources[0].source.commit = "0".repeat(40); },
