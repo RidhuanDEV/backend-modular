@@ -3,8 +3,7 @@ package com.example.backend.users;
 // @feature:rbac:start
 import com.example.backend.permissions.PermissionDto;
 // @feature:rbac:end
-import com.fasterxml.jackson.annotation.JsonSetter;
-import com.fasterxml.jackson.annotation.Nulls;
+import com.example.backend.platform.http.Present;
 import jakarta.validation.constraints.*;
 import java.time.Instant;
 // @feature:rbac:start
@@ -12,6 +11,7 @@ import java.util.List;
 // @feature:rbac:end
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 public final class UserDto {
   private UserDto() {}
@@ -25,9 +25,9 @@ public final class UserDto {
 
   public record Update(
       // @feature:rbac:start
-      @JsonSetter(nulls = Nulls.FAIL) @Nullable UUID roleId, // optional role change
+      @JsonDeserialize(using = Present.class) @Nullable UUID roleId, // optional role change
       // @feature:rbac:end
-      @JsonSetter(nulls = Nulls.FAIL) @Nullable @Email @Size(max = 255) String email) {}
+      @JsonDeserialize(using = Present.class) @Nullable @Email @Size(max = 255) String email) {}
 
   public record Safe(
       UUID id, // user id

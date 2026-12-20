@@ -27,15 +27,15 @@ Email = Annotated[
 ]
 
 
-def fits_password_hash(value: str) -> str:
-    # The hash ignores bytes after 72, so longer passwords would silently collide.
+def within_shared_limit(value: str) -> str:
+    # Every backend in this family accepts the same passwords. Argon2 has no such limit itself.
     if len(value.encode()) > 72:
         raise ValueError("Password must be at most 72 bytes")
     return value
 
 
 NewPassword = Annotated[
-    str, AfterValidator(fits_password_hash), Field(min_length=6, max_length=72)
+    str, AfterValidator(within_shared_limit), Field(min_length=6, max_length=72)
 ]
 
 

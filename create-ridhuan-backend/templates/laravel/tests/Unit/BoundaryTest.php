@@ -482,6 +482,46 @@ final class BoundaryTest extends TestCase
         // @feature:auth:end
     }
 
+    // @feature:notifications:start
+    public function test_the_development_server_keeps_a_worker_free(): void
+    {
+        config([
+            'backend.sse.connections' => '4',
+            'backend.sse.perUser' => '2',
+        ]);
+        $before = getenv('PHP_CLI_SERVER_WORKERS');
+        $refused = static function (StreamSlots $slots): bool {
+            try {
+                $slots->release($slots->acquire());
+
+                return false;
+            } catch (ApiException $error) {
+                self::assertSame(503, $error->status);
+
+                return true;
+            }
+        };
+        try {
+            putenv('PHP_CLI_SERVER_WORKERS');
+            self::assertTrue($refused(new StreamSlots('cli-server', 'Linux')));
+            self::assertFalse($refused(new StreamSlots('fpm-fcgi', 'Linux')));
+            putenv('PHP_CLI_SERVER_WORKERS=2');
+            $slots = new StreamSlots('cli-server', 'Linux');
+            self::assertTrue(
+                $refused(new StreamSlots('cli-server', 'Windows')),
+            );
+            $lease = $slots->acquire();
+            self::assertTrue($refused($slots));
+            $slots->release($lease);
+        } finally {
+            putenv(
+                'PHP_CLI_SERVER_WORKERS' .
+                    ($before === false ? '' : '=' . $before),
+            );
+        }
+    }
+    // @feature:notifications:end
+
     public function test_stream_slots_enforces_per_user_cap_and_redaction_processor_masks_secrets(): void
     {
         // @feature:notifications:start

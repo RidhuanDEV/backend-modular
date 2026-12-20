@@ -1,11 +1,11 @@
 package com.example.backend.permissions;
 
-import com.fasterxml.jackson.annotation.JsonSetter;
-import com.fasterxml.jackson.annotation.Nulls;
+import com.example.backend.platform.http.Present;
 import jakarta.validation.constraints.*;
 import java.time.Instant;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 public final class PermissionDto {
   private PermissionDto() {}
@@ -13,7 +13,10 @@ public final class PermissionDto {
   public record Create(@NotBlank @Size(max = 128) String name) {}
 
   public record Update(
-      @JsonSetter(nulls = Nulls.FAIL) @Nullable @Pattern(regexp = ".*\\S.*") @Size(max = 128)
+      @JsonDeserialize(using = Present.class)
+          @Nullable
+          @Pattern(regexp = ".*\\S.*")
+          @Size(max = 128)
           String name) {}
 
   public record Brief(UUID id, String name) {}

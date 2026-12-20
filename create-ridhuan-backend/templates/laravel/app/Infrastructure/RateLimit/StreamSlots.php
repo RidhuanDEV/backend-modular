@@ -8,8 +8,13 @@ use App\Support\Config\Settings;
 use App\Support\Http\ApiException;
 use Illuminate\Filesystem\Filesystem;
 
-final class StreamSlots
+final readonly class StreamSlots
 {
+    public function __construct(
+        private string $server = PHP_SAPI,
+        private string $system = PHP_OS_FAMILY,
+    ) {}
+
     /** @return non-empty-list<resource> */
     public function acquire(?string $userId = null): array
     {
@@ -23,6 +28,13 @@ final class StreamSlots
         }
         if (!is_dir($directory)) {
             throw new ApiException(503, 'SSE admission unavailable');
+        }
+        $capacity = $this->capacity();
+        if ($capacity === 0) {
+            throw new ApiException(
+                503,
+                'Live notifications need PHP_CLI_SERVER_WORKERS above 1',
+            );
         }
         $handles = [];
         if ($userId !== null && $userId !== '') {
@@ -40,10 +52,7 @@ final class StreamSlots
             }
             $handles[] = $userHandle;
         }
-        $instanceHandle = $this->acquireFromPrefix(
-            $directory . '/',
-            Settings::integer('backend.sse.connections', 1, 1024),
-        );
+        $instanceHandle = $this->acquireFromPrefix($directory . '/', $capacity);
         if ($instanceHandle === null) {
             $this->release($handles);
             throw new ApiException(503, 'SSE connection budget exhausted');
@@ -51,6 +60,25 @@ final class StreamSlots
         $handles[] = $instanceHandle;
 
         return $handles;
+    }
+
+    /**
+     * Each stream occupies a worker. PHP's development server has one by
+     * default, so an open stream would block every other request.
+     */
+    private function capacity(): int
+    {
+        $limit = Settings::integer('backend.sse.connections', 1, 1024);
+        if ($this->server !== 'cli-server') {
+            return $limit;
+        }
+        // PHP cannot start more than one worker on Windows.
+        $workers =
+            $this->system === 'Windows'
+                ? 1
+                : (int) getenv('PHP_CLI_SERVER_WORKERS');
+
+        return max(0, min($limit, $workers - 1));
     }
 
     /** @param list<resource> $handles */

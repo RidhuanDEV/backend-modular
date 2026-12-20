@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-fastapi.git",
-    "commit": "2931c28ece5796a240f560a3bfa480101ed9594f",
+    "commit": "b778e0567d3a6b8786fa90ee8eae528056c9c307",
     "dirty": false
   },
   "requirements": {
@@ -74,7 +74,7 @@
     "src/app/core/context.py": "fffdc5eeaf51b478ba9ba8b1c5aaeef1049fd63ce863095d1263061a6813fb26",
     "src/app/core/errors.py": "c0c0b956bc575f02ddc0734fbb9e4e7f0531753da44900685322a432262b8bce",
     "src/app/core/event_loop.py": "66507bc42e7c68349b0504ad5ea130beb2255f527f62ebf1b74f30f3764ee5bd",
-    "src/app/core/inputs.py": "db5c3b83b122b2efb1f911b95efb62117c5774c6d0107c0d8c7dd01e6309cf59",
+    "src/app/core/inputs.py": "b884511fe13895aeafce5080dec94fe6790a92240f0eaa814057b3ffac303561",
     "src/app/core/logging.py": "ec78c8bbd432256419db212af6774213bc68994b660e96987fa5f869a8622ccf",
     "src/app/core/runtime.py": "a3a7d91464765df6c796b69788c5a2ea5d2fec03b777cba2819d7a7ab5cb79ee",
     "src/app/core/security.py": "76cefe5c73c668ec2bff97afc3fe2dd0b6688e4e9b953a661eaaffea19719f94",

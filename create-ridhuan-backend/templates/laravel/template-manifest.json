@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-laravel.git",
-    "commit": "f649e60e82dd6dcd9413dc122d46e30835bf7c2a",
+    "commit": "ce19099be4c88fd217adc1df5b21f632a7e1303a",
     "dirty": false
   },
   "requirements": {
@@ -38,7 +38,7 @@
     "DEPENDENCIES.md": "edb241b4029e844d545aa17197af37e60375a53c73e26936e1b3b3b486524ed3",
     "Dockerfile": "e56c051ef5c76704b4350fe711a5407c9aa63c808ee57cbba3e54bbed4fe264f",
     "LICENSE": "53ba2c47c406c564e6263f36c300ff2e2affb2fbc102c7becc34a412904eb6c3",
-    "README.md": "d2a312f2de097fbcd89e1ad1d547c3ed7509b23dadb55086e883494bbaf7a74d",
+    "README.md": "9badcc37ea03a02e9e92af241a991fe84e506665bb1d5ccad98a3ac74580604b",
     "SECURITY.md": "7f49ca56f3938da7a241a5784b1ab698ebc9927c5c20b8fe9908ca3eaf2a4b31",
     "app/Console/Commands/BackendCleanup.php": "d599e2c80d46f2d7cc526688e44921c29d4b2b08172dd71949f1e74bab8b3c7b",
     "app/Console/Commands/BackendInitialize.php": "af59cc781bc48d2bf9b6d21805baebc039c0ff6a70bb11634955e9b1b2bb185e",
@@ -62,7 +62,7 @@
     "app/Infrastructure/Outbox/Outbox.php": "df35187bbc427b47daeda881314a5544a433cdc752a0514e7b293dcf17e6f2bd",
     "app/Infrastructure/RateLimit/FileQuotaCleaner.php": "153011b9326d49f7dfc25bc466538078cc7fc894c65295f76a6b8530534350c4",
     "app/Infrastructure/RateLimit/Quota.php": "12d536b69a6e2c031bd9074224bc44dfab213afe4a96f8072103c8c7ec4a00af",
-    "app/Infrastructure/RateLimit/StreamSlots.php": "4c6ffa124ffe84a8dd253cf83f250928147f02448691dfdd97da85492204ec7f",
+    "app/Infrastructure/RateLimit/StreamSlots.php": "5f3398628b5f2d0c6e2a5b1f7703d25b775f294a8833b02c953fe38986c16e61",
     "app/Infrastructure/Storage/LaravelStorage.php": "3ad834bd9548eca96e3ebc88490935852fcfad1e4d83451ac1e886a8f5f387e0",
     "app/Infrastructure/Storage/ObjectStorage.php": "ef1853733b926418ecb0aea8c2e0f9b2810c091b87735c959b713663c90e911a",
     "app/Modules/Auth/Data/AccessClaims.php": "39de949beb17b032d1f47e1463c40cf10a960d6f36833fa5dcb7b71f07274d2f",
@@ -178,7 +178,7 @@
     "docs/DEPLOYMENT.md": "a1f5d1b1df10faaab84fce2e0992e3de26b37d537ca9774b4e5046ad8d93d149",
     "docs/GUIDEBOOK.md": "a8e01bab7b8d9186ced8468ce3d019ce4ec0ecfd1e72251a4b25991cbdfe2923",
     "docs/HARDENING-UPGRADE.md": "881c8aaa6b60d31348bf8d3bf48264ae7e9717f4ee1a909c99a288e15958e6c3",
-    "docs/REFERENCE.md": "9f4c90a700db5589aacf767eadcbe869ce154ba819c13ebe02b42c86abda1455",
+    "docs/REFERENCE.md": "12d669cc730db2fd0556e0fea40a657f84a3da85b1f8e434630202c57d0f6b69",
     "docs/SETUP.md": "d1914ee0b93db4a2d79345e2ddb1953c17bc4ea238cc36b90c76293a3ca1b02c",
     "docs/TESTING.md": "d645248f2f6d8090a4abc0e9a8fd2083653a4a1ceb4bbc4a34d089d349075a3f",
     "docs/UPGRADE.md": "9308899ff93c750bcc395bcd34bc5b6d36b9f7cdf67eee8eecf8e02e30c88eb9",
@@ -228,7 +228,7 @@
     "tests/Integration/InfrastructureTest.php": "06fe0097b333a6faff033a1dece68b8a854dbc1c2ab52fc6626d40f3d802fec2",
     "tests/Integration/ProcessTest.php": "f0c1177911681398fc1c53e047e8d29817333ce30d699b8ca6c89e37030919a8",
     "tests/TestCase.php": "1cdd2af8e86d6edbfad0d36d61b9708d208831a30b18b4d02e566fc1bbcb19df",
-    "tests/Unit/BoundaryTest.php": "1ce91fac025ae5dde5bfeb31db5a6afa36fc18c7a92b98503a7a301727198460",
+    "tests/Unit/BoundaryTest.php": "c761ad233dacd5f1658b738608564b19c3f6e1c0371aefabaea3e24b6652db1c",
     "tests/Unit/ModuleFilesTest.php": "0bc9f1a93c0bcc05ceb98c6a23fa116c686854928509977834489784ded3bfd4",
     "tests/Unit/OpenApiTest.php": "6fb67e8943b294190e730a71322c5121556722afc9232bb99f582c28c61c4d69"
   }

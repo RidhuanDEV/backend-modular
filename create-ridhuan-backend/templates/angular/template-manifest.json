@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-angular.git",
-    "commit": "a53de7396e527486c7c1911f3c2a7be465d71c6c",
+    "commit": "444c759c29cd9ecc312a6ccf1b6d5c0fef48416d",
     "dirty": false
   },
   "requirements": {
@@ -27,7 +27,7 @@
     "README.md": "6161af7f8c124bf2caba30afe95d5d3b310157b13914bc00f46699f71b424850",
     "angular.json": "f4142d294354bbc81e25f0ad295e5e530e3ac3126599be6be6a9ea4144ed4df1",
     "docs/API-CONTRACT.md": "820df605d8cca2974e5cf2806abe24b1e43b896195218934805029cb4e2e4233",
-    "docs/ARCHITECTURE.md": "87a2525486833575f4c2e580570e3c9e47816e4ac01851b0a835096a871d1b65",
+    "docs/ARCHITECTURE.md": "09e6058b144d53f2d0f0e7dbd9bc431026ef78ed56e82e7f568dedbbf986df07",
     "docs/DEPLOYMENT.md": "ddfbf3aaed5fca05a28cd282ca2f724763adb556e70ae0c1a9564658c69322f1",
     "docs/TESTING.md": "dcf3593fe5ed7967f05a3b31b210e5118b2bed53c067a792a8efe42018ed4828",
     "eslint.config.js": "36142296e9915055dda8fca8fa275f571482d6cf912975cda2711132c3c7a34f",
@@ -66,7 +66,7 @@
     "src/core/api/endpoints.ts": "ece0675facb2fdd779cb80b36626dabc00d3d47d207c87b895e491549ef2ec05",
     "src/core/api/errors.ts": "d0f08fe54f088dae23fc12361b14b9c2ba82f3db44f9e29b22e8b9e6d42abeb6",
     "src/core/api/queries.ts": "308e6ddbc0f9d5e6695c65a53f22c09eb2e7d4546de1d302791656d7b29f4d6a",
-    "src/core/api/schemas.ts": "06293b4e5a72fc4fc986bacab2fd3c992e44f617e81154397dfcd1f272513502",
+    "src/core/api/schemas.ts": "d3fe1aed9fc7b3a03b3fd5aa5b9619ddb078532c147fd9fadb92360c6dfeffdb",
     "src/core/inbox.ts": "656938968b5daf1d78a921e1f850edb9fce0ca8785a41f9efdf9c0dfd0735a49",
     "src/core/live.ts": "62a4e4a9afa184be5fe4d6716bd44798481600d6c1174724bae2fbbf66654c5e",
     "src/core/navigation.ts": "5752db4224da3f4975f17a792deb132bdc4463de1543c7373278160f9820df93",
@@ -75,7 +75,7 @@
     "src/core/session.ts": "b8b7713ac6992aa374c721d154b6931232ed8619bfd80f9ad930d7c9a25a8ce2",
     "src/core/test/backend.ts": "7f114cedf618dab502144ed8c38987502c8b83beade3e56d8db6cd3ee117e874",
     "src/core/test/client.test.ts": "074e403359bcb4b399e86f6f13798852d1ab937cb35ffca66602d44cef56cfdc",
-    "src/core/test/contract.test.ts": "521353334962733a6b92871c34a979640fae478598dfd14f60ceeb39c36106b5",
+    "src/core/test/contract.test.ts": "a2fb8b9af15792b220a1fb4c81e9cb79970c1e0af10557e4cd1bc5473b9ec065",
     "src/core/test/live.test.ts": "c07d8087a74661b974ae5e2e4e99c54b6b41acfc05c7faf63cb366fb1ccb28ee",
     "src/core/test/setup.ts": "5df67c63b94bb70af70187d621e2cb0e4cd633db8df5de3e271788f71c16bac8",
     "src/core/test/upload.test.ts": "e69cab2276c7c77e85d004183102a9886adfccc7c73d80b812329c9a3188448f",

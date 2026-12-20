@@ -69,7 +69,7 @@ sequenceDiagram
 <FileUpload label="Contract" @uploaded="(file) => (contractId = file.id)" />
 ```
 
-It uploads as soon as a file is chosen. Show it only with `PERMISSIONS.uploads`. The backends store file details but have no download address yet.
+It uploads as soon as a file is chosen. Show it only with `PERMISSIONS.uploads`. Laravel and Spring Boot can also send the stored file back, each in its own way. The other backends only keep its details, so add a download endpoint before you need one.
 
 <!-- @feature:uploads:end -->
 

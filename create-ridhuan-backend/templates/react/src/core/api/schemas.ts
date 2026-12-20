@@ -57,10 +57,8 @@ function nameUpTo(maximum: number) {
 // Requests are strict: an unknown field is a bug here, and the backend rejects it.
 export const credentials = z.strictObject({
   email,
-  password: z
-    .string()
-    .min(1, "Enter your password")
-    .refine(fitsPasswordHash, `Use at most ${LIMITS.passwordBytes} bytes`),
+  // Older accounts may have a longer password, so the server decides.
+  password: z.string().min(1, "Enter your password"),
 });
 
 export const registration = z.strictObject({ email, password: newPassword });

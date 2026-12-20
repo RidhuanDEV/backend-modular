@@ -48,6 +48,11 @@ describe("request schemas", () => {
     const input = { ...account, email: "  A@Example.TEST " };
     expect(schema.credentials.parse(input).email).toBe("a@example.test");
   });
+
+  it("lets an older account sign in with a long password", () => {
+    const input = { ...account, password: "x".repeat(100) };
+    expect(schema.credentials.safeParse(input).success).toBe(true);
+  });
   // @feature:notifications:start
 
   it.each(["a\r\nBcc: b", "t".repeat(161), "   "])(

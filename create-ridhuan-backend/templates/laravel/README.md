@@ -56,6 +56,8 @@ php artisan backend:validate-config
 php artisan serve --host=127.0.0.1 --port=8000
 ```
 
+For live notifications on Linux or macOS, start it with `PHP_CLI_SERVER_WORKERS=6 php artisan serve --no-reload` instead. On Windows, use Docker for them.
+
 Migrations run explicitly before new API replicas. Seed is a separate command; HTTP startup never changes the schema or creates accounts. Open [http://localhost:8000/docs](http://localhost:8000/docs) after the server starts.
 
 ### MySQL setup
