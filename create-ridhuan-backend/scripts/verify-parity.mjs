@@ -2,6 +2,7 @@
 // Per-template differences are explicit here so drift between stacks fails CI.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { verifyFrontendContract } from "./frontend-contract.mjs";
 
 export async function verifyParity({ id, baseURL, credentials }) {
   const call = async (path, { method = "GET", body, raw, token } = {}) => {
@@ -43,7 +44,10 @@ export async function verifyParity({ id, baseURL, credentials }) {
     call("/api/auth/login", { method: "POST", body: credentials }),
     [200],
   );
-  const token = login.data[id === "dotnet" ? "accessToken" : "token"];
+  const token = login.data.token;
+  // .NET clients written before the shared field name still read accessToken.
+  if (id === "dotnet") assert.equal(login.data.accessToken, token);
+  await verifyFrontendContract({ id, baseURL, credentials });
   const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
 
   // The seeded root role grants permissions created after seeding (anti-escalation exemption).

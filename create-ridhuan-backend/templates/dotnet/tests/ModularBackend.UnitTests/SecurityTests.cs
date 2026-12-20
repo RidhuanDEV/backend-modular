@@ -1,3 +1,7 @@
+// @feature:notifications:start
+using System.Text.Json;
+using System.Text.Json.Serialization;
+// @feature:notifications:end
 using Microsoft.Extensions.Configuration;
 // @feature:auth || email-worker:start
 using Microsoft.Extensions.FileProviders;
@@ -63,6 +67,40 @@ public sealed class SecurityTests
     }
 
     // @feature:auth:end
+
+    // @feature:auth:start
+    [TestMethod]
+    public void SharedTokenNameFollowsTheAccessToken()
+    {
+        var pair = new AuthTokensResult("access", "refresh", "Bearer", 900);
+        Assert.AreEqual("access", pair.Token);
+        Assert.AreEqual("next", (pair with { AccessToken = "next" }).Token);
+    }
+
+    // @feature:auth:end
+
+    // @feature:notifications:start
+    [TestMethod]
+    public void UnreadNotificationsKeepANullReadTime()
+    {
+        var item = new NotificationResult(
+            Guid.Empty,
+            Guid.Empty,
+            "t",
+            "b",
+            "NOT_REQUESTED",
+            null,
+            DateTimeOffset.UnixEpoch
+        );
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+        {
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        };
+        var json = JsonSerializer.Serialize(item, options);
+        Assert.IsTrue(json.Contains("\"readAt\":null", StringComparison.Ordinal), json);
+    }
+
+    // @feature:notifications:end
 
     // @feature:audit:start
     [TestMethod]

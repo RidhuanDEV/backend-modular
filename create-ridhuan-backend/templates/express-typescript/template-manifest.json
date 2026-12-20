@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-express-typescript-starter-postgre.git",
-    "commit": "eb51b58b73f6223b60a1409aa74a0340b16d748a",
+    "commit": "dafebc15771f038ca93730d48cac8f3341c7b84a",
     "dirty": false
   },
   "requirements": {
@@ -58,7 +58,7 @@
     "scripts/mysql-init-user.sh": "657b96c3bb1d73184d3cdfeed99056d1ad54b0a073bef9ba932436a4b852470c",
     "scripts/otel-collector.yaml": "ec14cf8f3ceeca6bb4c6754b4de13097f98babb9ca7874e36bd3fdc3f5ae3c82",
     "scripts/postgres-init-app-role.sh": "a7e21e22abe815def0e0e3876612173740cc1a5ba985243da6c78588143a16c4",
-    "src/app.ts": "db62b2e1c219454cd385537af8625340659f888d35c7acaa36353f5a97b7d687",
+    "src/app.ts": "ccb4bdfdddac09201d5bfefc00d25247318b42a7299d396522efaa36ddbb1804",
     "src/config/database-adapter.ts": "d470a809554d6323ab7649c7054036218edb1447b67817490218b13ccbf5cda6",
     "src/config/env.ts": "35886bbf52cfa7c8cd25860f222979c46b9b3e0c5ead92d75c8f53b3277067ea",
     "src/config/load-env.ts": "df6689d552acbedddabcb15deea1a159052eb5a41b59763e8dba5793191686fc",
@@ -151,7 +151,7 @@
     "tests/env-loader.test.mjs": "34912cd1d158ef81f9247368804d2cdc2000a9c177ca7d2cdddd2397bdf16750",
     "tests/env-policies.test.mjs": "a4f264f2ffe78fc85c55504e84e972574065a8ae17d58a5c8a56c0df686c25f5",
     "tests/hardening-config.test.mjs": "a553d95b524108e916268ac17079aebaa5108878eb4c2adef9bb17180dfe41e7",
-    "tests/health-cors.test.mjs": "0dff8610713f506f9fbc11c4c43a1fb7899db5ce740018505bfbfe24e77dad2a",
+    "tests/health-cors.test.mjs": "a7721d3b8fd88a33001d53ab1a055044f6e7a968a550e5f5e7b26c083c9eaf69",
     "tests/input-errors.test.mjs": "ca8223651a4dd3ba2a523e59b5d2576aa2749751fdd8035d8f102809bc9f8cc4",
     "tests/notifications.integration.mjs": "69700e6f070c35c140a9366110a55c708e7eb192afd461d6a6ae1eb3058a9092",
     "tests/openapi-contract.test.mjs": "ab9d936c0e4282c23d1448a951e5d546f332945b657d5db80ffac4f47d1c16b5",

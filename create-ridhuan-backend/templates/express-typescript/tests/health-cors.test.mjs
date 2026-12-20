@@ -44,6 +44,28 @@ test("liveness is independent of database and readiness checks required dependen
   }
 });
 
+test("unknown routes and methods return the JSON envelope", async () => {
+  const { app } = await import("../dist/app.js");
+  const server = app.listen(0);
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    for (const [path, method] of [
+      ["/api/missing", "GET"],
+      ["/live", "DELETE"],
+    ]) {
+      const response = await fetch(base + path, { method });
+      assert.equal(response.status, 404);
+      assert.deepEqual(await response.json(), {
+        success: false,
+        message: "Not Found",
+        errors: [],
+      });
+    }
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
 test("CORS allows listed origins, rejects others and permits requests without Origin", async () => {
   const { app } = await import("../dist/app.js");
   const server = app.listen(0);

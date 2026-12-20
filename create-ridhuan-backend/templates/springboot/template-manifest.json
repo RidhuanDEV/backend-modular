@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-springboot.git",
-    "commit": "8da5a9f445050063fca66e23515db6b92460d091",
+    "commit": "d8fb7317dce5feff8efb278f6a137694582a4cb3",
     "dirty": false
   },
   "requirements": {
@@ -17,8 +17,8 @@
   "identity": "com.example.backend",
   "files": {
     ".dockerignore": "6d92eda6086c8cb7e37b1449289dfb0a1fee9ec37db8f1aa91ac64e2466d7d07",
-    ".env.example": "74294d16d52d73df5797f5885381b5018d3ac1ef9b09711e7b28f9bfd4e519a9",
-    ".env.mysql.example": "d7a1f3f2accc82ff6b598b789420217153a23e5e39e7812b6c0110b1bfc01b67",
+    ".env.example": "84d77212fea20883b62c752995a2a90d9c297c9a03492f530a90017652fa76c3",
+    ".env.mysql.example": "58924431f8577b51331b25c4f65f72869d1484ab94d98c5d86306d703852d3d3",
     ".mvn/wrapper/maven-wrapper.properties": "9e702bcd7e68ba1cace0a3382a7082e6e1e1b321688a7a3fbf4d5ae7eb0af533",
     "AGENTS.md": "598be329e371a16a3d514138241ae657c313016ef3d76b4f60f4d18b13c94f39",
     "CLAUDE.md": "793f419e45602e360fa1283bad1635b2557da6f50440974afdac98a42d48d66c",
@@ -67,7 +67,7 @@
     "src/main/java/com/example/backend/config/LocalEnvironment.java": "07fc6ee4007b96469b9a0095d5d9f9a85bd5b4c5d5457b5d0b57d86abb6dde42",
     "src/main/java/com/example/backend/config/OpenApiConfiguration.java": "b678860ef1e3ad173219fad85de1e01d1565b72ad7f250776c2e899aa1b99500",
     "src/main/java/com/example/backend/config/PlatformConfiguration.java": "f9fab86754d4d4cd78d9679024cfa73fe4cd625fa8b8bc10a75c52878565ef8a",
-    "src/main/java/com/example/backend/config/Settings.java": "3fd71c621e164e09c21b47be195f89006a838d0ada20a9ec8e845a1095d27e30",
+    "src/main/java/com/example/backend/config/Settings.java": "c86753bb66d87fe31a17fcf2a0aa456391d10bb1862399da6c94952fa7c8a773",
     "src/main/java/com/example/backend/config/package-info.java": "8f7b3628ac697a3736c94bbd606ba784d47c51de3f4d838c34901e58d5bb2737",
     "src/main/java/com/example/backend/notifications/NotificationController.java": "8db9b8802b5b5846d2dade76251fde3d29e7fea32405d5534a0172a6f01cd41d",
     "src/main/java/com/example/backend/notifications/NotificationDto.java": "b836fc538321ece9b4933131865090a2628c3e07a360cff9daa70a504c070213",
@@ -121,7 +121,7 @@
     "src/main/java/com/example/backend/platform/ratelimit/Quota.java": "97aae48f3000aa9a738e6a8efb3369c425dffe13634c638a51941decedfbb80f",
     "src/main/java/com/example/backend/platform/ratelimit/package-info.java": "52eedc43e18aaadac268e18840d66e38b680446beba59f43d3fc525cf4b32799",
     "src/main/java/com/example/backend/platform/security/Access.java": "c1149d36e683af580b4cc8739b314a8cf2fe998de95de095538edd26c1ff6182",
-    "src/main/java/com/example/backend/platform/security/SecurityConfiguration.java": "cc2c85fc0702cb00404cfb272bade0e382a2f24e999f7403ff16ff9c978ff721",
+    "src/main/java/com/example/backend/platform/security/SecurityConfiguration.java": "cc1d2a46e49ca93ff7d55a02976995731662cda528ce43484396a640627c900f",
     "src/main/java/com/example/backend/platform/security/package-info.java": "96db691c8dafe6efc875454053e96f5cf6f248901918ea1720ef2af87643d3b5",
     "src/main/java/com/example/backend/platform/storage/LocalStorage.java": "7b1b393df548f94ce8434c2979d4fdcbcaad6a21dad5efe02bd3a20571b693ca",
     "src/main/java/com/example/backend/platform/storage/ObjectStorage.java": "d8ee8649adda642e668a511f6198ad8710ae6c66c9d2636540ea07e54525e2e7",

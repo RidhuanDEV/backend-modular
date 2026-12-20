@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/golang-backend.git",
-    "commit": "121608c36fde43c7169d7e40309fbc3f80fb431d",
+    "commit": "c37c9379bcb5a77f2ec7bae668198958d45033ef",
     "dirty": false
   },
   "requirements": {
@@ -147,8 +147,8 @@
     "internal/httpapi/registry.go": "9d726cd1a77270acab94e95d5f44157c5709ef7f4b4bddd552356e9bbace3d8a",
     "internal/httpapi/roles.go": "bada5059886f83cf43df82ecd930e5aa9c7ff7d8261fcc80c3e7cf7055584b80",
     "internal/httpapi/routes.go": "ed74d0b0842412ef3cbe21867360fbd0908abd1fc6e30db26c5b1bb52e706d87",
-    "internal/httpapi/server.go": "9721cf618800d92b732b8b52ce72bc7d50e49c8bcbe3eb666b868592bdbe49dc",
-    "internal/httpapi/server_test.go": "831feae347072363a95eac7549fc1c5c9294249d8b8d307b575f20e48706760c",
+    "internal/httpapi/server.go": "9d76aecbb42fa34afe75631ebd110ac79fe5bd0bf59a389e9a082a5356a078b7",
+    "internal/httpapi/server_test.go": "767d56b139fc31c1bda4d307ccf8d3f55bb5da207d904fce263a275f70b2ac2e",
     "internal/httpapi/system.go": "478e38b367fd4ce8aef90cca3eeb3f6e9471de3d3196fb448b8fc765fed3edf9",
     "internal/httpapi/test_dependencies_test.go": "45b0a54ad90e5eb0bccbd076a0f68bf983f89704bd91888614bedec98dc63e73",
     "internal/httpapi/types.go": "c736d005b53a9f586c93d272a9c0e012c9fdd5eb6d526c630e763413b7806953",
@@ -157,7 +157,7 @@
     "internal/jobs/cleanup.go": "fcd87abf5cf4b97ecc816aa85ee14bba2eb46d2aa3ee301f818d2e9099c4c48c",
     "internal/jobs/worker.go": "a7f96040b6b51fafa7727383655b30311981e80aa65b44d1ee4a66aaf54ce06e",
     "internal/model/model.go": "e473b0e5e0ae0bdddebde01d69876433abf470ee09185a92b0bb2a9f9489c2c9",
-    "internal/notification/service.go": "2b9742cb3302bf81dc7a1409e1a808aca2539ea1ddc6c7c446068e7f2a9b8bee",
+    "internal/notification/service.go": "f0d69f7b27a0b58abe2ccb3da0992938b3689a2c8c28e92a263c45e189d6c91b",
     "internal/permission/service.go": "756fe59ff82a9ad4b5e2774c5af486489874f452f32d2edfea85a1c5c2558103",
     "internal/ratelimit/limiter.go": "99f0b8df9d9aeddc99f77f5690281e80536ffb30465e0492a7db36b93209e1e1",
     "internal/ratelimit/limiter_test.go": "070c8a87381b803fdc165cc46c3de79c800804d5b5146920d4a4933ac1285879",

@@ -38,9 +38,10 @@ function mapRole(value: RoleRecord): RoleResponseDto {
   return {
     id: value.id,
     name: value.name,
-    permissions: value.permissions.map((item) => ({
-      id: item.permission.id,
-      name: item.permission.name,
+    permissions: value.permissions.map(({ permission: { id, name } }) => ({
+      id,
+      name,
+      permission: { id, name },
     })),
     createdAt: value.createdAt.toISOString(),
     updatedAt: value.updatedAt.toISOString(),
@@ -57,7 +58,10 @@ function isRoleResponse(value: unknown): value is RoleResponseDto {
       (item) =>
         isRecord(item) &&
         typeof item.id === "string" &&
-        typeof item.name === "string",
+        typeof item.name === "string" &&
+        isRecord(item.permission) &&
+        item.permission.id === item.id &&
+        item.permission.name === item.name,
     ) &&
     typeof value.createdAt === "string" &&
     typeof value.updatedAt === "string"

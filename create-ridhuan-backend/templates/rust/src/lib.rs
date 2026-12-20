@@ -4,8 +4,9 @@ pub mod selection;
 pub mod store;
 use axum::{
     Json, Router,
+    body::Body,
     extract::{Path, Request, State},
-    http::{HeaderValue, StatusCode},
+    http::{HeaderValue, StatusCode, header},
     middleware::{self, Next},
     response::{IntoResponse, Response},
     routing::get,
@@ -16,11 +17,33 @@ use std::time::{Duration, Instant};
 use store::Store;
 
 type Reply = (StatusCode, Json<Value>);
+// `success` and `message` match the other backends. `error` stays for existing clients.
+fn failure(status: StatusCode, error: &str) -> Value {
+    let message = status.canonical_reason().unwrap_or("Error");
+    json!({"success":false,"message":message,"error":error})
+}
 fn unavailable() -> Reply {
-    (
-        StatusCode::SERVICE_UNAVAILABLE,
-        Json(json!({"error":"unavailable"})),
-    )
+    let status = StatusCode::SERVICE_UNAVAILABLE;
+    (status, Json(failure(status, "unavailable")))
+}
+// Axum rejects bad input, unknown routes and wrong methods with plain text or an empty body.
+fn enveloped(response: Response) -> Response {
+    let status = response.status();
+    let json = response
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .is_some_and(|v| v.as_bytes().starts_with(b"application/json"));
+    if json || !(status.is_client_error() || status.is_server_error()) {
+        return response;
+    }
+    let reason = status.canonical_reason().unwrap_or("Error");
+    let (mut parts, _) = response.into_parts();
+    parts.headers.remove(header::CONTENT_LENGTH);
+    parts.headers.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/json"),
+    );
+    Response::from_parts(parts, Body::from(failure(status, reason).to_string()))
 }
 async fn live() -> Json<Value> {
     Json(json!({"status":"ok"}))
@@ -35,7 +58,10 @@ async fn ready(State(store): State<Store>) -> Reply {
 async fn catalog(State(store): State<App>, Path(id): Path<i32>) -> Reply {
     match store.title(id).await {
         Ok(Some(title)) => (StatusCode::OK, Json(json!({"id":id,"title":title}))),
-        Ok(None) => (StatusCode::NOT_FOUND, Json(json!({"error":"not_found"}))),
+        Ok(None) => {
+            let status = StatusCode::NOT_FOUND;
+            (status, Json(failure(status, "not_found")))
+        }
         Err(_) => unavailable(),
     }
 }
@@ -49,7 +75,7 @@ async fn request_context(request: Request, next: Next) -> Response {
         .and_then(|s| uuid::Uuid::parse_str(s).ok())
         .unwrap_or_else(uuid::Uuid::new_v4);
     let mut response = match tokio::time::timeout(Duration::from_secs(6), next.run(request)).await {
-        Ok(response) => response,
+        Ok(response) => enveloped(response),
         Err(_) => unavailable().into_response(),
     };
     if let Ok(value) = HeaderValue::from_str(&id.to_string()) {
