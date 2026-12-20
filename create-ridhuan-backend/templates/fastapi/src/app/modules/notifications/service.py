@@ -1,7 +1,7 @@
 import asyncio
 import logging
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Coroutine
 from uuid import UUID
 
 from fastapi.sse import ServerSentEvent
@@ -129,6 +129,47 @@ async def cursor(ctx: Context, last_id: UUID | None) -> int | None:
     return row.sequence
 
 
+Batch = list[tuple[NotificationResponse, int]]
+# The event loop keeps only weak references to tasks.
+_queries: set[asyncio.Task[Batch | None]] = set()
+
+
+async def next_batch(
+    run: Runtime, recipient: UUID, after: int | None, unread_only: bool
+) -> Batch | None:
+    """Returns None when the stream has to end."""
+    try:
+        async with run.sessions() as session:
+            if await user_by_id(session, recipient) is None:
+                return None
+            statement = select(Notification).where(
+                Notification.recipient_id == recipient
+            )
+            if after is not None:
+                statement = statement.where(Notification.sequence > after)
+            if unread_only:
+                statement = statement.where(Notification.read_at.is_(None))
+            rows = await session.scalars(
+                statement.order_by(Notification.sequence).limit(50)
+            )
+            return [(public_notification(row), row.sequence) for row in rows]
+    except DBAPIError:
+        # Headers are already sent. Finish the stream without provider payloads.
+        logger.warning("Notification stream database unavailable")
+        return None
+
+
+async def uninterrupted(work: Coroutine[None, None, Batch | None]) -> Batch | None:
+    """
+    Lets a query finish when the client leaves. Cancelling it halfway would
+    break its database connection instead of returning it to the pool.
+    """
+    task = asyncio.create_task(work)
+    _queries.add(task)
+    task.add_done_callback(_queries.discard)
+    return await asyncio.shield(task)
+
+
 async def stream(
     run: Runtime, recipient: UUID, expiry: int, after: int | None
 ) -> AsyncIterator[ServerSentEvent]:
@@ -138,30 +179,11 @@ async def stream(
     last_heartbeat = 0.0
     unread_only = after is None
     while time.monotonic() < deadline:
-        try:
-            async with run.sessions() as session:
-                if await user_by_id(session, recipient) is None:
-                    return
-                statement = select(Notification).where(
-                    Notification.recipient_id == recipient
-                )
-                if after is not None:
-                    statement = statement.where(Notification.sequence > after)
-                if unread_only:
-                    statement = statement.where(Notification.read_at.is_(None))
-                rows = list(
-                    await session.scalars(
-                        statement.order_by(Notification.sequence).limit(50)
-                    )
-                )
-                responses = [public_notification(row) for row in rows]
-                sequences = [row.sequence for row in rows]
-        except DBAPIError:
-            # Headers are already sent. Finish the stream without provider payloads.
-            logger.warning("Notification stream database unavailable")
+        batch = await uninterrupted(next_batch(run, recipient, after, unread_only))
+        if batch is None:
             return
         # No database session or transaction is held while writing/waiting on clients.
-        for item, sequence in zip(responses, sequences, strict=True):
+        for item, sequence in batch:
             yield ServerSentEvent(
                 raw_data=item.model_dump_json(), event="notification", id=str(item.id)
             )
@@ -169,5 +191,5 @@ async def stream(
         if time.monotonic() - last_heartbeat >= 15:
             yield ServerSentEvent(comment="heartbeat")
             last_heartbeat = time.monotonic()
-        if len(responses) < 50:
+        if len(batch) < 50:
             await asyncio.sleep(3)

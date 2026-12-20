@@ -114,7 +114,8 @@
       ],
       "files": [
         "src/app/modules/notifications/**",
-        "src/app/platform/jobs/models.py"
+        "src/app/platform/jobs/models.py",
+        "tests/unit/test_notification_stream.py"
       ],
       "migrations": {},
       "dependencies": [],

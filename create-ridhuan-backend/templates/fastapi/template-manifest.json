@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-fastapi.git",
-    "commit": "b778e0567d3a6b8786fa90ee8eae528056c9c307",
+    "commit": "a69dc608b494b48acf7c337e311a968d5dc16a05",
     "dirty": false
   },
   "requirements": {
@@ -93,7 +93,7 @@
     "src/app/modules/notifications/models.py": "4fcfef80842d175bb0f12ed966b98d95a8561041d2b22cdbfe4238a377cded22",
     "src/app/modules/notifications/router.py": "9dadaf8ed24b52bc69b2aff943681ba890a8746cdbc375649d2f6ae23a7a8883",
     "src/app/modules/notifications/schemas.py": "b599b5e12f29a9a3c7fc76734958f6bdfe7dc683b9d16e3dc0483993aa43043a",
-    "src/app/modules/notifications/service.py": "cf7859c6c062a309246c347233c0a678d71824a79a8e64499dd477d337ba7b7a",
+    "src/app/modules/notifications/service.py": "351436cc2dfbfe02c3b09ee46d3536bcc0f9454e4bca630fbf55fbb7a4c789cb",
     "src/app/modules/notifications/stream_slots.py": "eed81de02c7cef820787e470dc094da00a97219837d9721f41b1ae7c5972eff0",
     "src/app/modules/permissions/models.py": "9863fca961445b10fda56d203e5709398e66dddb22dbfa799f5ff9a0c622bb2d",
     "src/app/modules/permissions/router.py": "4fba0f300ab24153291d6da5efde5c66755c0c7e35d4d1bb492d20cd65505b37",
@@ -128,12 +128,13 @@
     "src/app/platform/redis.py": "70720bd4fbd73cd331c5b97e52af54e18e711959331920504955fe64b303fd4c",
     "src/app/platform/storage/service.py": "181ccce2391024c6c5828ae9fec39108d80024514611c7e5a510f6fd7afb44b3",
     "src/app/platform/telemetry.py": "1c2e677ba8a9ec604ff0b6b6fe4d96f6096e814e495a57d517eefe139851f3df",
-    "template-features.json": "25c276ccd98f29c3e027a9b553a9b97f9b51017b3f30e3adeb29d73eb75e3fc4",
+    "template-features.json": "d0ec9ff677926f83ba5a03e6fe94e32200a67b86805994deeb6c5c2bf3b412e0",
     "tests/integration/test_access_cache.py": "0c534e4c1b64ae2a8ba8083ebd40246f9ecb0f61c88d3e7352f805d02ebde0fe",
     "tests/integration/test_database.py": "53a2f75c8325f973e3f5c0b15c2169a99f6e293c68c1889af7a5a3eaa71b3513",
     "tests/unit/test_blocking.py": "8bcaa8d8d12e1dc287c26e1867cd878f76e23085e980fb36c640b82c3c081a13",
     "tests/unit/test_contract.py": "c659dc5fa8e5378763d53934afe404f1252a50ec4adf11d5821b81eba141b6c8",
     "tests/unit/test_mail.py": "f69e6ef304744f356d2d88c509ccbc78e6ab5898ddc9758d5c3da78f3f3481bb",
+    "tests/unit/test_notification_stream.py": "7f0962bfc2d5f09c3e3205731c06217a6b43ea6653924102308b52d5b991ae55",
     "tests/unit/test_session.py": "2d37520696c241008f30260a5778926a114053dd2f81065524b5abccea01306c",
     "uv.lock": "cdbb6d77b92c8b694206a695724df1b164e1fc464d5b872c283724dd94cd6dd2"
   }
