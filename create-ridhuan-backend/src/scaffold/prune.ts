@@ -10,14 +10,14 @@ import type {
 } from "../types.js";
 
 const MARKER_START =
-  /^\s*(?:\/\/|#|--|\/\*|<!--)\s*@feature:([A-Za-z0-9_!&|\s-]+):start(?:\s*(?:\*\/|-->))?\s*$/;
+  /^\s*(?:\/\/|#|--|\{?\/\*|<!--)\s*@feature:([A-Za-z0-9_!&|\s-]+):start(?:\s*(?:\*\/\}?|-->))?\s*$/;
 const MARKER_ELSE =
-  /^\s*(?:\/\/|#|--|\/\*|<!--)\s*@feature:([A-Za-z0-9_!&|\s-]+):else(?:\s*(?:\*\/|-->))?\s*$/;
+  /^\s*(?:\/\/|#|--|\{?\/\*|<!--)\s*@feature:([A-Za-z0-9_!&|\s-]+):else(?:\s*(?:\*\/\}?|-->))?\s*$/;
 const MARKER_END =
-  /^\s*(?:\/\/|#|--|\/\*|<!--)\s*@feature:([A-Za-z0-9_!&|\s-]+):end(?:\s*(?:\*\/|-->))?\s*$/;
+  /^\s*(?:\/\/|#|--|\{?\/\*|<!--)\s*@feature:([A-Za-z0-9_!&|\s-]+):end(?:\s*(?:\*\/\}?|-->))?\s*$/;
 
 const TEXT_EXTENSIONS =
-  /\.(ts|mts|cts|js|mjs|cjs|py|go|mod|cs|csproj|slnx|props|xml|java|php|prisma|sql|json|ya?ml|toml|md|sh|ps1|ini|env|example|txt|neon)$/i;
+  /\.(ts|tsx|vue|css|mts|cts|js|mjs|cjs|py|go|mod|cs|csproj|slnx|props|xml|java|php|prisma|sql|json|ya?ml|toml|md|sh|ps1|ini|env|example|txt|neon)$/i;
 const TEXT_FILENAMES = new Set([
   "Dockerfile",
   "Makefile",

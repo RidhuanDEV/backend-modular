@@ -56,7 +56,7 @@ export function nextSteps(
   const hasAuth = answers.features.includes("auth");
   const hasEmailWorker = answers.features.includes("email-worker");
   const uvRun = lockfilePruned ? "uv run" : "uv run --locked";
-  const steps = [`cd "${answers.projectName}"`];
+  const steps = [`cd "${answers.projectName}${answers.frontend ? "/backend" : ""}"`];
   if (answers.mode === "docker") {
     if (answers.templateId === "springboot")
       steps.push("docker compose build app", "docker compose up -d --wait");

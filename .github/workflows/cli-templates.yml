@@ -16,6 +16,9 @@ on:
       - modular-springboot
       - modular-laravel
       - modular-rust
+      - modular-react
+      - modular-vue
+      - modular-angular
   pull_request:
     paths:
       - .github/workflows/cli-templates.yml
@@ -31,6 +34,9 @@ on:
       - modular-springboot
       - modular-laravel
       - modular-rust
+      - modular-react
+      - modular-vue
+      - modular-angular
   workflow_dispatch:
     inputs:
       verification:
@@ -85,7 +91,7 @@ jobs:
       - name: Verify bundled templates match submodules
         run: test -z "$(git status --porcelain -- templates/)" || (echo "Bundled templates drifted from submodules; run npm run prepare:templates." && git status --short -- templates/ && exit 1)
       - run: npm run build
-      - run: node --test scripts/test-framework-catalog.mjs scripts/test-quality-matrix.mjs scripts/test-release-gate.mjs scripts/test-verify-published.mjs scripts/test-preflight-runtime.mjs scripts/test-frontend-contract.mjs
+      - run: node --test scripts/test-framework-catalog.mjs scripts/test-quality-matrix.mjs scripts/test-release-gate.mjs scripts/test-verify-published.mjs scripts/test-preflight-runtime.mjs scripts/test-frontend-contract.mjs scripts/test-frontend-scaffold.mjs
       - run: python3 -B scripts/test_runtime_diagnostics.py
       - name: Generate consumer and Compose matrices
         id: catalog
@@ -411,6 +417,10 @@ jobs:
       RUSTUP_TOOLCHAIN: "1.100.1"
       CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
+      # The contract checks come from the source. The projects come from the package.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: source
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 24.15.0
@@ -480,6 +490,9 @@ jobs:
           export MYSQL_ROOT_PASSWORD="$(openssl rand -hex 32)"
           export POSTGRES_PASSWORD="$(openssl rand -hex 32)"
           export JWT_SECRET="$(openssl rand -hex 32)"
+          export ADMIN_EMAIL=admin@example.test ADMIN_PASSWORD="$(openssl rand -hex 24)"
+          export CONTRACT_EMAIL="$ADMIN_EMAIL" CONTRACT_PASSWORD="$ADMIN_PASSWORD" RATE_LIMIT_MAX=100000
+          checks="$GITHUB_WORKSPACE/source/create-ridhuan-backend/scripts"
           for db in postgresql mysql; do
             node node_modules/create-ridhuan-backend/dist/bin/index.js "stack-$db" -t rust --database "$db" --mode docker --preset full --deployment api-worker
             (
@@ -488,13 +501,13 @@ jobs:
               node --input-type=module <<'JS'
           import {writeFileSync} from "node:fs";
           const labels = {"shadow.ephemeral": "true", "shadow.run": process.env.COMPOSE_PROJECT_NAME};
-          const services = Object.fromEntries(["api","db","redis","migrate","worker"].map(name =>
-            [name, ["api","worker","migrate"].includes(name) ? {labels, build: {labels}} : {labels}]));
+          const services = Object.fromEntries(["api","db","redis","migrate","worker","seed"].map(name =>
+            [name, ["api","worker","migrate","seed"].includes(name) ? {labels, build: {labels}} : {labels}]));
           writeFileSync("compose.override.yaml", JSON.stringify({services, volumes: {database:{labels}, uploads:{labels}},
             networks: {default:{labels}}}), {flag:"wx"});
           JS
               cleanup() {
-                docker compose --profile background down --volumes --rmi local --timeout 35
+                docker compose --profile background --profile seed down --volumes --rmi local --timeout 35
                 for kind in container volume network image; do
                   options=(-q --filter "label=shadow.run=$COMPOSE_PROJECT_NAME")
                   if [ "$kind" = container ]; then options+=(--all); fi
@@ -511,10 +524,13 @@ jobs:
                 test "$status" = 200
               done
               docker compose exec -T api backend check-ready
+              docker compose --profile seed run --rm seed
+              node "$checks/frontend-contract.mjs" rust http://127.0.0.1:8080
+              node "$checks/strict-validation.mjs" rust http://127.0.0.1:8080
               docker compose --profile background ps --status running --services | grep -Fx worker
               docker compose run --rm --no-deps api recover-uploads
             )
-            echo "- Rust Compose $db passed probes, worker, recovery and teardown" >> "$GITHUB_STEP_SUMMARY"
+            echo "- Rust Compose $db passed probes, the frontend contract, worker, recovery and teardown" >> "$GITHUB_STEP_SUMMARY"
           done
 
   publish:

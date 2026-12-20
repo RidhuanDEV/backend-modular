@@ -8,7 +8,7 @@
 
 Select Rust with `--template rust`. The legacy `--experimental` flag is optional. Manual and Docker Compose projects default to `minimal` and accept `auth-rbac`, `full` or individual features on PostgreSQL or MySQL. See the [Rust verification plan](docs/QUALITY-MATRIX.md#rust-axum). All eight frameworks appear in the menu.
 
-**Choose your framework. Generate one backend. Run it your way.**
+**Choose your framework. Generate one backend, with a frontend if you want one. Run it your way.**
 
 [![Main CI](https://github.com/RidhuanDEV/backend-modular/actions/workflows/cli-templates.yml/badge.svg?branch=main&event=push)](https://github.com/RidhuanDEV/backend-modular/actions/workflows/cli-templates.yml)
 [![GitHub stars](https://img.shields.io/github/stars/RidhuanDEV/backend-modular?style=flat-square)](https://github.com/RidhuanDEV/backend-modular/stargazers)
@@ -44,6 +44,14 @@ The wizard asks for your framework, database, ports, and manual or Docker setup.
 npx create-ridhuan-backend@latest my-api --template express-typescript --database postgresql --mode docker --yes
 ```
 
+For the same backend with an admin interface in React, Vue or Angular:
+
+```sh
+npx create-ridhuan-backend@latest my-app --template express-typescript --frontend react --yes
+```
+
+This writes `my-app/backend` and `my-app/frontend`. Start with `my-app/README.md`.
+
 Open the generated **`GETTING-STARTED.md`** before running the application. Passwords are generated or entered through hidden prompts and saved in the ignored `.env` file.
 
 **Release note:** `@latest` uses the version published to npm. Repository changes and CI artifacts can be newer than that release. For the exact source revision, use the packed artifact described in the [CLI guide](create-ridhuan-backend/README.md#get-the-cli).
@@ -75,6 +83,16 @@ All eight templates in this source revision support **PostgreSQL and MySQL**.
 | Spring Boot | `springboot` | Spring MVC, JPA, Flyway | [Spring Boot repository](https://github.com/RidhuanDEV/modular-springboot) |
 | Laravel | `laravel` | Laravel, Eloquent, native migrations | [Laravel repository](https://github.com/RidhuanDEV/modular-laravel) |
 | Rust Axum | `rust` | Axum, Tokio, SQLx | [Rust repository](https://github.com/RidhuanDEV/modular-rust) |
+
+## Frontends
+
+| Frontend | Option | Main building blocks | Source |
+| --- | --- | --- | --- |
+| React | `--frontend react` | TanStack Router, Query, Form and Table, Zod | [modular-react](modular-react/README.md) |
+| Vue | `--frontend vue` | Vue Router, TanStack Query, Form and Table, Zod | [modular-vue](modular-vue/README.md) |
+| Angular | `--frontend angular` | Angular Router, TanStack Query, Form and Table, Zod | [modular-angular](modular-angular/README.md) |
+
+Each one covers sign-in, users, roles, permissions, live notifications and file uploads, and works with all eight backends. They share one [API contract](docs/FRONTEND-CONTRACT.md) and no code package.
 
 Read the [CLI framework table](create-ridhuan-backend/README.md#choose-a-framework) for host tool requirements. Each framework keeps its own contracts, migrations, and development conventions.
 
@@ -120,6 +138,10 @@ backend-modular/
 ├── modular-fastapi/                    # FastAPI source submodule
 ├── modular-springboot/                 # Spring Boot source submodule
 ├── modular-laravel/                    # Laravel source submodule
+├── modular-rust/                       # Rust source submodule
+├── modular-react/                      # React frontend
+├── modular-vue/                        # Vue frontend
+├── modular-angular/                    # Angular frontend
 ├── docs/                               # Plans, audits, and verification evidence
 ├── .github/workflows/                  # CI and explicit publication workflow
 ├── .gitmodules                         # Source repository paths and URLs

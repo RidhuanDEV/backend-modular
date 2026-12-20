@@ -5,7 +5,7 @@ import { objectRecord, readManifest } from "../templates.js";
 import type { ProjectAnswers, TemplateManifest } from "../types.js";
 import { templateRegistry } from "../templates.js";
 
-export async function verifySnapshot(source: string, manifest: TemplateManifest): Promise<void> {
+export async function verifySnapshot(source: string, manifest: Pick<TemplateManifest, "files">): Promise<void> {
   if (!("gitignore.template" in manifest.files) || Object.keys(manifest.files).length === 0) throw new Error("Template ignore asset is missing");
   for (const [path, expected] of Object.entries(manifest.files)) {
     const target = resolve(source, path);

@@ -4,6 +4,30 @@ All notable changes to **`backend-modular`** and **`create-ridhuan-backend`** ar
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and `create-ridhuan-backend` adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `--frontend react|vue|angular` writes `backend/` and `frontend/` with one README, one set of rules and one Compose file. It adds `auth` and `rbac`, and switches the backend to the refresh cookie. All eight backends are supported.
+- A notification bell with live updates and a file upload control in all three frontends.
+- `GET /api/auth/me` returns the caller's permission names.
+- An access cache for user status and role permissions in all eight backends, with the `redis` feature. Entries last at most 60 seconds (`ACCESS_CACHE_TTL_SECONDS`, ASP.NET Core `Cache__AccessTtlSeconds`) and are cleared when access changes. Endpoints marked live always read the database.
+- Architecture, API and database guides for each backend, and language rules in each `AGENTS.md`.
+
+### Changed
+
+- Every backend refuses the same invalid input: unknown fields and query parameters, blank names, repeated permission IDs, emails over 255 characters, new passwords over 72 bytes and unknown sort columns. **Clients that relied on silent fixes now get 400 or 422.**
+- Express accepts JSON bodies only. URL-encoded forms are no longer parsed.
+- **Rust now follows the shared API.** Permissions are stored in the database and can be managed, roles list permission objects, users can be created, edited and deleted, changes answer 200 with data, the notification stream sends one event per item, and uploads accept PNG, JPEG and PDF up to 10 MiB. New passwords need 6 to 72 bytes. Migration 0005 turns `notifications.send` into `manage_notifications` and drops `roles.read`. A new role ends the user's sessions.
+- Rust reads `RATE_LIMIT_MAX`, `TRUST_PROXY_HOPS` and `UPLOAD_MAX_BYTES`. Its error messages now name the problem.
+- Rust routes cannot be registered without an access rule. Invalid requests without a valid token now get 401 before their body is checked.
+
+### Fixed
+
+- Spring Boot and Laravel ignored unknown fields. Spring Boot also accepted numbers as text.
+- Laravel answered 500 to an empty `page`. Spring Boot answered 503 to a very large one.
+- Express and ASP.NET Core could stall for seconds when Redis was unreachable. Reads now fall back to the database at once.
+
 ## [2.0.0] - 2026-12-14
 
 ### Changes since 1.8.8

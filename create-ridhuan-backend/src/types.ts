@@ -1,4 +1,5 @@
 export type TemplateId = keyof typeof import("./frameworks.mjs").frameworks;
+export type FrontendId = keyof typeof import("./frontends.mjs").frontends;
 export type DatabaseProvider = "postgresql" | "mysql";
 export type UploadStorageType = "local" | "s3";
 export type Deployment = "modular-monolith" | "api-worker" | "microservice";
@@ -42,6 +43,8 @@ export interface CliArguments {
   readonly database?: DatabaseProvider;
   readonly projectName?: string;
   readonly template?: TemplateId | keyof typeof import("./frameworks.mjs").dedicatedFrameworks;
+  readonly frontend?: FrontendId;
+  readonly noFrontend?: boolean;
   readonly preset?: FeaturePreset;
   readonly features?: readonly FeatureId[];
   readonly port?: number;
@@ -66,7 +69,9 @@ export interface CliArguments {
 }
 export interface ProjectAnswers {
   readonly deployment?: Deployment;
+  readonly frontend?: FrontendId;
   readonly databaseProvider: DatabaseProvider;
+  /** The backend folder. With a frontend it lies inside the project folder. */
   readonly targetDirectory: string;
   readonly projectName: string;
   readonly packageName: string;

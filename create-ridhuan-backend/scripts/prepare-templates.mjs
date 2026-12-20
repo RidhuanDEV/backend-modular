@@ -1,5 +1,6 @@
 import { checkDestination } from "./snapshot-destination.mjs";
 import { frameworks, dedicatedFrameworks } from "../src/frameworks.mjs";
+import { frontends } from "../src/frontends.mjs";
 import { validateCatalog, validateFeaturePaths } from "./framework-catalog.mjs";
 import { execFileSync } from "node:child_process";
 import { mkdir, readFile, readdir, realpath, writeFile } from "node:fs/promises";
@@ -13,10 +14,15 @@ const only = process.argv.includes("--only")
   ? process.argv[process.argv.indexOf("--only") + 1]
   : undefined;
 validateCatalog(frameworks);
-for (const id of Object.keys(dedicatedFrameworks)) {
+for (const id of [...Object.keys(dedicatedFrameworks), ...Object.keys(frontends)]) {
   if (Object.hasOwn(frameworks, id)) throw new Error(id + ": duplicate framework ID");
 }
-const descriptors = { ...frameworks, ...dedicatedFrameworks };
+const providers = ["postgresql", "mysql"];
+const descriptors = {
+  ...frameworks,
+  ...dedicatedFrameworks,
+  ...Object.fromEntries(Object.values(frontends).map(entry => [entry.id, { ...entry, providers, identity: entry.source }])),
+};
 const outputName = file => file.replace(/(^|\/)\.(gitignore|gitattributes)$/, "$1$2.template");
 
 if (only && !Object.hasOwn(descriptors, only))
@@ -28,6 +34,16 @@ const git = (source, ...args) =>
   }).trim();
 const unsafe =
   /(^|\/)(?:node_modules|vendor|target|\.m2|\.git|bin|obj|dist|coverage|\.legacy|__pycache__|\.venv|\.pytest_cache|\.ruff_cache)(\/|$)|(?:^|\/)\.env(?!\.(?:mysql\.)?example$)(?:\.|$)|^uploads(\/|$)|\.(?:tgz|jks|p12|pfx|pem|key|dump|bak|sql\.gz)$|\.log$|\.py[co]$|(?:^|\/)\.tmp-/;
+
+/** Frontends become submodules at release. Until then only a development snapshot may omit the address. */
+function repositoryOf(descriptor, id) {
+  try {
+    return git(root, "config", "--file", "../.gitmodules", "--get", `submodule.${descriptor.source}.url`);
+  } catch {
+    if (allowedDirty && Object.hasOwn(frontends, id)) return "unpublished";
+    throw new Error(`${id}: add ${descriptor.source} to .gitmodules before release`);
+  }
+}
 
 for (const [id, descriptor] of Object.entries(descriptors)) {
   if (only && only !== id) continue;
@@ -220,14 +236,7 @@ for (const [id, descriptor] of Object.entries(descriptors)) {
         id,
         databaseProviders: descriptor.providers,
         source: {
-          repository: git(
-            root,
-            "config",
-            "--file",
-            "../.gitmodules",
-            "--get",
-            `submodule.${descriptor.source}.url`,
-          ),
+          repository: repositoryOf(descriptor, id),
           commit,
           dirty,
         },

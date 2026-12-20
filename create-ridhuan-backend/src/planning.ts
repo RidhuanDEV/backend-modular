@@ -46,7 +46,7 @@ async function configFlags(file: string): Promise<string[]> {
       flags.push("--port=" + String(value));
     } else if (key === "redis" && typeof value === "boolean") {
       flags.push(value ? "--redis" : "--no-redis");
-    } else if (["template", "database", "deployment", "mode", "storage", "preset", "java-package", "go-module"].includes(key)
+    } else if (["template", "frontend", "database", "deployment", "mode", "storage", "preset", "java-package", "go-module"].includes(key)
         && typeof value === "string" && value.trim() && !/[\x00-\x1f]/.test(value)) {
       flags.push("--" + key + "=" + value);
     } else {
@@ -93,7 +93,7 @@ export async function request(args: string[]): Promise<Request> {
 
 export function portable(answers: ProjectAnswers) {
   return {
-    schemaVersion: 1, template: answers.templateId, database: answers.databaseProvider,
+    schemaVersion: 1, template: answers.templateId, frontend: answers.frontend, database: answers.databaseProvider,
     features: answers.features, deployment: answers.deployment, mode: answers.mode,
     port: answers.appPort, redis: answers.enableRedis, storage: answers.uploadStorage,
     "go-module": answers.goModulePath,
