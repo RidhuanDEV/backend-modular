@@ -923,6 +923,7 @@ CMD ["node", "smtp.mjs"]
     (
       await (
         await fetch(`http://127.0.0.1:${smtpPort}`, {
+          headers: { connection: "close" },
           signal: AbortSignal.timeout(3000),
         })
       ).json()
@@ -957,7 +958,13 @@ CMD ["node", "smtp.mjs"]
   ).data;
   await emailSent(implicit, token);
   assert.equal(
-    (await (await fetch(`http://127.0.0.1:${smtpPort}`)).json()).messages,
+    (
+      await (
+        await fetch(`http://127.0.0.1:${smtpPort}`, {
+          headers: { connection: "close" },
+        })
+      ).json()
+    ).messages,
     2,
   );
   // Enable telemetry only in this fixture, retaining native .NET gRPC defaults.

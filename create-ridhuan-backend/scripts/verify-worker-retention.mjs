@@ -4,6 +4,13 @@ import pg from "pg";
 import { createFixtureMySqlConnection } from "./mysql-fixture.mjs";
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+// The servers close idle connections after 5 seconds. These steps wait about as
+// long, so a reused connection can close just as the next request starts.
+const fetch = (url, options = {}) =>
+  globalThis.fetch(url, {
+    ...options,
+    headers: { connection: "close", ...options.headers },
+  });
 export async function verifyWorkerRetention({
   id,
   database,
