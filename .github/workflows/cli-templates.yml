@@ -91,7 +91,7 @@ jobs:
       - name: Verify bundled templates match submodules
         run: test -z "$(git status --porcelain -- templates/)" || (echo "Bundled templates drifted from submodules; run npm run prepare:templates." && git status --short -- templates/ && exit 1)
       - run: npm run build
-      - run: node --test scripts/test-framework-catalog.mjs scripts/test-quality-matrix.mjs scripts/test-release-gate.mjs scripts/test-verify-published.mjs scripts/test-preflight-runtime.mjs scripts/test-frontend-contract.mjs scripts/test-frontend-scaffold.mjs
+      - run: node --test scripts/test-framework-catalog.mjs scripts/test-quality-matrix.mjs scripts/test-release-gate.mjs scripts/test-verify-published.mjs scripts/test-preflight-runtime.mjs scripts/test-frontend-contract.mjs scripts/test-frontend-scaffold.mjs scripts/test-install-retry.mjs
       - run: python3 -B scripts/test_runtime_diagnostics.py
       - name: Generate consumer and Compose matrices
         id: catalog

@@ -104,29 +104,50 @@ export function preflight(answers: ProjectAnswers, manifest: TemplateManifest): 
   }
 }
 
+/**
+ * Tries a second time after a dropped download or a crashed installer. Every
+ * installer used here can safely run again. Returns what went wrong, if anything.
+ */
+export function install(
+  commandName: string,
+  args: readonly string[],
+  cwd: string,
+  environment: Readonly<Record<string, string>> = {},
+): string | undefined {
+  let outcome = "";
+  for (const isLastTry of [false, true]) {
+    const result = command(commandName, args, cwd, true, environment);
+    if (!result.error && result.status === 0) return undefined;
+    outcome = result.error?.message ?? result.signal ?? `exit code ${result.status}`;
+    if (result.error) return outcome;
+    if (!isLastTry) process.stderr.write(`${commandName} stopped with ${outcome}. Trying once more.\n`);
+  }
+  return outcome;
+}
+
 export function installDependencies(
   answers: ProjectAnswers,
   lockfilePruned = false,
 ): void {
   if (answers.mode === "docker") return;
-  const install = templateRegistry[answers.templateId].install;
+  const installer = templateRegistry[answers.templateId].install;
   let args: readonly string[] =
     answers.templateId === "fastapi"
-      ? [...install.args, "--extra", answers.databaseProvider]
-      : install.args;
+      ? [...installer.args, "--extra", answers.databaseProvider]
+      : installer.args;
   if (lockfilePruned) {
-    if (install.command === "npm" && args[0] === "ci") {
+    if (installer.command === "npm" && args[0] === "ci") {
       args = ["install", ...args.slice(1)];
-    } else if (install.command === "uv") {
+    } else if (installer.command === "uv") {
       args = args.filter((arg) => arg !== "--locked" && arg !== "--frozen");
-    } else if (install.command === "dotnet") {
+    } else if (installer.command === "dotnet") {
       args = args.filter((arg) => arg !== "--locked-mode");
     }
   }
   const environment = answers.templateId === "dotnet" ? { Database__Provider: answers.databaseProvider } : { DB_PROVIDER: answers.databaseProvider };
-  const result = command(install.command, args, answers.targetDirectory, true, environment);
-  if (result.error || result.status !== 0) {
-    throw new Error(`Dependency installation failed. Project files and secrets are preserved. In the project directory run: ${install.command} ${args.join(" ")}. See GETTING-STARTED.md for remaining steps.`);
+  const problem = install(installer.command, args, answers.targetDirectory, environment);
+  if (problem !== undefined) {
+    throw new Error(`Dependency installation failed (${problem}). Project files and secrets are preserved. In the project directory run: ${installer.command} ${args.join(" ")}. See GETTING-STARTED.md for remaining steps.`);
   }
   if (answers.templateId === "fastapi") {
     // Removing feature blocks can leave extra blank lines between Python declarations.

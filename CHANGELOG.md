@@ -25,6 +25,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - Spring Boot and Laravel ignored unknown fields. Spring Boot also accepted numbers as text.
+- The CLI repeats an interrupted dependency installation once, and names the exit code when it still fails.
 - Laravel's development server no longer stalls while a notification stream is open. It keeps one worker free, or refuses the stream when it has only one.
 - Laravel answered 500 to an empty `page`. Spring Boot answered 503 to a very large one.
 - Express and ASP.NET Core could stall for seconds when Redis was unreachable. Reads now fall back to the database at once.

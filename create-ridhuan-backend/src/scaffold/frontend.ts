@@ -2,7 +2,7 @@ import { constants, copyFile, mkdir, readFile, writeFile } from "node:fs/promise
 import { basename, dirname, join } from "node:path";
 import { readFeatureManifest } from "../features.js";
 import { frontends } from "../frontends.mjs";
-import { command } from "../process.js";
+import { install } from "../process.js";
 import { objectRecord, templateRegistry } from "../templates.js";
 import type { DatabaseProvider, FeatureId, FrontendId, ProjectAnswers, TemplateDescriptor, TemplateId } from "../types.js";
 import { updateNodePackage, verifySnapshot } from "./files.js";
@@ -177,9 +177,9 @@ Read [backend/AGENTS.md](backend/AGENTS.md) before changing the backend and [fro
 }
 
 export function installFrontend(workspace: string): void {
-  const result = command("npm", ["ci"], join(workspace, "frontend"), true);
-  if (result.error || result.status !== 0)
-    throw new Error("Frontend installation failed. Project files are preserved. In frontend/ run: npm ci");
+  const problem = install("npm", ["ci"], join(workspace, "frontend"));
+  if (problem !== undefined)
+    throw new Error(`Frontend installation failed (${problem}). Project files are preserved. In frontend/ run: npm ci`);
 }
 
 export function frontendSteps(noInstall: boolean): string[] {
