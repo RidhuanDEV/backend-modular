@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, realpathSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
@@ -17,7 +17,8 @@ const launchers = {
 for (const [name, [body, accepted]] of Object.entries(launchers)) {
   for (const phar of [true, false]) {
     test(`${name} ${phar ? "with" : "without"} composer.phar`, { skip: process.platform !== "win32" }, () => {
-      const folder = mkdtempSync(join(tmpdir(), "php launcher-"));
+      // CI temp folders may use a short name (RUNNER~1) while the launcher returns the long one.
+      const folder = realpathSync.native(mkdtempSync(join(tmpdir(), "php launcher-")));
       const saved = { ...process.env };
       try {
         writeFileSync(join(folder, "composer.bat"), body);
