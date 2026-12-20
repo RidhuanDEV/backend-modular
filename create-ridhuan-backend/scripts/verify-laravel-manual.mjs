@@ -43,8 +43,7 @@ try {
  const mapped = command('docker', ['port', fixture, dbPort + '/tcp'], project).stdout.trim().split(':').at(-1); assert(/^\d+$/.test(mapped));
  environment = { ...process.env, APP_ENV: 'testing', DB_PROVIDER: provider, DB_HOST: '127.0.0.1', DB_PORT: mapped, DB_DATABASE: database, DB_USERNAME: 'backend', DB_PASSWORD: password, ADMIN_PASSWORD: 'FixtureOnly!123', SMTP_ENABLED: 'false', CACHE_ENABLED: 'false', RATE_LIMIT_STORE: 'file', APP_INSTANCE_COUNT: '1', OTEL_ENABLED: 'false', RATE_LIMIT_AUTH_MAX: '10000', RATE_LIMIT_PUBLIC_MAX: '10000', RATE_LIMIT_INTERNAL_MAX: '10000', PHP_CLI_SERVER_WORKERS: '4' };
  await php('native-config', ['artisan', 'config:clear']); await php('native-migrate', ['artisan', 'backend:migrate', '--force']); await php('native-seed', ['artisan', 'backend:seed']); await php('native-seed-repeat', ['artisan', 'backend:seed']); await php('native-configuration', ['artisan', 'backend:validate-config']);
- const native = phpCommand('php', ['artisan', 'serve', '--host=127.0.0.1', '--port=' + port, '--no-reload'], project);
- serverPromise = collectProcessCase({ ...native, cwd: project, signal: AbortSignal.any([cancellation.signal, serverStop.signal]) }, join(logs, 'native-http.log'), environment, 180000);
+ serverPromise = collectProcessCase({ executable: 'sh', args: ['scripts/serve.sh', String(port)], cwd: project, signal: AbortSignal.any([cancellation.signal, serverStop.signal]) }, join(logs, 'native-http.log'), environment, 180000);
  await until(async () => { try { return (await fetch(base + '/ready', { signal: AbortSignal.timeout(1500) })).status === 200; } catch { return false; } }, 60000);
  for (const path of ['/health', '/live', '/ready']) assert.equal((await (await api(path)).json()).data.status, 'ok');
  const login = await (await api('/api/auth/login', 'POST', { email: 'admin@example.com', password: 'FixtureOnly!123' })).json(), token = login.data.token;
