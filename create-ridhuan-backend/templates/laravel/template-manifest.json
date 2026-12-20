@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-laravel.git",
-    "commit": "ce19099be4c88fd217adc1df5b21f632a7e1303a",
+    "commit": "9315dcf2a751a874efbd9fbcc137a97251c8b65a",
     "dirty": false
   },
   "requirements": {
@@ -38,7 +38,7 @@
     "DEPENDENCIES.md": "edb241b4029e844d545aa17197af37e60375a53c73e26936e1b3b3b486524ed3",
     "Dockerfile": "e56c051ef5c76704b4350fe711a5407c9aa63c808ee57cbba3e54bbed4fe264f",
     "LICENSE": "53ba2c47c406c564e6263f36c300ff2e2affb2fbc102c7becc34a412904eb6c3",
-    "README.md": "9badcc37ea03a02e9e92af241a991fe84e506665bb1d5ccad98a3ac74580604b",
+    "README.md": "704f636be5c2a4694d5476aafa6e2f11e5e2ab3e5033034155504f83b8bb036e",
     "SECURITY.md": "7f49ca56f3938da7a241a5784b1ab698ebc9927c5c20b8fe9908ca3eaf2a4b31",
     "app/Console/Commands/BackendCleanup.php": "d599e2c80d46f2d7cc526688e44921c29d4b2b08172dd71949f1e74bab8b3c7b",
     "app/Console/Commands/BackendInitialize.php": "af59cc781bc48d2bf9b6d21805baebc039c0ff6a70bb11634955e9b1b2bb185e",
@@ -178,7 +178,7 @@
     "docs/DEPLOYMENT.md": "a1f5d1b1df10faaab84fce2e0992e3de26b37d537ca9774b4e5046ad8d93d149",
     "docs/GUIDEBOOK.md": "a8e01bab7b8d9186ced8468ce3d019ce4ec0ecfd1e72251a4b25991cbdfe2923",
     "docs/HARDENING-UPGRADE.md": "881c8aaa6b60d31348bf8d3bf48264ae7e9717f4ee1a909c99a288e15958e6c3",
-    "docs/REFERENCE.md": "12d669cc730db2fd0556e0fea40a657f84a3da85b1f8e434630202c57d0f6b69",
+    "docs/REFERENCE.md": "d28bbdfd1c6e9016b3e7d7ce331ce8080b96f81a100a4dbdd632cdbcd64b1e06",
     "docs/SETUP.md": "d1914ee0b93db4a2d79345e2ddb1953c17bc4ea238cc36b90c76293a3ca1b02c",
     "docs/TESTING.md": "d645248f2f6d8090a4abc0e9a8fd2083653a4a1ceb4bbc4a34d089d349075a3f",
     "docs/UPGRADE.md": "9308899ff93c750bcc395bcd34bc5b6d36b9f7cdf67eee8eecf8e02e30c88eb9",
@@ -207,6 +207,7 @@
     "scripts/php.ini": "fa7ce6a1da4e0698554769819b33f0a41840077dd27c8ec803fb2af71a8efc82",
     "scripts/postgres-init-app-role.sh": "a7e21e22abe815def0e0e3876612173740cc1a5ba985243da6c78588143a16c4",
     "scripts/process.mjs": "070c61fac45279b872ccb4c64ba332b627f5fdfd72d1581fdbbbe562b5d2884c",
+    "scripts/serve.sh": "779a9bfc64e9bf9ed3df366b90eac7c3c197cb031e0ccca62e77cc2c2c11586d",
     "scripts/verify.mjs": "47b0588cb07bb957e2c2c9357eb62e4041de9f2c4e392fb230c0bc7a6e9733e1",
     "storage/gitignore.template": "240a3e0d37d2e86b614063f5347eb02d4f99ca6c254de6b82871ff8d95532a7d",
     "stubs/backend-controller.stub": "26030ca0ead2f6f34261480e3ca4626c927dfa84fdfdbb4d6a83ea07a434db7e",
@@ -217,7 +218,7 @@
     "stubs/backend-request.stub": "3678080db2f14e0f20bc3a4946b8f046a839eba029cd6562aedb7becd3eb03e0",
     "stubs/backend-resource.stub": "18faf158ab2df5b1d55b6af559c14a01d770e6fe34096f36cd235033ffa4434e",
     "stubs/backend-service.stub": "9b9b89b181a2c7213985284420cf70b54b4e6307671d1ffeb3269e29b02acfe2",
-    "template-features.json": "a6b8a41dda79094e7bcf4c3bcbdc49b74e1abe1f12cd3eea30bfadc629e124c9",
+    "template-features.json": "46a406998efb9a056ecbf33b69c63a3881be27bb52af027179e2fbb073604057",
     "tests/Fixtures/cache.php": "b60e08a8a40258a1617a045a1cd359d1d235a8d5d469712b73c449158236f6f1",
     "tests/Fixtures/certificate.php": "a1112657b73c9643b3cacaf900d61f668f4340a318c4d9856172d494063f40d0",
     "tests/Fixtures/inspect.php": "098d974ebd8d12332fedc6fdc0516ec65b2fde577ae9c048287e19e9b66ff32c",
