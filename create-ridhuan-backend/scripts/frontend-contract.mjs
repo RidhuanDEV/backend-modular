@@ -119,6 +119,13 @@ export async function verifyFrontendContract({ id, baseURL, credentials }) {
     `${id} frontend contract: a new member holds administrator permissions`,
   );
 
+  // A partial update must leave the other field alone instead of refusing it as missing.
+  const { email, roleId } = memberProfile;
+  for (const body of [{ email }, { roleId }]) {
+    const updated = (await call(`/api/users/${memberProfile.id}`, { method: "PATCH", token, body })).data;
+    assert.deepEqual([updated.email, updated.roleId], [email, roleId], `${id} frontend contract: partial user update`);
+  }
+
   for (const [path, shape] of [["/api/roles", shapes.role], ["/api/permissions", shapes.permission]]) {
     const items = (await call(path, { token })).data;
     check(path, items, listOf(shape));

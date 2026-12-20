@@ -23,6 +23,7 @@ async function run(id, change = () => {}) {
     "GET /api/auth/me": ok({ id: "u1", email: credentials.email, roleId: "r1", permissions: [grant.name, files.name] }),
     member: ok({ id: "u2", email: "member@example.test", roleId: "r2", permissions: [] }),
     "GET /api/users/u2": ok({ id: "u2", email: "member@example.test", roleId: "r2", role: { id: "r2", name: "user", permissions: [] } }),
+    "PATCH /api/users/u2": ok({ id: "u2", email: "member@example.test", roleId: "r2" }),
     "GET /api/users": ok([user], { meta: { page: 1, limit: 1, totalItems: 1, totalPages: 1, hasNextPage: false, hasPrevPage: false } }),
     "GET /api/users/u1": ok(user),
     "GET /api/roles": ok([{ id: "r1", name: "admin", permissions: [{ permission: grant }] }]),
@@ -74,6 +75,8 @@ const broken = {
     r.member.body.data.permissions = ["manage_users", "manage_uploads"];
     r["GET /api/users/u2"].body.data.role.permissions = [{ id: "p1", name: "manage_users" }, { id: "p2", name: "manage_uploads" }];
   }, /holds administrator permissions/],
+  "partial updates refused as incomplete": [(r) => { r["PATCH /api/users/u2"] = r.invalid; }, /PATCH \/api\/users\/u2 returned 400/],
+  "a partial update that clears the role": [(r) => { r["PATCH /api/users/u2"].body.data.roleId = null; }, /partial user update/],
   "users without pagination": [(r) => { delete r["GET /api/users"].body.meta; }, /users meta/],
   "role permissions as names": [(r) => { r["GET /api/roles"].body.data[0].permissions = ["manage_users"]; }, /roles\[0\]\.permissions/],
   "numeric timestamp": [(r) => { r["POST /api/notifications"].body.data.createdAt = 1; }, /createdAt/],

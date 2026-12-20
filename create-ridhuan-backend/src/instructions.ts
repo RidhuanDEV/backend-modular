@@ -105,7 +105,10 @@ export function nextSteps(
       steps.push(
         "php artisan backend:migrate --force",
         ...(hasAuth ? ["php artisan backend:seed"] : []),
-        "php artisan serve --host=127.0.0.1 --port=" + answers.appPort,
+        // A stream occupies one worker, and PHP cannot start more than one on Windows.
+        ...(answers.features.includes("notifications") && process.platform !== "win32"
+          ? ["export PHP_CLI_SERVER_WORKERS=6", "php artisan serve --no-reload --host=127.0.0.1 --port=" + answers.appPort]
+          : ["php artisan serve --host=127.0.0.1 --port=" + answers.appPort]),
       );
     } else if (answers.templateId === "dotnet") {
       const loader =

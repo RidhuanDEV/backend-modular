@@ -107,18 +107,14 @@ export async function verifyParity({ id, baseURL, credentials }) {
   );
 
   // 74 UTF-8 bytes exceeds bcrypt's limit: an input error, never a 500 or silent truncation.
-  // FastAPI (Argon2) and .NET (ASP.NET Identity PBKDF2) have no such limit and accept it.
+  // Backends with another hash refuse it too, so the same password works everywhere.
   await expect(
     "password over 72 bytes",
     call("/api/auth/register", {
       method: "POST",
       body: { email: `long.${suffix}@example.test`, password: "é".repeat(37) },
     }),
-    id === "fastapi" || id === "dotnet"
-      ? [201]
-      : id === "laravel"
-        ? [422]
-        : [400],
+    id === "laravel" ? [422] : [400],
   );
 
   // Malformed JSON is a client error. Laravel parses it as an empty body, so validation answers 422.
