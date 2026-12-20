@@ -232,12 +232,15 @@ export async function verifySpringbootRuntime(provider,mode="manual"){
   await scenario("sse-slow-client-write-timeout-and-slot-recovery",async()=>{
    const email="slow-"+randomUUID()+"@example.com",recipient=(await request("/api/auth/register",{method:"POST",body:{email,password:"fixture-password"},status:201})).data;
    const access=(await request("/api/auth/login",{method:"POST",body:{email,password:"fixture-password"}})).data.token;
-   // The client fixes SO_RCVBUF before connecting; Linux receive autotuning cannot absorb the backlog.
-   for(let batch=0;batch<20;batch++){
+   // The client fixes SO_RCVBUF, but Docker's port proxy and the sockets around it
+   // can hold more than 8 MB. A smaller backlog can fit there, and then the server
+   // is never blocked and rightly keeps the stream open. This backlog is about 34 MB.
+   const batches=80;
+   for(let batch=0;batch<batches;batch++){
     const values=Array.from({length:100},(_,i)=>"('"+randomUUID()+"','"+recipient.id+"',"+(batch*100+i+1)+",'slow','"+"x".repeat(4000)+"','NOT_REQUESTED',CURRENT_TIMESTAMP)");
     await query("INSERT INTO notifications(id,recipient_id,sequence,title,body,email_status,created_at) VALUES "+values.join(","));
    }
-   await query("INSERT INTO notification_counters(recipient_id,sequence) VALUES('"+recipient.id+"',2000)");
+   await query("INSERT INTO notification_counters(recipient_id,sequence) VALUES('"+recipient.id+"',"+batches*100+")");
    try{
     const client=command("python",[join(cli,"scripts/fixtures/spring-slow-client.py"),String(apiPort)],project,false,{...env,SPRING_SLOW_CLIENT_TOKEN:access});
     await writeFile(join(logs,"slow-client-window.log"),(client.stdout??"")+(client.stderr??""));

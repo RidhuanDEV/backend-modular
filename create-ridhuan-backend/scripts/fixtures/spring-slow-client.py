@@ -37,7 +37,7 @@ try:
             prefix += chunk[:512 - len(prefix)]
         total += len(chunk)
     assert prefix.startswith(b"HTTP/1.1 200"), "Slow-client stream did not open"
-    assert closed, "Slow client was not disconnected within the write budget"
+    assert closed, f"Slow client was not disconnected within the write budget ({total} bytes received)"
     print(json.dumps({"opened": True, "closed": closed, "receivedBytes": total,
                       "requestedReceiveBuffer": 4096,
                       "actualReceiveBuffer": client.getsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF)}))
