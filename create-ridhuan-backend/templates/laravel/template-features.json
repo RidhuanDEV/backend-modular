@@ -7,6 +7,8 @@
         "app/Modules/Auth/**",
         "app/Modules/Users/**",
         "app/Console/Commands/BackendSeed.php",
+        "app/Infrastructure/Cache/**",
+        "tests/Integration/AccessCacheTest.php",
         "tests/Integration/ContractsTest.php",
         "tests/Integration/InfrastructureTest.php",
         "tests/Integration/ProcessTest.php"
@@ -32,6 +34,7 @@
         "app/Modules/Roles/**",
         "app/Modules/Permissions/**",
         "app/Modules/Users/Policies/AccessPolicy.php",
+        "tests/Integration/AccessCacheTest.php",
         "tests/Integration/ContractsTest.php",
         "tests/Integration/InfrastructureTest.php",
         "tests/Integration/ProcessTest.php"
@@ -66,6 +69,8 @@
     "redis": {
       "requires": [],
       "files": [
+        "app/Infrastructure/Cache/**",
+        "tests/Integration/AccessCacheTest.php",
         "tests/Integration/InfrastructureTest.php"
       ],
       "migrations": {
@@ -75,7 +80,7 @@
       "dependencies": ["predis/predis"],
       "devDependencies": [],
       "scripts": [],
-      "envKeys": ["REDIS_*", "CACHE_ENABLED", "RATE_LIMIT_STORE"],
+      "envKeys": ["REDIS_*", "CACHE_ENABLED", "ACCESS_CACHE_TTL_SECONDS", "RATE_LIMIT_STORE"],
       "composeServices": ["redis"]
     },
     "uploads": {

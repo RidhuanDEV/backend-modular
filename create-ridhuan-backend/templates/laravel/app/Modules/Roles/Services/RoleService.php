@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Roles\Services;
 
+// @feature:redis:start
+use App\Infrastructure\Cache\AccessCache;
+// @feature:redis:end
 use App\Modules\Permissions\Models\Permission;
 use App\Modules\Roles\Models\Role;
 use App\Modules\Users\Models\User;
@@ -18,6 +21,9 @@ use Illuminate\Support\Facades\DB;
 final class RoleService
 {
     public function __construct(
+        // @feature:redis:start
+        private readonly AccessCache $access,
+        // @feature:redis:end
         // @feature:audit:start
         private readonly Audit $audit,
         // @feature:audit:end
@@ -103,6 +109,9 @@ final class RoleService
                 'name' => $role->name,
             ]);
             // @feature:audit:end
+            // @feature:redis:start
+            $this->access->clearRoles();
+            // @feature:redis:end
         });
 
         return $this->get($id);
@@ -129,6 +138,9 @@ final class RoleService
                 'name' => $role->name,
             ]);
             // @feature:audit:end
+            // @feature:redis:start
+            $this->access->clearRoles();
+            // @feature:redis:end
         });
     }
 
@@ -159,6 +171,9 @@ final class RoleService
                 after: ['permissionIds' => $ids],
             );
             // @feature:audit:end
+            // @feature:redis:start
+            $this->access->clearRoles();
+            // @feature:redis:end
         });
 
         return $this->get($id);

@@ -29,6 +29,14 @@ type AuthUserResponse struct {
 	UpdatedAt time.Time `json:"updatedAt"`
 }
 
+// CurrentUserResponse lists live grants for showing or hiding UI. Every endpoint still checks access.
+type CurrentUserResponse struct {
+	AuthUserResponse
+	// @feature:rbac:start
+	Permissions []string `json:"permissions" nullable:"false" doc:"Permission names granted to the user's role"`
+	// @feature:rbac:end
+}
+
 type TokenResponse struct {
 	Token        string `json:"token" doc:"15-minute JWT access token"`
 	RefreshToken string `json:"refreshToken,omitempty" required:"false" doc:"Single-use opaque refresh token; omitted when REFRESH_TOKEN_TRANSPORT=cookie"`

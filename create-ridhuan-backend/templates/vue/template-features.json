@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "features": {
+    "notifications": {
+      "requires": ["auth"],
+      "files": [
+        "src/features/notifications/**",
+        "src/core/recipients.ts",
+        "src/core/live.ts",
+        "src/core/inbox.ts",
+        "src/core/test/live.test.ts"
+      ],
+      "migrations": {
+        "postgresql": [],
+        "mysql": []
+      },
+      "dependencies": [],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [],
+      "composeServices": []
+    },
+    "uploads": {
+      "requires": ["auth"],
+      "files": [
+        "src/components/FileUpload.vue",
+        "src/components/file-upload.test.ts",
+        "src/core/test/upload.test.ts"
+      ],
+      "migrations": {
+        "postgresql": [],
+        "mysql": []
+      },
+      "dependencies": [],
+      "devDependencies": [],
+      "scripts": [],
+      "envKeys": [],
+      "composeServices": []
+    }
+  }
+}

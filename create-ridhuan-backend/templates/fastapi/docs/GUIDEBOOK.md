@@ -37,7 +37,7 @@ async def list_items(session: AsyncSession, owner_id: UUID) -> list[PaymentHisto
     return list(await session.scalars(statement))
 ```
 
-3. In `list_responses`, call `await list_items(ctx.session, ctx.require_actor().id)`. Keep the explicit `PaymentHistoryResponse(id=row.id, name=row.name)` projection. Use the existing `RequestContext` dependency and `Success` envelope. If you add pagination, validate bounds and apply the same owner predicate to count queries.
+3. In `list_responses`, call `await list_items(ctx.session, ctx.require_actor_id())`. Keep the explicit `PaymentHistoryResponse(id=row.id, name=row.name)` projection. Use the existing `RequestContext` dependency and `Success` envelope. If you add pagination, validate bounds and apply the same owner predicate to count queries.
 4. The generated policy requires a login but has no named permission. Set `permission="read_payment_history"` on the policy, mirror the name in the contract and grant it only to the test role. Verify the live role check in `src/app/api/dependencies.py`. Never accept an owner ID from a query parameter.
 5. Start from a disposable database migrated to its current head. Run `uv run --locked backend revision add_payment_history`. Review the new file under `migrations/postgresql/versions/` or `migrations/mysql/versions/` before running `uv run --locked backend migrate`. Generate and review the second provider's revision separately in the source repo. Check the UUID type, owner index and parent revision. Keep released revisions intact.
 

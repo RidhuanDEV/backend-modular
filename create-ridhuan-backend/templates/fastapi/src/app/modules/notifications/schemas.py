@@ -1,17 +1,19 @@
 from datetime import datetime
+from typing import Annotated
 from uuid import UUID
 
-from pydantic import Field, field_validator
+from pydantic import StrictBool, field_validator
 
 from app.api.schemas import DTO
+from app.core.inputs import text
 from app.modules.notifications.models import EmailStatus, Notification
 
 
 class CreateNotification(DTO):
     recipientId: UUID
-    title: str = Field(min_length=1, max_length=160)
-    body: str = Field(min_length=1, max_length=4000)
-    sendEmail: bool = False
+    title: Annotated[str, text(160)]
+    body: Annotated[str, text(4000)]
+    sendEmail: StrictBool = False
 
     @field_validator("title")
     @classmethod

@@ -37,6 +37,8 @@ export class CacheService {
     return runObserved(async () => {
       if (!env.CACHE_ENABLED || !redis || !this.allowed()) return null;
       try {
+        // While Redis reconnects, commands wait in a queue. Reads must not wait there.
+        if (redis.status !== "ready") return null;
         const raw = await redis.get(this.key(key));
         if (raw === null) return null;
         const value: unknown = JSON.parse(raw);
@@ -53,6 +55,7 @@ export class CacheService {
     return runObserved(async () => {
       if (!env.CACHE_ENABLED || !redis || !this.allowed()) return;
       try {
+        if (redis.status !== "ready") return;
         await redis.set(this.key(key), JSON.stringify(value), "EX", ttl);
       } catch {
         logger.warn("Cache write failed");

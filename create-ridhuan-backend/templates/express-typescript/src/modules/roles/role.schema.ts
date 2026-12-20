@@ -2,13 +2,13 @@ import { z } from "zod";
 
 export const createRoleSchema = z
   .object({
-    name: z.string().min(1).max(64),
+    name: z.string().trim().min(1).max(64),
   })
   .strict();
 
 export const updateRoleSchema = z
   .object({
-    name: z.string().min(1).max(64).optional(),
+    name: z.string().trim().min(1).max(64).optional(),
   })
   .strict();
 
@@ -18,7 +18,13 @@ export const roleIdSchema = z.object({
 
 export const assignPermissionsSchema = z
   .object({
-    permissionIds: z.array(z.uuid()).min(1),
+    permissionIds: z
+      .array(z.uuid())
+      .min(1)
+      .refine(
+        (ids) => new Set(ids).size === ids.length,
+        "permissionIds must not repeat an id",
+      ),
   })
   .strict();
 

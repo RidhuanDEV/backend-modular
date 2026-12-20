@@ -115,6 +115,7 @@ public class RoleService {
     // @feature:audit:end
     // @feature:redis:start
     cache.invalidate();
+    access.rolesChanged();
     // @feature:redis:end
     return base(e);
   }
@@ -139,6 +140,7 @@ public class RoleService {
     // @feature:audit:end
     // @feature:redis:start
     cache.invalidate();
+    access.rolesChanged();
     // @feature:redis:end
     return base(e);
   }
@@ -155,6 +157,7 @@ public class RoleService {
     // @feature:audit:end
     // @feature:redis:start
     cache.invalidate();
+    access.rolesChanged();
     // @feature:redis:end
   }
 
@@ -182,6 +185,7 @@ public class RoleService {
     // @feature:audit:end
     // @feature:redis:start
     cache.invalidate();
+    access.rolesChanged();
     // @feature:redis:end
     return dto(e);
   }

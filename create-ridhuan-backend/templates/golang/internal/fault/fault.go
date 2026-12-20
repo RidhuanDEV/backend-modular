@@ -79,7 +79,7 @@ func UUID(value string) error {
 var emailRE = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
 
 func Email(value string) error {
-	if !emailRE.MatchString(value) || len(value) > 320 {
+	if !emailRE.MatchString(value) || len(value) > 255 {
 		return New(Invalid, "Invalid email address")
 	}
 	return nil

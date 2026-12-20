@@ -20,6 +20,11 @@ return [
             'connection' => 'default',
             'lock_connection' => 'default',
         ],
+        'access' => [
+            'driver' => 'redis',
+            'connection' => 'access',
+            'lock_connection' => 'access',
+        ],
     ],
     'prefix' => env('REDIS_NAMESPACE', 'modular-laravel') . ':cache:',
 ];

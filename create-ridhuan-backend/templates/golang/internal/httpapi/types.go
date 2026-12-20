@@ -31,6 +31,7 @@ type Pagination = model.Pagination
 // @feature:auth:start
 type User = model.User
 type AuthUser = AuthUserResponse
+type CurrentUser = CurrentUserResponse
 type Token = TokenResponse
 type Credentials = model.Credentials
 type CreateUserBody = model.CreateUserBody
@@ -100,7 +101,7 @@ type RefreshInput struct {
 }
 type RegisterInput struct {
 	Body struct {
-		Email    string `json:"email" format:"email"`
+		Email    string `json:"email" format:"email" maxLength:"255"`
 		Password string `json:"password" minLength:"6" maxLength:"72"`
 	}
 }
@@ -112,9 +113,9 @@ type UpdateUserInput struct {
 type UserListInput struct {
 	Page    int    `query:"page" default:"1" minimum:"1"`
 	Limit   int    `query:"limit" default:"10" minimum:"1" maximum:"100"`
-	SortBy  string `query:"sortBy"`
+	SortBy  string `query:"sortBy" enum:"email,createdAt,updatedAt"`
 	OrderBy string `query:"orderBy" enum:"asc,desc"`
-	Search  string `query:"search"`
+	Search  string `query:"search" maxLength:"255"`
 	Fields  string `query:"fields"`
 }
 

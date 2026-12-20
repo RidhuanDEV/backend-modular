@@ -85,6 +85,14 @@ public sealed record EndpointPolicy(
 {
     public AuditCapability AuditCapability { get; init; } =
         Method == "GET" ? AuditCapability.Read : AuditCapability.Transaction;
+
+    // @feature:auth:start
+    /// <summary>
+    /// Checks the user and permissions in the database on every call instead of the access cache.
+    /// Set it on sensitive endpoints such as access changes, payments or refunds.
+    /// </summary>
+    public bool Live { get; init; }
+    // @feature:auth:end
 }
 
 public sealed record PolicyOverride(AuditMode? Audit, RateLimitGroup? RateLimit, CacheMode? Cache);
@@ -275,7 +283,10 @@ public sealed class EndpointRegistry
             RateLimitGroup.Internal,
             CacheMode.Off,
             201
-        ),
+        )
+        {
+            Live = true,
+        },
         new(
             EndpointId.UserUpdate,
             "user.update",
@@ -288,7 +299,10 @@ public sealed class EndpointRegistry
             RateLimitGroup.Internal,
             CacheMode.Off,
             200
-        ),
+        )
+        {
+            Live = true,
+        },
         new(
             EndpointId.UserDelete,
             "user.delete",
@@ -301,7 +315,10 @@ public sealed class EndpointRegistry
             RateLimitGroup.Internal,
             CacheMode.Off,
             204
-        ),
+        )
+        {
+            Live = true,
+        },
         // @feature:auth:end
         // @feature:rbac:start
         new(
@@ -342,7 +359,10 @@ public sealed class EndpointRegistry
             RateLimitGroup.Internal,
             CacheMode.Off,
             201
-        ),
+        )
+        {
+            Live = true,
+        },
         new(
             EndpointId.RoleUpdate,
             "role.update",
@@ -355,7 +375,10 @@ public sealed class EndpointRegistry
             RateLimitGroup.Internal,
             CacheMode.Off,
             200
-        ),
+        )
+        {
+            Live = true,
+        },
         new(
             EndpointId.RoleDelete,
             "role.delete",
@@ -368,7 +391,10 @@ public sealed class EndpointRegistry
             RateLimitGroup.Internal,
             CacheMode.Off,
             204
-        ),
+        )
+        {
+            Live = true,
+        },
         new(
             EndpointId.RoleAssignPermissions,
             "role.assignPermissions",
@@ -381,7 +407,10 @@ public sealed class EndpointRegistry
             RateLimitGroup.Internal,
             CacheMode.Off,
             200
-        ),
+        )
+        {
+            Live = true,
+        },
         new(
             EndpointId.PermissionList,
             "permission.list",
@@ -420,7 +449,10 @@ public sealed class EndpointRegistry
             RateLimitGroup.Internal,
             CacheMode.Off,
             201
-        ),
+        )
+        {
+            Live = true,
+        },
         new(
             EndpointId.PermissionUpdate,
             "permission.update",
@@ -433,7 +465,10 @@ public sealed class EndpointRegistry
             RateLimitGroup.Internal,
             CacheMode.Off,
             200
-        ),
+        )
+        {
+            Live = true,
+        },
         new(
             EndpointId.PermissionDelete,
             "permission.delete",
@@ -446,7 +481,10 @@ public sealed class EndpointRegistry
             RateLimitGroup.Internal,
             CacheMode.Off,
             204
-        ),
+        )
+        {
+            Live = true,
+        },
         // @feature:rbac:end
         // @feature:uploads:start
         new(

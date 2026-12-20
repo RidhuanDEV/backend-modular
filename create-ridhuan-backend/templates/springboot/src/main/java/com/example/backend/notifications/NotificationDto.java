@@ -17,7 +17,8 @@ public final class NotificationDto {
 
   public record Create(
       @NotNull UUID recipientId,
-      @NotBlank @Size(max = 160) String title,
+      // The title becomes the email subject, where a line break would add headers.
+      @NotBlank @Size(max = 160) @Pattern(regexp = "[^\\r\\n\\x00]*") String title,
       @NotBlank @Size(max = 4000) String body,
       @tools.jackson.databind.annotation.JsonDeserialize(using = OptionalBoolean.class)
           @io.swagger.v3.oas.annotations.media.Schema(

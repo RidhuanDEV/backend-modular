@@ -59,7 +59,17 @@ public class AuthController {
 
   @GetMapping("/me")
   @EndpointPolicy(EndpointId.AUTH_ME)
-  public Api.Success<UserDto.Safe> me() {
-    return Api.Success.of(AuthService.safe(access.active(access.actor())));
+  public Api.Success<UserDto.Current> me() {
+    var user = access.active(access.actor());
+    return Api.Success.of(
+        new UserDto.Current(
+            user.id,
+            user.email,
+            // @feature:rbac:start
+            user.roleId,
+            access.rolePermissions(user.roleId).stream().sorted().toList(),
+            // @feature:rbac:end
+            user.createdAt,
+            user.updatedAt));
   }
 }

@@ -8,8 +8,12 @@ use App\Modules\Auth\Http\Requests\LoginRequest;
 use App\Modules\Auth\Http\Requests\RefreshRequest;
 use App\Modules\Auth\Http\Requests\RegisterRequest;
 use App\Modules\Auth\Http\Resources\AuthUserResource;
+use App\Modules\Auth\Http\Resources\CurrentUserResource;
 use App\Modules\Auth\Services\Actor;
 use App\Modules\Auth\Services\AuthService;
+// @feature:rbac:start
+use App\Modules\Users\Policies\AccessPolicy;
+// @feature:rbac:end
 use App\Support\Http\Api;
 use Illuminate\Http\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -18,6 +22,9 @@ final class AuthController
 {
     public function __construct(
         private readonly AuthService $service,
+        // @feature:rbac:start
+        private readonly AccessPolicy $policy,
+        // @feature:rbac:end
         private readonly Actor $actor,
     ) {}
 
@@ -60,6 +67,15 @@ final class AuthController
 
     public function me(): JsonResponse
     {
-        return Api::resource(new AuthUserResource($this->actor->user()));
+        $user = $this->actor->fresh();
+
+        return Api::resource(
+            new CurrentUserResource(
+                // @feature:rbac:start
+                $this->policy->permissionNames($user),
+                // @feature:rbac:end
+                $user,
+            ),
+        );
     }
 }

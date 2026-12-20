@@ -51,12 +51,13 @@ The rules below apply to features present in this checkout. For a reduced projec
 
 - **OWASP ASVS 5.0 Data & File Safety:** Use EF Core LINQ or parameterized SQL exclusively (zero SQL string interpolation). Enforce canonical path containment (`Path.GetFullPath` prefix check) on local uploads, magic-byte + MIME verification, and `Upload__MaxBytes` caps.
 - **CORS & Docs Hardening:** Enforce exact-origin CORS (`Cors__Origins__*`) with explicit HTTP methods and headers, failing closed in `Production`. Serve `/docs` UI with strict `Content-Security-Policy` and Subresource Integrity (SRI) on external assets.
-- **JWT & Live RBAC:** Pin allowed JWT signing algorithms (`HS256`) and validate `iss`, `aud`, `exp`, and `token_use`. Authorize protected endpoints against live database user/role/permission grants — never trust stale token permissions — and enforce anti-privilege-escalation checks on role/permission mutations.
+- **JWT & RBAC:** Pin allowed JWT signing algorithms (`HS256`) and validate `iss`, `aud`, `exp`, and `token_use`. Authorize protected endpoints against the grants in the database or the access cache of section 5, never against token claims, and enforce anti-privilege-escalation checks on role/permission mutations.
 - **Refresh Sessions & Cookies:** Issue rotating opaque refresh tokens with family reuse detection that revokes the entire family outside the failed response rollback; enforce `RefreshToken__IdleDays` and `RefreshToken__AbsoluteDays` (`AbsoluteDays >= IdleDays`). When `RefreshCookie__Transport=cookie`, enforce `HttpOnly`, mandatory `Secure` in `Production`, configured `SameSite`, and require the `X-Requested-With` CSRF header on refresh/logout.
 - **Abuse Controls:** Enforce timing-safe unknown-user login verification, password max-length / byte-limit DoS bounds before hashing, and per-IP + per-normalized-account login rate limiting (shared Redis limiter required when `Rate__InstanceCount > 1`).
 
 ## 3. API Contracts & OpenAPI (`/shadow-api`)
 
+- **Strict input:** Refuse unknown fields, unknown query parameters, wrong types, empty or blank names, repeated IDs and values over their limit. Never ignore or convert them silently. The limits are listed in [docs/API.md](docs/API.md#input-limits).
 - **Authoritative OpenAPI Source:** Controllers, typed request/response records, endpoint registry (`contracts/`), and `Microsoft.AspNetCore.OpenApi` + `Microsoft.Extensions.ApiDescription.Server` are the single source of truth. Build exports OpenAPI specs to `artifacts/openapi`; verify parity with `ModularBackend.ContractTests`.
 - **Strict Serialization & Envelopes:** Reject unknown JSON request fields (`JsonUnmappedMemberHandling.Disallow`). Serialize explicit Response DTO records only — never raw EF entities or credential hashes. Enforce bounded pagination (`limit <= 100`) and leak-free 5xx error envelopes.
 - **Docs Gating & Idempotency:** Gate `/docs`, `/docs/openapi.json`, and `/docs/specs/*` behind `Docs__Enabled=false` by default in `Production`. Design retryable write endpoints with idempotency keys or natural unique constraints.
@@ -69,10 +70,27 @@ The rules below apply to features present in this checkout. For a reduced projec
 
 ## 5. Cache, Jobs, Realtime & Email (`/shadow-cache`, `/shadow-concurrency`, `/shadow-realtime`, `/shadow-email`)
 
+<!-- @feature:auth && redis:start -->
+- **Access cache:** `AccessCache` keeps user status and role permissions for at most `Cache__AccessTtlSeconds` (60 seconds). Mark every endpoint that changes access, moves money or cannot be undone with `Live = true`, so it always reads the database. Clear the cache through the endpoint filter, which clears after every successful write, only after the commit. Never grant access from a failed read. Without Redis, checks go to the database.
+<!-- @feature:auth && redis:end -->
 - **Response Caching:** Key every cached response by route path (always including `{id}` / route parameters), canonical query string, authenticated principal/role scope, and cache version/generation. Re-check authorization and apply security headers on cache hits; enforce finite TTLs; never call `KEYS *` or `FLUSHDB`; avoid global lock contention on unrelated writes.
 - **Durable Outbox Worker:** `tools/ModularBackend.Worker` processes email outbox jobs with at-least-once delivery, `FOR UPDATE SKIP LOCKED` lease claiming, renewable leases, full-jitter exponential backoff, bounded `Worker__Concurrency`, and graceful `SIGTERM` drain.
 - **SSE Streams:** Emit `X-Accel-Buffering: no` and `Cache-Control: no-cache, no-transform`, enforce per-user and per-instance connection caps, verify active auth/revocation mid-stream, never pass JWTs in URL query strings, and abort open streams cleanly on `SIGTERM`.
 - **Email Safety:** Reject `\r`, `\n`, and `\0` in all headers (`From`, `To`, `Subject`/notification title), enforce a non-production sink/allowlist guard (`Smtp__Allowlist`) when `Smtp__Enabled=true`, and keep SMTP strictly outside DB transactions.
+
+## C# and .NET rules
+
+Follow these in addition to the numbered sections.
+
+- Keep nullable reference types on and warnings as errors. Do not silence them with `!` outside EF navigation properties.
+- A `DbContext` belongs to one request and is not thread-safe. Shared or background work opens its own scope.
+- Never block on async code with `.Result` or `.Wait()`. Pass the `CancellationToken` through every call.
+- Do not inject a scoped service into a singleton.
+- Keep `UnmappedMemberHandling.Disallow` on the JSON options. .NET drops unknown fields silently without it.
+- Put limits on request records with attributes. `[MaxUtf8Bytes(72)]` measures passwords in bytes and `[UniqueItems]` refuses repeated IDs.
+- Keep `BacklogPolicy.FailFast` and a time limit on Redis calls, so an outage falls back to the database at once.
+- Every action needs an `[Endpoint]` attribute and an entry in `EndpointRegistry`.
+- Return result records, never EF entities.
 
 ## 6. Operations, Containers & Verification (`/shadow-ops`)
 

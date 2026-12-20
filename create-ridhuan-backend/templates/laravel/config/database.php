@@ -58,5 +58,14 @@ return [
             'timeout' => 2,
             'read_write_timeout' => 2,
         ],
+        // Access checks fall back to the database, so they must not wait long for Redis.
+        'access' => [
+            'host' => env('REDIS_HOST', '127.0.0.1'),
+            'password' => env('REDIS_PASSWORD'),
+            'port' => env('REDIS_PORT', '6379'),
+            'database' => 0,
+            'timeout' => 0.5,
+            'read_write_timeout' => 0.5,
+        ],
     ],
 ];

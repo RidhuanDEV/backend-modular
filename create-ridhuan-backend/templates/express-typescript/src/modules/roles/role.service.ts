@@ -3,6 +3,7 @@ import { prisma } from "../../config/prisma.js";
 import { HttpError } from "../../core/errors/http-error.js";
 // @feature:redis:start
 import { cacheService } from "../../core/cache/cache.service.js";
+import { roleAccess } from "../../core/cache/access-cache.js";
 import { roleCacheSchema } from "../../core/cache/cache-schemas.js";
 import { z } from "zod";
 import { USER_MODULE } from "../../constants/modules.constants.js";
@@ -163,6 +164,7 @@ export class RoleService {
     });
 
     // @feature:redis:start
+    await roleAccess.clear();
     await cacheService.del(`${CACHE_PREFIX}:${id}`);
     await cacheService.invalidatePattern(`${CACHE_PREFIX}:*`);
     // Invalidate all permission and user caches (users with this role need refresh)
@@ -211,6 +213,7 @@ export class RoleService {
     });
 
     // @feature:redis:start
+    await roleAccess.clear();
     await cacheService.del(`${CACHE_PREFIX}:${id}`);
     await cacheService.invalidatePattern(`${CACHE_PREFIX}:*`);
     // Invalidate permission and user caches for all users with this role

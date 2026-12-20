@@ -18,4 +18,11 @@ final class Actor
 
         return $user;
     }
+
+    /** Every column from the database. user() may hold only the cached access facts. */
+    public function fresh(): User
+    {
+        return User::query()->find($this->user()->id) ??
+            throw new ApiException(401, 'Inactive user');
+    }
 }

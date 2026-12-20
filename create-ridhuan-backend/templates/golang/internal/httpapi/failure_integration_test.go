@@ -10,6 +10,7 @@ import (
 	"github.com/RidhuanDEV/golang-backend/internal/db"
 	"github.com/RidhuanDEV/golang-backend/internal/db/sqlc"
 	"github.com/RidhuanDEV/golang-backend/internal/upload"
+	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 	"io"
 	"os"
@@ -134,6 +135,8 @@ func TestCachedReadStillAuditsAndChecksCurrentGrants(t *testing.T) {
 	if _, err = sqlc.New(pool).UpdateUser(t.Context(), sqlc.UpdateUserParams{ID: me.ID, RoleID: &roleID}); err != nil {
 		t.Fatal(err)
 	}
+	// The API clears cached access after a change. This write went straight to the database.
+	cached.access.users.Clear(t.Context(), me.ID)
 	call(t, cached, "GET", path, token, nil, 403)
 	closedPool, err := db.Connect(t.Context(), os.Getenv("DATABASE_URL"))
 	if err != nil {
@@ -160,4 +163,64 @@ func TestFailureEnvelopeDoesNotLeakCredentialValue(t *testing.T) {
 	if bytes.Contains(response.Body.Bytes(), []byte("secret_password_value")) {
 		t.Fatal("credential leaked")
 	}
+}
+
+func TestAccessChangesReachOtherInstances(t *testing.T) {
+	url := os.Getenv("REDIS_URL")
+	if url == "" {
+		t.Skip("REDIS_URL is not set")
+	}
+	s, pool, root := integrationServer(t)
+	options, err := redis.ParseURL(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := s.Config
+	c.CacheEnabled = true
+	c.AccessCacheTTL = time.Minute
+	c.RedisNamespace = "access-" + uuid.NewString()
+	instance := func() *Server {
+		client := redis.NewClient(options)
+		t.Cleanup(func() { _ = client.Close() })
+		server, err := newTestServer(c, pool, client, s.Uploads.Storage, s.Logger)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return server
+	}
+	first, second := instance(), instance()
+	permissions := map[string]string{}
+	for _, item := range decodeBody[[]Permission](t, call(t, first, "GET", "/api/permissions", root, nil, 200)) {
+		permissions[item.Name] = item.ID
+	}
+	suffix := uuid.NewString()[:8]
+	role := decodeBody[Role](t, call(t, first, "POST", "/api/roles", root, map[string]string{"name": "access_" + suffix}, 201))
+	assign := func(name string) {
+		call(t, first, "POST", "/api/roles/"+role.ID+"/permissions", root, map[string][]string{"permissionIds": {permissions[name]}}, 200)
+	}
+	assign("manage_roles")
+	credentials := map[string]string{"email": "access_" + suffix + "@example.test", "password": "Strong-password-123"}
+	create := map[string]string{"email": credentials["email"], "password": credentials["password"], "roleId": role.ID}
+	user := decodeBody[User](t, call(t, first, "POST", "/api/users", root, create, 201))
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), "DELETE FROM users WHERE id=$1", user.ID)
+		_, _ = pool.Exec(context.Background(), "DELETE FROM roles WHERE id=$1", role.ID)
+	})
+	token := decodeBody[Token](t, call(t, first, "POST", "/api/auth/login", "", credentials, 200)).Token
+
+	call(t, second, "GET", "/api/roles", token, nil, 200)
+	assign("manage_permissions")
+	call(t, second, "GET", "/api/roles", token, nil, 403)
+	assign("manage_roles")
+	call(t, second, "GET", "/api/roles", token, nil, 200)
+
+	// A change behind the API shows that reads are cached and live endpoints are not.
+	if _, err = pool.Exec(t.Context(), "DELETE FROM role_permissions WHERE role_id=$1", role.ID); err != nil {
+		t.Fatal(err)
+	}
+	call(t, second, "GET", "/api/roles", token, nil, 200)
+	call(t, second, "POST", "/api/roles", token, map[string]string{"name": "denied_" + suffix}, 403)
+
+	call(t, first, "DELETE", "/api/users/"+user.ID, root, nil, 204)
+	call(t, second, "GET", "/api/roles", token, nil, 401)
 }

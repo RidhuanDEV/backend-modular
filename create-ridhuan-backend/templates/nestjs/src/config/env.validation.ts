@@ -99,6 +99,13 @@ class EnvironmentInput {
 
   @IsIn(["true", "false"])
   CACHE_ENABLED!: string;
+
+  /** Upper bound for stale access if clearing the cache fails after a change. */
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(300)
+  ACCESS_CACHE_TTL_SECONDS!: number;
   // @feature:redis:end
 
   // @feature:auth:start
@@ -218,6 +225,7 @@ export interface AppConfig {
   REDIS_URL?: string;
   REDIS_NAMESPACE: string;
   CACHE_ENABLED: boolean;
+  ACCESS_CACHE_TTL_SECONDS: number;
   // @feature:redis:end
   // @feature:auth:start
   RATE_LIMIT_AUTH_WINDOW_MS: number;
@@ -281,6 +289,7 @@ const defaults: Record<string, string> = {
   // @feature:redis:start
   RATE_LIMIT_STORE: "memory",
   CACHE_ENABLED: "false",
+  ACCESS_CACHE_TTL_SECONDS: "60",
   REDIS_NAMESPACE: "modular-nestjs",
   // @feature:redis:end
   // @feature:auth:start
@@ -486,6 +495,7 @@ export function validateEnvironment(raw: Record<string, unknown>): AppConfig {
     ...(input.REDIS_URL ? { REDIS_URL: input.REDIS_URL } : {}),
     REDIS_NAMESPACE: input.REDIS_NAMESPACE,
     CACHE_ENABLED: input.CACHE_ENABLED === "true",
+    ACCESS_CACHE_TTL_SECONDS: input.ACCESS_CACHE_TTL_SECONDS,
     // @feature:redis:end
     // @feature:auth:start
     RATE_LIMIT_AUTH_WINDOW_MS: input.RATE_LIMIT_AUTH_WINDOW_MS,

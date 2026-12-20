@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+// @feature:rbac && redis:start
+use App\Infrastructure\Cache\AccessCache;
+// @feature:rbac && redis:end
 // @feature:uploads:start
 use App\Infrastructure\Storage\LaravelStorage;
 use App\Infrastructure\Storage\ObjectStorage;
@@ -88,12 +91,19 @@ class AppServiceProvider extends ServiceProvider
         });
         // @feature:auth:end
         // @feature:rbac:start
-        Gate::define(
-            'backend.permission',
-            fn(User $user, string $permission): bool => app(
-                AccessPolicy::class,
-            )->permits($user, $permission),
-        );
+        Gate::define('backend.permission', function (
+            User $user,
+            string $permission,
+            bool $live,
+        ): bool {
+            // @feature:redis:start
+            if (!$live) {
+                return app(AccessCache::class)->permits($user, $permission);
+            }
+            // @feature:redis:end
+
+            return app(AccessPolicy::class)->permits($user, $permission);
+        });
         // @feature:rbac:end
         $documentation = Scramble::configure();
         $documentation->routes(

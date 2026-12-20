@@ -68,7 +68,7 @@ Unknown endpoint IDs and invalid values fail at startup. `required` audit is wri
 
 Rate limits use `auth`, `public`, and `internal`, each configured with `RATE_LIMIT_*_WINDOW_MS/MAX`. The public limiter also protects authenticated routes before JWT parsing; the internal limiter then keys by user. Configure `TRUST_PROXY_HOPS` only for trusted reverse proxies. Memory rate limiting is suitable for one app instance. Set `APP_INSTANCE_COUNT` and use `RATE_LIMIT_STORE=redis` for multiple app instances. When the configured Redis limiter fails, auth requests fail closed while public/internal limiters pass through; monitor the Redis error logs.
 
-Set `CACHE_ENABLED=true` to activate response data caching on registry endpoints marked `read`. Redis is best effort for the cache; DB reads continue when unavailable. Authorization checks always query PostgreSQL so user/permission changes do not depend on cache invalidation. BullMQ jobs still require Redis when used.
+Set `CACHE_ENABLED=true` to activate response data caching on registry endpoints marked `read`. Redis is best effort for the cache; DB reads continue when unavailable. It also keeps user status and role permissions for up to `ACCESS_CACHE_TTL_SECONDS` (60), cleared as soon as they change. Endpoints with `live: true` always query the database. See [architecture](ARCHITECTURE.md#access-checks). BullMQ jobs still require Redis when used.
 
 ## Time contract and migration
 

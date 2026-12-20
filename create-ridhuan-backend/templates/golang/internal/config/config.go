@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 type Rate struct {
@@ -37,13 +38,15 @@ type Config struct {
 	RedisURL            string
 	RedisNamespace      string
 	CacheEnabled        bool
-	RateStore           string
-	Rates               map[string]Rate
-	InstanceCount       int
-	TrustProxyHops      int
-	Policies            map[string]PolicyOverride
-	UploadEnabled       bool
-	DocsDisabled        bool
+	// AccessCacheTTL bounds stale access if clearing the cache fails after a change.
+	AccessCacheTTL time.Duration
+	RateStore      string
+	Rates          map[string]Rate
+	InstanceCount  int
+	TrustProxyHops int
+	Policies       map[string]PolicyOverride
+	UploadEnabled  bool
+	DocsDisabled   bool
 	// RefreshTransport is body (JSON, default) or cookie (httpOnly refresh cookie).
 	RefreshTransport       string
 	RefreshCookieName      string
@@ -176,6 +179,14 @@ func Load() (Config, error) {
 	if c.CacheEnabled, err = boolean("CACHE_ENABLED", false); err != nil {
 		return c, fmt.Errorf("CACHE_ENABLED: %w", err)
 	}
+	accessSeconds, err := integer("ACCESS_CACHE_TTL_SECONDS", 60)
+	if err != nil {
+		return c, err
+	}
+	if accessSeconds < 1 || accessSeconds > 300 {
+		return c, errors.New("ACCESS_CACHE_TTL_SECONDS must be between 1 and 300")
+	}
+	c.AccessCacheTTL = time.Duration(accessSeconds) * time.Second
 	if c.UploadEnabled, err = boolean("UPLOAD_ENABLED", true); err != nil {
 		return c, fmt.Errorf("UPLOAD_ENABLED: %w", err)
 	}

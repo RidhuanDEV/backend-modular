@@ -95,6 +95,15 @@ test("registry rejects missing audit producers and accepts auth transactions", (
 // @feature:auth && audit:end
 
 // @feature:redis:start
+test("every endpoint that changes access reads it from the database", () => {
+  for (const [id, endpoint] of Object.entries(endpointRegistry))
+    if (
+      ["user", "roles", "permissions"].includes(endpoint.module) &&
+      endpoint.method !== "GET"
+    )
+      assert.equal("live" in endpoint && endpoint.live, true, id);
+});
+
 test("Redis namespace is explicit and safe for shared servers", () => {
   assert.throws(
     () =>

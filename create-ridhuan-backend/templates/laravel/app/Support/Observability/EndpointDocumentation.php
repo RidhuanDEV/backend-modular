@@ -184,15 +184,8 @@ final class EndpointDocumentation implements OperationTransformer
         if (
             str_contains($definition->path, '{') ||
             str_starts_with($name, 'docs.') ||
-            in_array(
-                $name,
-                [
-                    // @feature:notifications:start
-                    'notification.create',
-                    // @feature:notifications:end
-                ],
-                true,
-            )
+            ($definition->module === 'notification' &&
+                $definition->method === 'POST')
         ) {
             $statuses[] = 404;
         }
@@ -211,18 +204,8 @@ final class EndpointDocumentation implements OperationTransformer
         if (
             $name === 'ready.get' ||
             $definition->rate === 'auth' ||
-            in_array(
-                $name,
-                [
-                    // @feature:notifications:start
-                    'notification.stream',
-                    // @feature:notifications:end
-                    // @feature:uploads:start
-                    'upload.create',
-                    // @feature:uploads:end
-                ],
-                true,
-            )
+            $definition->action === 'stream' ||
+            ($definition->module === 'upload' && $definition->method === 'POST')
         ) {
             $statuses[] = 503;
         }

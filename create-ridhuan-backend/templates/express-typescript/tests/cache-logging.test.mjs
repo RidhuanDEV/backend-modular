@@ -19,6 +19,8 @@ test("cache failures omit Redis arguments and error details from warnings", asyn
   t.mock.method(Redis.prototype, "connect", async () => {});
   const { redis } = await import("../dist/config/redis.js");
   assert.ok(redis);
+  // The connection is mocked, so mark it as open. Reads skip Redis otherwise.
+  redis.status = "ready";
   t.after(() => redis.disconnect());
 
   const { cacheService } = await import("../dist/core/cache/cache.service.js");

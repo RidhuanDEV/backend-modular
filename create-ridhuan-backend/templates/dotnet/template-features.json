@@ -79,6 +79,7 @@
     "redis": {
       "requires": [],
       "files": [
+        "src/ModularBackend.Infrastructure/Caching/AccessCache.cs",
         "src/ModularBackend.Infrastructure/Caching/ResponseCache.cs",
         "src/ModularBackend.Infrastructure/Persistence/CacheGeneration.cs",
         "tests/ModularBackend.IntegrationTests/**",

@@ -8,6 +8,8 @@ export const redis: Redis | null =
         enableOfflineQueue: true,
         connectTimeout: 2000,
         maxRetriesPerRequest: 1,
+        // Includes the time in the offline queue, which connectTimeout does not limit.
+        commandTimeout: 1000,
         // Keep reconnecting with capped backoff; a Redis restart must not require an app restart.
         retryStrategy: (attempt: number) => Math.min(attempt * 200, 2000),
       })

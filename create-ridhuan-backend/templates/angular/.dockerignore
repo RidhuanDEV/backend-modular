@@ -1,0 +1,10 @@
+*
+!src
+!public
+!package.json
+!package-lock.json
+!tsconfig*.json
+!angular.json
+!nginx.conf.template
+src/**/*.test.*
+src/core/test

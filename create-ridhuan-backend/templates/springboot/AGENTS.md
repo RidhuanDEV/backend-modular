@@ -50,12 +50,13 @@ The rules below apply to features present in this checkout. For a reduced projec
 
 - **OWASP ASVS 5.0 Data & File Safety:** Use JPA repositories and parameterized JDBC queries exclusively (zero SQL string interpolation). Enforce canonical path containment (`Path.toRealPath` / normalized prefix check) on local uploads, Apache Tika magic-byte + MIME validation, and `UPLOAD_MAX_BYTES` limits.
 - **CORS & Docs Hardening:** Enforce exact-origin CORS (`CORS_ORIGINS`) with explicit allowed methods and headers, failing closed in production. Serve `/docs` UI with strict `Content-Security-Policy` and Subresource Integrity (SRI) on external assets.
-- **JWT & Live RBAC:** Pin allowed JWT signing algorithms (`HS256`) and validate `iss`, `aud`, `exp`, and `token_use`. Authorize protected endpoints against live database user/role/permission grants — never trust stale token permissions — and enforce anti-privilege-escalation checks on role/permission mutations.
+- **JWT & RBAC:** Pin allowed JWT signing algorithms (`HS256`) and validate `iss`, `aud`, `exp`, and `token_use`. Authorize protected endpoints against the grants in the database or the access cache of section 5, never against token claims, and enforce anti-privilege-escalation checks on role/permission mutations.
 - **Refresh Sessions & Cookies:** Issue rotating opaque refresh tokens locked by token family; replay revokes the entire family in a committed transaction outside the failed response. Enforce `REFRESH_TOKEN_IDLE_DAYS` and `REFRESH_TOKEN_ABSOLUTE_DAYS` (`ABSOLUTE >= IDLE`). When `REFRESH_TOKEN_TRANSPORT=cookie`, enforce `HttpOnly`, mandatory `Secure` in production, configured `SameSite`, and require the `X-Requested-With` CSRF header on refresh/logout.
 - **Abuse Controls:** Enforce timing-safe unknown-user login verification, password max-length / byte-limit DoS bounds before hashing, and per-IP + per-normalized-account login rate limiting (Redis store required when `APP_INSTANCE_COUNT > 1`).
 
 ## 3. API Contracts & OpenAPI (`/shadow-api`)
 
+- **Strict input:** Refuse unknown fields, unknown query parameters, wrong types, empty or blank names, repeated IDs and values over their limit. Never ignore or convert them silently. The limits are listed in [docs/API.md](docs/API.md#input-limits).
 - **Authoritative OpenAPI Source:** Controllers, public Java `record` DTOs, `EndpointRegistry` (verified against `contracts/endpoints.json` at startup), and SpringDoc (`springdoc-openapi-starter-webmvc-ui`) are authoritative, exposing `/docs`, `/docs/openapi.json`, and `/docs/specs/*`. Verify contract parity with `./mvnw -B test` (`CoreTest` / `SystemsTest`).
 - **Strict Deserialization & Envelopes:** Reject unknown JSON properties on public request DTOs (`FAIL_ON_UNKNOWN_PROPERTIES`). Serialize explicit response `record` DTOs only — never raw JPA entities or credential hashes. Enforce bounded pagination (`limit <= 100`) and leak-free 5xx error envelopes.
 - **Docs Gating & Idempotency:** Gate `/docs`, `/docs/openapi.json`, and `/docs/specs/*` behind `DOCS_ENABLED=false` by default in production. Design retryable write endpoints with idempotency keys or natural unique constraints.
@@ -68,10 +69,28 @@ The rules below apply to features present in this checkout. For a reduced projec
 
 ## 5. Cache, Jobs, Realtime & Email (`/shadow-cache`, `/shadow-concurrency`, `/shadow-realtime`, `/shadow-email`)
 
+<!-- @feature:auth && redis:start -->
+- **Access cache:** `AccessCache` keeps user status and role permissions for at most `ACCESS_CACHE_TTL_SECONDS` (60 seconds). Mark every endpoint that changes access, moves money or cannot be undone with `"live": true`, so it always reads the database. Clear the cache through `Access.userChanged(id)` or `Access.rolesChanged()` inside the transaction, only after the commit. Never grant access from a failed read. Without Redis, checks go to the database.
+<!-- @feature:auth && redis:end -->
 - **Response Caching:** Key every cached response by route path (always including `{id}` / path variables), canonical query string, authenticated principal/role scope, and cache generation/version. Re-check authorization and apply security headers on cache hits; enforce finite TTLs; never call `KEYS *` or `FLUSHDB`; avoid global lock contention on unrelated writes.
 - **Durable Outbox Worker:** `--app.mode=email-worker` drains SQL outbox rows with at-least-once delivery, `FOR UPDATE SKIP LOCKED` lease claiming, renewable leases, full-jitter exponential backoff, bounded `EMAIL_WORKER_CONCURRENCY`, and clean `SIGTERM` drain.
 - **SSE Streams:** Emit `X-Accel-Buffering: no` and `Cache-Control: no-cache, no-transform`, enforce per-user and per-instance connection caps, check active auth/revocation mid-stream, never pass JWTs in URL query strings, and abort open streams cleanly on `SIGTERM`.
 - **Email Safety:** Reject `\r`, `\n`, and `\0` in all headers (`From`, `To`, `Subject`/notification title), enforce a non-production sink/allowlist guard when `SMTP_ENABLED=true`, and keep SMTP strictly outside DB transactions.
+
+## Java and Spring rules
+
+Follow these in addition to the numbered sections.
+
+- Keep JSpecify, NullAway and `-Werror` on. Mark what may be absent with `@Nullable` and check it.
+- `@Transactional` works only when another bean calls the method. A call inside the same class skips it.
+- Do work that depends on saved data after the commit, through `TransactionSynchronization`. Before the commit, another instance can still read the old rows.
+- Keep `strictJson()` in `PlatformConfiguration`. Without it, Spring ignores unknown fields and turns numbers into text.
+- Use `@JsonSetter(nulls = Nulls.FAIL)` on optional fields that must not be `null`.
+- Limit every string with `@Size` and every list with `@UniqueElements` where repeats make no sense.
+- `QueryParameters` refuses unknown query parameters. Declare each one with `@RequestParam`.
+- Beans are shared by all threads. Keep them free of request state, and restore the interrupt flag after `InterruptedException`.
+- Every handler needs `@EndpointPolicy` and an entry in both copies of `contracts/endpoints.json`.
+- Return records, never JPA entities.
 
 ## 6. Operations, Containers & Verification (`/shadow-ops`)
 

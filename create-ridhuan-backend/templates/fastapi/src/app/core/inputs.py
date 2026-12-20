@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from email_validator import EmailNotValidError, validate_email
-from pydantic import AfterValidator, BeforeValidator, Field
+from pydantic import AfterValidator, BeforeValidator, Field, StringConstraints
 
 
 def normalize_email(value: object) -> object:
@@ -25,3 +25,24 @@ Email = Annotated[
     AfterValidator(email_address),
     Field(max_length=255, json_schema_extra={"format": "email"}),
 ]
+
+
+def fits_password_hash(value: str) -> str:
+    # The hash ignores bytes after 72, so longer passwords would silently collide.
+    if len(value.encode()) > 72:
+        raise ValueError("Password must be at most 72 bytes")
+    return value
+
+
+NewPassword = Annotated[
+    str, AfterValidator(fits_password_hash), Field(min_length=6, max_length=72)
+]
+
+
+def text(maximum: int) -> StringConstraints:
+    """Trims first, so text made only of spaces is refused as empty."""
+    return StringConstraints(strip_whitespace=True, min_length=1, max_length=maximum)
+
+
+RoleName = Annotated[str, text(64)]
+PermissionName = Annotated[str, text(128)]

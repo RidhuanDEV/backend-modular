@@ -29,6 +29,13 @@ const envSchema = z
       .enum(["true", "false"])
       .default("false")
       .transform((v) => v === "true"),
+    // Upper bound for stale access if clearing the cache fails after a change.
+    ACCESS_CACHE_TTL_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(300)
+      .default(60),
     RATE_LIMIT_STORE: z.enum(["memory", "redis"]).default("memory"),
     // @feature:redis:end
     ENDPOINT_POLICIES_JSON: z.string().default("{}"),

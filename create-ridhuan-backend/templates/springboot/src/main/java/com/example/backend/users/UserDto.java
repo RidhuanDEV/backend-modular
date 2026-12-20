@@ -3,6 +3,8 @@ package com.example.backend.users;
 // @feature:rbac:start
 import com.example.backend.permissions.PermissionDto;
 // @feature:rbac:end
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.Nulls;
 import jakarta.validation.constraints.*;
 import java.time.Instant;
 // @feature:rbac:start
@@ -15,7 +17,7 @@ public final class UserDto {
   private UserDto() {}
 
   public record Create(
-      @NotBlank @Email String email, // user email
+      @NotBlank @Email @Size(max = 255) String email, // user email
       // @feature:rbac:start
       @NotNull UUID roleId, // assigned role
       // @feature:rbac:end
@@ -23,15 +25,26 @@ public final class UserDto {
 
   public record Update(
       // @feature:rbac:start
-      @Nullable UUID roleId, // optional role change
+      @JsonSetter(nulls = Nulls.FAIL) @Nullable UUID roleId, // optional role change
       // @feature:rbac:end
-      @Nullable @Email String email) {}
+      @JsonSetter(nulls = Nulls.FAIL) @Nullable @Email @Size(max = 255) String email) {}
 
   public record Safe(
       UUID id, // user id
       String email, // user email
       // @feature:rbac:start
       UUID roleId, // assigned role
+      // @feature:rbac:end
+      Instant createdAt,
+      Instant updatedAt) {}
+
+  /** Permissions are live grants for showing or hiding UI. Every endpoint still checks access. */
+  public record Current(
+      UUID id, // user id
+      String email, // user email
+      // @feature:rbac:start
+      UUID roleId, // assigned role
+      List<String> permissions, // granted permission names
       // @feature:rbac:end
       Instant createdAt,
       Instant updatedAt) {}

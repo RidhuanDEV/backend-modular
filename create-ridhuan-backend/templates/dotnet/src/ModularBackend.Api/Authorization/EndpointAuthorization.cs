@@ -2,33 +2,61 @@ using System.Security.Claims;
 // @feature:rbac:start
 using Microsoft.AspNetCore.Authorization;
 // @feature:rbac:end
-// @feature:auth:start
 using Microsoft.AspNetCore.Mvc;
-// @feature:auth:end
 using Microsoft.AspNetCore.Mvc.Filters;
 using ModularBackend.Api.Endpoints;
 using ModularBackend.Application;
+// @feature:redis && auth:start
+using ModularBackend.Infrastructure.Caching;
+
+// @feature:redis && auth:end
 
 namespace ModularBackend.Api.Authorization;
 
 // @feature:rbac:start
 public sealed record PermissionRequirement(string Permission) : IAuthorizationRequirement;
 
-public sealed class PermissionHandler(IBackendStore store, IHttpContextAccessor accessor)
-    : AuthorizationHandler<PermissionRequirement>
+public sealed class PermissionHandler(
+    // @feature:redis:start
+    EndpointRegistry registry,
+    AccessCache<RoleGrants> roles,
+    // @feature:redis:end
+    IBackendStore store,
+    IHttpContextAccessor accessor
+) : AuthorizationHandler<PermissionRequirement>
 {
     protected override async Task HandleRequirementAsync(
         AuthorizationHandlerContext context,
         PermissionRequirement requirement
     )
     {
+        var http = accessor.HttpContext;
+        var aborted = http?.RequestAborted ?? CancellationToken.None;
+        // @feature:redis:start
+        // ActiveUserMiddleware has replaced the token's role claim with the current role.
+        if (
+            http is not null
+            && !registry.Get(http).Live
+            && Guid.TryParse(context.User.FindFirstValue("roleId"), out var roleId)
+        )
+        {
+            var role = await roles.GetAsync(
+                roleId,
+                store,
+                async (source, ct) =>
+                    await source.RoleAsync(roleId, ct) is { } found
+                        ? new RoleGrants([.. found.Permissions.Select(p => p.Permission.Name)])
+                        : null,
+                aborted
+            );
+            if (role?.Permissions.Contains(requirement.Permission) == true)
+                context.Succeed(requirement);
+            return;
+        }
+        // @feature:redis:end
         if (
             Guid.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
-            && await store.HasPermissionAsync(
-                id,
-                requirement.Permission,
-                accessor.HttpContext?.RequestAborted ?? CancellationToken.None
-            )
+            && await store.HasPermissionAsync(id, requirement.Permission, aborted)
         )
             context.Succeed(requirement);
     }
@@ -41,6 +69,12 @@ public sealed class EndpointFilter(
     // @feature:rbac:start
     IAuthorizationService authorization,
     // @feature:rbac:end
+    // @feature:redis && auth:start
+    AccessCache<ActiveUser> users,
+    // @feature:redis && auth:end
+    // @feature:redis && rbac:start
+    AccessCache<RoleGrants> roles,
+    // @feature:redis && rbac:end
     BackendService service,
     ILogger<EndpointFilter> logger
 ) : IAsyncActionFilter
@@ -93,13 +127,40 @@ public sealed class EndpointFilter(
             // @feature:rbac:end
         }
         // @feature:auth:end
+        if (QueryParameters.Problem(context) is { } problem)
+        {
+            context.Result = new BadRequestObjectResult(new Failure(problem, []));
+            return;
+        }
         var result = await next();
+        // @feature:redis && auth:start
+        if (result.Exception is null && policy.Method != "GET")
+            await ClearAccessAsync(context.HttpContext, policy);
+        // @feature:redis && auth:end
         if (result.Exception is null && policy.Method == "GET")
             await service.ReadAuditAsync(
                 Context(context.HttpContext, policy),
                 context.HttpContext.RequestAborted
             );
     }
+
+    // @feature:redis && auth:start
+    // Runs after the change commits, so the next request on any instance sees it.
+    private async Task ClearAccessAsync(HttpContext http, EndpointPolicy policy)
+    {
+        if (
+            policy.Module == "user"
+            && Guid.TryParse(http.GetRouteValue("id")?.ToString(), out var userId)
+        )
+            await users.ClearAsync(userId);
+        // @feature:rbac:start
+        // Renaming or deleting one permission can affect any role, so all roles share a marker.
+        if (policy.Module is "roles" or "permissions")
+            await roles.ClearAsync();
+        // @feature:rbac:end
+    }
+
+    // @feature:redis && auth:end
 
     public static OperationContext Context(HttpContext http, EndpointPolicy policy)
     {

@@ -24,6 +24,14 @@ export class AuthRepository {
   async findRoleByName(name: string): Promise<Role | null> {
     return prisma.role.findUnique({ where: { name } });
   }
+
+  async findPermissionNames(roleId: string): Promise<string[]> {
+    const grants = await prisma.rolePermission.findMany({
+      where: { roleId },
+      select: { permission: { select: { name: true } } },
+    });
+    return grants.map((grant) => grant.permission.name).sort();
+  }
   // @feature:rbac:end
 
   async createUser(

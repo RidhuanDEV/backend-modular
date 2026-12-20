@@ -29,3 +29,5 @@ npm run test:database         # requires disposable PostgreSQL or MySQL
 - Commit required audit logs in the same Prisma `$transaction` as mutations; keep storage/SMTP I/O outside DB transactions.
 - Never edit released migrations, auto-migrate/seed on HTTP startup, or run unrequested git mutations (`commit`/`push`/`reset`).
 - Report readiness honestly (`IMPLEMENTED -> VERIFIED-LOCAL -> REVIEWED -> READY-TO-MERGE`) and tear down owned test fixtures in `finally`.
+
+Before writing code, read the [TypeScript and Express rules](AGENTS.md#typescript-and-express-rules).

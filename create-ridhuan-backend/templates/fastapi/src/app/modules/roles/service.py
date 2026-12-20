@@ -36,7 +36,7 @@ async def create(ctx: Context, name: str) -> RoleBase:
 
 
 async def update_role(ctx: Context, id: UUID, name: str | None) -> RoleBase:
-    role = await role_within_actor(ctx.session, ctx.require_actor(), id)
+    role = await role_within_actor(ctx.session, await ctx.current_user(), id)
     before = public_role(role)
     if name is not None and name != role.name:
         assert_not_system_name(SYSTEM_ROLES, "role", role.name)
@@ -49,7 +49,7 @@ async def update_role(ctx: Context, id: UUID, name: str | None) -> RoleBase:
 
 
 async def delete_role(ctx: Context, id: UUID) -> None:
-    role = await role_within_actor(ctx.session, ctx.require_actor(), id)
+    role = await role_within_actor(ctx.session, await ctx.current_user(), id)
     assert_not_system_name(SYSTEM_ROLES, "role", role.name)
     if await ctx.session.scalar(select(User.id).where(User.role_id == id).limit(1)):
         raise ApiError(409, "Role is still assigned to users")
@@ -59,7 +59,7 @@ async def delete_role(ctx: Context, id: UUID) -> None:
 
 
 async def assign(ctx: Context, id: UUID, ids: list[UUID]) -> RoleResponse:
-    role = await role_within_actor(ctx.session, ctx.require_actor(), id)
+    role = await role_within_actor(ctx.session, await ctx.current_user(), id)
     before = public_role(role)
     selected = set(ids)
     found = set(
@@ -69,7 +69,7 @@ async def assign(ctx: Context, id: UUID, ids: list[UUID]) -> RoleResponse:
     )
     if found != selected:
         raise ApiError(404, "Permission not found")
-    await permissions_within_actor(ctx.require_actor(), selected)
+    await permissions_within_actor(await ctx.current_user(), selected)
     holders = await SystemPermissionHolders(ctx.session).lock()
     await ctx.session.execute(
         delete(RolePermission).where(RolePermission.role_id == id)

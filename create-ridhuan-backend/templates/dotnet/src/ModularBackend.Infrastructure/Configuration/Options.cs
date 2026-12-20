@@ -43,6 +43,10 @@ public sealed class CacheOptions
 
     [Range(1, 3600)]
     public int TtlSeconds { get; set; } = 60;
+
+    /// <summary>Upper bound for stale access if clearing the cache fails after a change.</summary>
+    [Range(1, 300)]
+    public int AccessTtlSeconds { get; set; } = 60;
 }
 
 public sealed class RedisOptions

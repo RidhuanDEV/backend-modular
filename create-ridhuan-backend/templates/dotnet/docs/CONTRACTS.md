@@ -7,7 +7,7 @@ The 27 reference operation method/path/ID/access/audit/rate/cache/status default
 ## Security changes
 
 - Express auth queries do not filter deletedAt; .NET rejects soft-deleted accounts for login/JWT and hides them in user reads. This is an intentional correction, not a claim of identical legacy behavior.
-- .NET JWT refreshes role/email from live database during validation. User deletion uses current role and rejects self-delete.
+- Role and email come from the database or the access cache on every request, never from the token. User deletion uses current role and rejects self-delete.
 - Anti-escalation (all four templates, 2026-09-30): user create/update/delete and role update/delete/permission assignment require the target roles and granted permissions to be within the actor's own live permissions. This replaces the earlier admin-name-only delete check. Since 2026-10-18 no role is exempt: a new permission is granted to every role holding `manage_permissions`.
 - System primitives (2026-10-18 audit): the five `manage_*` permissions and the `admin`/`user` roles cannot be renamed, deleted or recreated. Route policies and this list share `BackendService.SystemPermissions`. Role and permission names are trimmed before these checks.
 - No change (user delete, role change, permission reassignment) may leave a system permission without an active holder (locking read on the system permission rows). Deleting a user or changing its role revokes all of its refresh families and tokens.

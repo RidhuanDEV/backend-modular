@@ -14,9 +14,9 @@ final class UpdateUserRequest extends BackendRequest
     public function rules(): array
     {
         return [
-            'email' => ['sometimes', 'string', 'email', 'max:255'],
+            'email' => ['sometimes', 'filled', 'string', 'email', 'max:255'],
             // @feature:rbac:start
-            'roleId' => ['sometimes', 'uuid'],
+            'roleId' => ['sometimes', 'filled', 'uuid'],
             // @feature:rbac:end
         ];
     }

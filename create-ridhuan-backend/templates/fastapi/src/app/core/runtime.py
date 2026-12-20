@@ -12,6 +12,10 @@ from app.platform.rate_limit.service import Limiter
 from redis.asyncio import Redis
 from app.platform.cache.service import Cache
 
+# @feature:auth:start
+from app.modules.users.access import AccessCache
+# @feature:auth:end
+
 # @feature:redis:end
 # @feature:uploads:start
 from app.platform.storage.service import Storage
@@ -31,6 +35,9 @@ class Runtime:
     limiter: Limiter
     # @feature:redis:start
     cache: Cache
+    # @feature:auth:start
+    access: AccessCache
+    # @feature:auth:end
     # @feature:redis:end
     # @feature:uploads:start
     storage: Storage

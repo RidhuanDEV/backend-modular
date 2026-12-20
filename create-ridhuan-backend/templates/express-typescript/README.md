@@ -134,10 +134,10 @@ Routes and controllers handle HTTP. Zod schemas define request and response cont
 | Topic | What you need to know |
 | --- | --- |
 | Authentication | Access tokens last 15 minutes. Refresh tokens rotate; replay revokes their family. Keep signing settings consistent across replicas. |
-| Permissions | Authorization reads current database grants, not stale client permissions. Grant new rights deliberately. |
+| Permissions | Authorization uses the grants in the database, never the ones in a token. Grant new rights deliberately. |
 | Audit | Required audit and its mutation share a transaction. Public snapshots exclude secrets. |
 | Rate limiting | A local limiter is for one instance. Multiple API replicas require a shared Redis limiter and the framework's replica-count setting. |
-| Cache | Redis cache is optional. Cache failure falls back to database reads; authorization stays authoritative. |
+| Cache | Redis cache is optional. It also keeps user status and role permissions for up to 60 seconds (`ACCESS_CACHE_TTL_SECONDS`) and clears them as soon as they change. Endpoints that change access always read the database. Without Redis, everything reads the database. |
 | Time and CORS | Store instants in UTC and format at presentation boundaries. Configure exact browser origins for production. |
 | Environment | Keep secrets out of Git/logs. Changes require restart or redeployment. |
 
@@ -186,6 +186,11 @@ Configure database TLS with hostname/CA validation, trusted ingress/proxies, exa
 
 | Document | Purpose |
 | --- | --- |
+| [Database](docs/DATABASE.md) | Tables, relations and migration rules |
+| [Architecture](docs/ARCHITECTURE.md) | Parts, order of checks, access cache and failures |
+| [API](docs/API.md) | Endpoints, permissions, input limits and status codes |
+| [Deployment](docs/DEPLOYMENT.md) | Release steps and checklist |
+| [Testing](docs/TESTING.md) | Test commands and what to cover |
 | [Technical reference](docs/REFERENCE.md) | Detailed contracts, settings, examples, and implementation reasoning |
 | [Hardening upgrade](docs/HARDENING-UPGRADE.md) | Read before changing an existing installation |
 | [DEVELOPER-GUIDE.md](DEVELOPER-GUIDE.md) | Endpoint development, DTOs, audit, and module conventions |

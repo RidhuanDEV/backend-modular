@@ -60,7 +60,7 @@ export interface QueryBuilderConfig {
    * If defined and the requested sort field is not in this list,
    * the sort silently falls back to 'createdAt'.
    */
-  sortableFields?: string[];
+  sortableFields?: readonly string[];
 
   /**
    * Default Prisma includes (eager-loaded relations).

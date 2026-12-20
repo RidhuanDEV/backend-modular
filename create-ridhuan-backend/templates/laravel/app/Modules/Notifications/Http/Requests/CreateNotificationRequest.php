@@ -23,7 +23,7 @@ final class CreateNotificationRequest extends BackendRequest
                 'not_regex:/[\r\n\0]/',
             ],
             'body' => ['required', 'string', 'max:4000'],
-            'sendEmail' => ['sometimes', 'boolean'],
+            'sendEmail' => ['sometimes', 'filled', 'boolean'],
         ];
     }
 

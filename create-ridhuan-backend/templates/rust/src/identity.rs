@@ -10,6 +10,8 @@ use std::num::NonZeroU32;
 
 pub(super) const ADMIN: &str = "00000000-0000-4000-8000-000000000001";
 pub(super) const MEMBER: &str = "00000000-0000-4000-8000-000000000002";
+/// The same answer for an unknown address, so accounts cannot be guessed.
+const WRONG: Failure = Failure(StatusCode::UNAUTHORIZED, "Invalid email or password");
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -17,21 +19,40 @@ pub(super) struct Credentials {
     email: String,
     password: String,
 }
+/// Trimmed and lowercased, as it is stored.
+pub(super) fn email(raw: &str) -> Result<String> {
+    let email = raw.trim().to_ascii_lowercase();
+    if email.len() > 255
+        || !email.is_ascii()
+        || email
+            .bytes()
+            .any(|b| b.is_ascii_control() || b.is_ascii_whitespace())
+        || !email_address::EmailAddress::is_valid(&email)
+        || email.contains(['<', '>'])
+    {
+        return Err(BAD);
+    }
+    Ok(email)
+}
+/// The same limits as the other backends. Forms repeat them.
+pub(super) fn check_new_password(password: &str) -> Result<()> {
+    if password.chars().count() < 6 || password.len() > 72 {
+        return Err(BAD);
+    }
+    Ok(())
+}
 impl Credentials {
+    /// Older accounts may hold a password of up to 128 bytes.
     fn checked(self) -> Result<Self> {
-        let email = self.email.trim().to_ascii_lowercase();
-        if email.len() > 254
-            || !email.is_ascii()
-            || email
-                .bytes()
-                .any(|b| b.is_ascii_control() || b.is_ascii_whitespace())
-            || !email_address::EmailAddress::is_valid(&email)
-            || email.contains(['<', '>'])
-            || !(12..=128).contains(&self.password.len())
-        {
+        if !(1..=128).contains(&self.password.len()) {
             return Err(BAD);
         }
+        let email = email(&self.email)?;
         Ok(Self { email, ..self })
+    }
+    fn checked_new(self) -> Result<Self> {
+        check_new_password(&self.password)?;
+        self.checked()
     }
 }
 fn random() -> Result<String> {
@@ -43,10 +64,12 @@ fn hash(raw: &str) -> String {
     B64.encode(digest::digest(&digest::SHA256, raw.as_bytes()))
 }
 
-async fn password(hashes: Arc<Semaphore>, plain: String, known: Option<String>) -> Result<String> {
-    let permit = hashes
-        .try_acquire_owned()
-        .map_err(|_| Failure(StatusCode::TOO_MANY_REQUESTS))?;
+pub(super) async fn password(
+    hashes: Arc<Semaphore>,
+    plain: String,
+    known: Option<String>,
+) -> Result<String> {
+    let permit = hashes.try_acquire_owned().map_err(|_| CROWDED)?;
     tokio::task::spawn_blocking(move || {
         let _permit = permit;
         let cost = NonZeroU32::new(600_000).ok_or(BUSY)?;
@@ -76,19 +99,20 @@ async fn create(
     input: Credentials,
     role: &str,
 ) -> Result<String> {
-    let input = input.checked()?;
     let encoded = password(hashes, input.password, None).await?;
     let uid = id();
     database!(store, pool, q, {
         let mut tx = pool.begin().await?;
         sqlx::query(q!(
-            "INSERT INTO app_users(id,email,password_hash,role_id) VALUES($1,$2,$3,$4)",
-            "INSERT INTO app_users(id,email,password_hash,role_id) VALUES(?,?,?,?)"
+            "INSERT INTO app_users(id,email,password_hash,role_id,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6)",
+            "INSERT INTO app_users(id,email,password_hash,role_id,created_at,updated_at) VALUES(?,?,?,?,?,?)"
         ))
         .bind(&uid)
         .bind(input.email)
         .bind(encoded)
         .bind(role)
+        .bind(now())
+        .bind(now())
         .execute(&mut *tx)
         .await?;
         audit!(tx, q, &uid, "account.created");
@@ -101,7 +125,7 @@ pub(super) async fn seed(store: &Store) -> Result<()> {
         email: env::var("ADMIN_EMAIL").map_err(|_| BAD)?,
         password: env::var("ADMIN_PASSWORD").map_err(|_| BAD)?,
     }
-    .checked()?;
+    .checked_new()?;
     let email = input.email.clone();
     if input.password.len() < 20
         || ["password", "changeme", "example", "placeholder", "admin123"]
@@ -112,7 +136,7 @@ pub(super) async fn seed(store: &Store) -> Result<()> {
     }
     match create(store, Arc::new(Semaphore::new(1)), input, ADMIN).await {
         Ok(_) => Ok(()),
-        Err(Failure(StatusCode::CONFLICT)) => {
+        Err(Failure(StatusCode::CONFLICT, _)) => {
             let role = database!(store, pool, q, {
                 sqlx::query_scalar::<_, String>(q!(
                     "SELECT role_id FROM app_users WHERE email=$1",
@@ -131,7 +155,7 @@ pub(super) async fn register(
     State(app): State<App>,
     Json(input): Json<Credentials>,
 ) -> Result<impl IntoResponse> {
-    let input = input.checked()?;
+    let input = input.checked_new()?;
     let email = input.email.clone();
     let id = create(&app.store, app.hashes.clone(), input, MEMBER).await?;
     Ok((
@@ -149,13 +173,8 @@ struct Claims {
     aud: String,
     exp: i64,
 }
-pub(super) struct User {
-    pub id: String,
-    pub role: String,
-    email: String,
-    role_id: String,
-}
-pub(super) async fn principal(app: &App, h: &HeaderMap) -> Result<User> {
+/// Signature first, then the session, user and role.
+pub(super) async fn principal(app: &App, h: &HeaderMap, live: bool) -> Result<User> {
     let token = h
         .get("authorization")
         .and_then(|v| v.to_str().ok())
@@ -175,9 +194,14 @@ pub(super) async fn principal(app: &App, h: &HeaderMap) -> Result<User> {
     if c.token_use != "access" || c.exp <= now() {
         return Err(UNAUTHORIZED);
     }
-    let (email, role_id, role) = database!(app.store, pool, q, {
-        sqlx::query_as::<_,(String,String,String)>(q!("SELECT u.email,r.id,r.name FROM app_users u JOIN roles r ON u.role_id=r.id JOIN refresh_sessions s ON u.id=s.user_id WHERE u.id=$1 AND s.family=$2 AND u.active AND s.revoked=0 AND s.consumed=0 AND s.idle_until>$3 LIMIT 1","SELECT u.email,r.id,r.name FROM app_users u JOIN roles r ON u.role_id=r.id JOIN refresh_sessions s ON u.id=s.user_id WHERE u.id=? AND s.family=? AND u.active AND s.revoked=0 AND s.consumed=0 AND s.idle_until>? LIMIT 1")).bind(&c.sub).bind(c.sid).bind(now()).fetch_optional(pool).await?.ok_or(UNAUTHORIZED)?
-    });
+    let (email, role_id, role) = access::cached(
+        app,
+        &format!("session:{}:{}", c.sub, c.sid),
+        &[&c.sub, access::ROLES],
+        live,
+        session(app, &c.sub, &c.sid),
+    )
+    .await?;
     Ok(User {
         id: c.sub,
         role,
@@ -185,11 +209,30 @@ pub(super) async fn principal(app: &App, h: &HeaderMap) -> Result<User> {
         role_id,
     })
 }
-pub(super) async fn me(State(app): State<App>, h: HeaderMap) -> Result<Json<Value>> {
-    let user = principal(&app, &h).await?;
-    Ok(data(
-        json!({"id":user.id,"email":user.email,"roleId":user.role_id,"role":user.role}),
-    ))
+async fn session(app: &App, uid: &str, family: &str) -> Result<(String, String, String)> {
+    let row = database!(app.store, pool, q, {
+        sqlx::query_as(q!(
+            "SELECT u.email,r.id,r.name FROM app_users u JOIN roles r ON u.role_id=r.id JOIN refresh_sessions s ON u.id=s.user_id WHERE u.id=$1 AND s.family=$2 AND u.active AND s.revoked=0 AND s.consumed=0 AND s.idle_until>$3 LIMIT 1",
+            "SELECT u.email,r.id,r.name FROM app_users u JOIN roles r ON u.role_id=r.id JOIN refresh_sessions s ON u.id=s.user_id WHERE u.id=? AND s.family=? AND u.active AND s.revoked=0 AND s.consumed=0 AND s.idle_until>? LIMIT 1"
+        ))
+        .bind(uid)
+        .bind(family)
+        .bind(now())
+        .fetch_optional(pool)
+        .await?
+    });
+    row.ok_or(UNAUTHORIZED)
+}
+pub(super) async fn me(State(app): State<App>, user: User) -> Result<Json<Value>> {
+    let _ = &app;
+    let body = json!({"id":user.id,"email":user.email,"roleId":user.role_id,"role":user.role});
+    // @feature:rbac:start
+    let mut body = body;
+    if enabled("rbac") {
+        body["permissions"] = json!(roles::names(&app, &user.role_id).await?);
+    }
+    // @feature:rbac:end
+    Ok(data(body))
 }
 fn cookie_mode(h: &HeaderMap) -> bool {
     h.get("x-requested-with")
@@ -259,10 +302,11 @@ pub(super) async fn login(
     });
     let (uid, known) =
         record.unwrap_or_else(|| (String::new(), format!("dummy.{}", B64.encode([0; 32]))));
-    password(app.hashes.clone(), input.password, Some(known)).await?;
-    if uid.is_empty() {
-        return Err(UNAUTHORIZED);
+    let matched = password(app.hashes.clone(), input.password, Some(known)).await;
+    if uid.is_empty() || matches!(matched, Err(Failure(StatusCode::UNAUTHORIZED, _))) {
+        return Err(WRONG);
     }
+    matched?;
     let raw = random()?;
     let family = id();
     let absolute = now() + app.absolute;
@@ -279,6 +323,7 @@ pub(super) async fn login(
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub(super) struct Refresh {
+    #[serde(default, deserialize_with = "present")]
     refresh_token: Option<String>,
 }
 async fn rotate(app: App, h: HeaderMap, body: Refresh, logout: bool) -> Result<Response> {
@@ -324,6 +369,11 @@ async fn rotate(app: App, h: HeaderMap, body: Refresh, logout: bool) -> Result<R
             .await?;
             audit!(tx, q, &uid, "family.revoked");
             tx.commit().await?;
+            // @feature:redis:start
+            if let Some(cache) = &app.cache {
+                cache.clear(&uid).await;
+            }
+            // @feature:redis:end
             return if logout {
                 with_cookie(StatusCode::NO_CONTENT.into_response(), "", 0)
             } else {

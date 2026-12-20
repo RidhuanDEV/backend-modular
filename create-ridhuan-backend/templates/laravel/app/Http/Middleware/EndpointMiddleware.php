@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+// @feature:auth && redis:start
+use App\Infrastructure\Cache\AccessCache;
+// @feature:auth && redis:end
 use App\Infrastructure\RateLimit\Quota;
 // @feature:auth:start
 use App\Modules\Auth\Services\JwtService;
@@ -48,6 +51,9 @@ final class EndpointMiddleware
         // @feature:auth:start
         private readonly JwtService $jwt,
         // @feature:auth:end
+        // @feature:auth && redis:start
+        private readonly AccessCache $access,
+        // @feature:auth && redis:end
         // @feature:audit:start
         private readonly Audit $audit,
         // @feature:audit:end
@@ -138,6 +144,14 @@ final class EndpointMiddleware
                 if ($limited) {
                     $this->quota->take($definition->rate, $claims->userId);
                 }
+                // @feature:redis:start
+                $known = $definition->live
+                    ? null
+                    : $this->access->user($claims->userId);
+                if ($known !== null) {
+                    auth('api')->setUser($known);
+                }
+                // @feature:redis:end
                 $candidate = auth('api')->user();
                 if (!($candidate instanceof User)) {
                     throw new ApiException(401, 'Inactive user');
@@ -146,10 +160,10 @@ final class EndpointMiddleware
                 $actorKey = $candidate->id;
                 // @feature:rbac:start
                 if ($definition->permission !== null) {
-                    Gate::forUser($candidate)->authorize(
-                        'backend.permission',
+                    Gate::forUser($candidate)->authorize('backend.permission', [
                         $definition->permission,
-                    );
+                        $definition->live,
+                    ]);
                 }
                 // @feature:rbac:end
             }

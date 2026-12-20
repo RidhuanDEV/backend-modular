@@ -506,3 +506,15 @@ func (s *Service) Me(ctx context.Context, actor *Actor) (model.AuthUser, error) 
 	r, err := s.Queries.FindUser(ctx, actor.ID)
 	return projection.AuthUser(r), fault.DB(err)
 }
+
+// @feature:rbac:start
+func (s *Service) PermissionNames(ctx context.Context, roleID string) ([]string, error) {
+	rows, err := s.Queries.ListRolePermissions(ctx, roleID)
+	names := make([]string, 0, len(rows))
+	for _, row := range rows {
+		names = append(names, row.Name)
+	}
+	return names, fault.DB(err)
+}
+
+// @feature:rbac:end

@@ -16,7 +16,7 @@ from app.core.security import (
 )
 from app.core.settings import Settings
 from app.modules.auth.models import RefreshFamily, RefreshToken
-from app.modules.auth.schemas import AuthUser, Login, Register, Tokens
+from app.modules.auth.schemas import AuthUser, CurrentUser, Login, Register, Tokens
 from app.modules.users.models import User
 from app.modules.users.repository import user_by_email, user_by_id
 
@@ -33,6 +33,19 @@ def public_user(user: User) -> AuthUser:
         email=user.email,
         # @feature:rbac:start
         roleId=user.role_id,
+        # @feature:rbac:end
+        createdAt=user.created_at,
+        updatedAt=user.updated_at,
+    )
+
+
+def current_user(user: User) -> CurrentUser:
+    return CurrentUser(
+        id=user.id,
+        email=user.email,
+        # @feature:rbac:start
+        roleId=user.role_id,
+        permissions=sorted(grant.permission.name for grant in user.role.grants),
         # @feature:rbac:end
         createdAt=user.created_at,
         updatedAt=user.updated_at,

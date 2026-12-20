@@ -122,10 +122,10 @@ FormRequests validate HTTP input. Readonly DTOs carry use-case data. Services ow
 | Topic | What you need to know |
 | --- | --- |
 | Authentication | Access tokens last 15 minutes. Refresh tokens rotate; replay revokes their family. Keep signing settings consistent across replicas. |
-| Permissions | Authorization reads current database grants, not stale client permissions. Grant new rights deliberately. |
+| Permissions | Authorization uses the grants in the database, never the ones in a token. Grant new rights deliberately. |
 | Audit | Required audit and its mutation share a transaction. Public snapshots exclude secrets. |
 | Rate limiting | A local limiter is for one instance. Multiple API replicas require a shared Redis limiter and the framework's replica-count setting. |
-| Cache | Redis cache is optional. Cache failure falls back to database reads; authorization stays authoritative. |
+| Cache | Redis cache is optional. It also keeps user status and role permissions for up to 60 seconds (`ACCESS_CACHE_TTL_SECONDS`) and clears them as soon as they change. Endpoints that change access always read the database. Without Redis, everything reads the database. |
 | Time and CORS | Store instants in UTC and format at presentation boundaries. Configure exact browser origins for production. |
 | Environment | Keep secrets out of Git/logs. Changes require restart or redeployment. |
 
@@ -179,6 +179,8 @@ Configure database TLS with hostname/CA validation, trusted ingress/proxies, exa
 
 | Document | Purpose |
 | --- | --- |
+| [Database](docs/DATABASE.md) | Tables, relations and migration rules |
+| [API](docs/API.md) | Endpoints, permissions, input limits and status codes |
 | [Technical reference](docs/REFERENCE.md) | Detailed contracts, settings, examples, and implementation reasoning |
 | [Hardening upgrade](docs/HARDENING-UPGRADE.md) | Read before changing an existing installation |
 | [docs/SETUP.md](docs/SETUP.md) | Extensions, credentials, provider, and storage setup |

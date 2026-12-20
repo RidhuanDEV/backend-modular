@@ -1,7 +1,14 @@
 use super::*;
-use axum::extract::Path;
+use axum::extract::{Path, Query};
 use axum::response::sse::{Event, KeepAlive, Sse};
+use std::time::Duration;
 use tokio_stream::wrappers::ReceiverStream;
+
+const PAGE: usize = 50;
+const POLL: Duration = Duration::from_secs(2);
+/// A client that reads slower than this is dropped. It resumes from its last event.
+const SLOW: Duration = Duration::from_secs(10);
+const NO_CURSOR: Failure = Failure(StatusCode::BAD_REQUEST, "Unknown notification cursor");
 
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -13,51 +20,88 @@ pub(super) struct Message {
     send_email: bool,
 }
 
-type Row = (String, String, String, String, Option<String>, String);
+type Row = (String, String, String, String, Option<String>, String, i64);
 macro_rules! rows {
-    ($executor:expr,$q:ident,$uid:expr,$filter:expr) => {
+    ($executor:expr,$q:ident,$uid:expr,$pg:literal,$my:literal $(,$bind:expr)*) => {
         sqlx::query_as::<_, Row>($q!(
-            "SELECT id,title,body,email_status,to_char(to_timestamp(read_at) AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'),to_char(to_timestamp(created_at) AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') FROM notifications WHERE recipient=$1 AND ($2='' OR id=$3) ORDER BY created_at DESC,id DESC LIMIT 100",
-            "SELECT id,title,body,email_status,DATE_FORMAT('1970-01-01' + INTERVAL read_at SECOND,'%Y-%m-%dT%H:%i:%sZ'),DATE_FORMAT('1970-01-01' + INTERVAL created_at SECOND,'%Y-%m-%dT%H:%i:%sZ') FROM notifications WHERE recipient=? AND (?='' OR id=?) ORDER BY created_at DESC,id DESC LIMIT 100"
-        )).bind($uid).bind($filter).bind($filter).fetch_all($executor).await?
+            concat!(
+                "SELECT id,title,body,email_status,",
+                pg_time!("read_at"),
+                ",",
+                pg_time!("created_at"),
+                ",sequence FROM notifications WHERE recipient=$1 AND ",
+                $pg
+            ),
+            concat!(
+                "SELECT id,title,body,email_status,",
+                my_time!("read_at"),
+                ",",
+                my_time!("created_at"),
+                ",sequence FROM notifications WHERE recipient=? AND ",
+                $my
+            )
+        ))
+        .bind($uid)
+        $(.bind($bind))*
+        .fetch_all($executor)
+        .await?
     };
 }
-fn item(uid: &str, (id, title, body, status, read, created): Row) -> Value {
+fn item(uid: &str, (id, title, body, status, read, created, _): Row) -> Value {
     json!({"id":id,"recipientId":uid,"title":title,"body":body,
         "emailStatus":status,"readAt":read,"createdAt":created})
 }
 
 pub(super) async fn create(
     State(app): State<App>,
-    headers: HeaderMap,
+    user: User,
     Json(m): Json<Message>,
 ) -> Result<impl IntoResponse> {
-    let user = principal(&app, &headers).await?;
-    // @feature:rbac:start
-    roles::allowed(&app, &user, "notifications.send").await?;
-    // @feature:rbac:end
-    if !enabled("rbac") && user.role != "admin" {
-        return Err(DENIED);
-    }
-    if Uuid::parse_str(&m.recipient_id).is_err()
-        || m.title.trim().is_empty()
-        || m.title.len() > 140
-        || m.title.chars().any(char::is_control)
-        || m.body.trim().is_empty()
-        || m.body.len() > 2048
-        || m.body.contains('\0')
-        || (m.send_email && !enabled("email-worker"))
-    {
+    let recipient = uuid(&m.recipient_id)?;
+    let title = text(&m.title, 160)?;
+    let body = text(&m.body, 4000)?;
+    // The title becomes the email subject, where a line break would add headers.
+    if title.chars().any(char::is_control) || (m.send_email && !enabled("email-worker")) {
         return Err(BAD);
     }
+    let status = if m.send_email {
+        "PENDING"
+    } else {
+        "NOT_REQUESTED"
+    };
     let key = id();
     let saved = database!(app.store, pool, q, {
         let mut tx = pool.begin().await?;
-        let inserted=sqlx::query(q!("INSERT INTO notifications(id,recipient,title,body,email_status,created_at) SELECT $1,id,$2,$3,$4,$5 FROM app_users WHERE id=$6 AND active=TRUE","INSERT INTO notifications(id,recipient,title,body,email_status,created_at) SELECT ?,id,?,?,?,? FROM app_users WHERE id=? AND active=TRUE"))
- .bind(&key).bind(m.title).bind(m.body).bind(if m.send_email{"PENDING"}else{"DISABLED"}).bind(now()).bind(&m.recipient_id).execute(&mut *tx).await?;
-        if inserted.rows_affected() == 0 {
-            return Err(MISSING);
-        }
+        // Holding the recipient's row makes sequences commit in order. The stream
+        // would otherwise skip a lower number that commits late.
+        sqlx::query_scalar::<_, String>(q!(
+            "SELECT id FROM app_users WHERE id=$1 AND active FOR UPDATE",
+            "SELECT id FROM app_users WHERE id=? AND active FOR UPDATE"
+        ))
+        .bind(&recipient)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or(MISSING)?;
+        let last: i64 = sqlx::query_scalar(q!(
+            "SELECT COALESCE(MAX(sequence),0) FROM notifications WHERE recipient=$1",
+            "SELECT COALESCE(MAX(sequence),0) FROM notifications WHERE recipient=?"
+        ))
+        .bind(&recipient)
+        .fetch_one(&mut *tx)
+        .await?;
+        sqlx::query(q!(
+            "INSERT INTO notifications(id,recipient,title,body,email_status,created_at,sequence) VALUES($1,$2,$3,$4,$5,$6,$7)",
+            "INSERT INTO notifications(id,recipient,title,body,email_status,created_at,sequence) VALUES(?,?,?,?,?,?,?)"
+        ))
+        .bind(&key)
+        .bind(&recipient)
+        .bind(title)
+        .bind(body)
+        .bind(status)
+        .bind(now())
+        .bind(last + 1)
+        .execute(&mut *tx)
+        .await?;
         // @feature:email-worker:start
         if m.send_email {
             sqlx::query(q!(
@@ -72,34 +116,75 @@ pub(super) async fn create(
         // @feature:email-worker:end
         audit!(tx, q, user.id, "notification.create");
         // Read before the commit. A failure after it would make clients retry and send twice.
-        let saved = rows!(&mut *tx, q, &m.recipient_id, &key)
+        let saved = rows!(&mut *tx, q, &recipient, "id=$2", "id=?", &key)
             .pop()
             .ok_or(MISSING)?;
         tx.commit().await?;
         saved
     });
-    Ok((StatusCode::CREATED, data(item(&m.recipient_id, saved))))
+    Ok((StatusCode::CREATED, data(item(&recipient, saved))))
 }
 
-async fn inbox(app: &App, uid: &str, filter: &str) -> Result<Vec<Value>> {
-    let rows = database!(app.store, pool, q, { rows!(pool, q, uid, filter) });
-    Ok(rows.into_iter().map(|row| item(uid, row)).collect())
+/// The sequence behind the id of one of the caller's own notifications.
+async fn cursor(app: &App, uid: &str, raw: &str) -> Result<i64> {
+    let key = uuid(raw).map_err(|_| NO_CURSOR)?;
+    let found: Option<i64> = database!(app.store, pool, q, {
+        sqlx::query_scalar(q!(
+            "SELECT sequence FROM notifications WHERE recipient=$1 AND id=$2",
+            "SELECT sequence FROM notifications WHERE recipient=? AND id=?"
+        ))
+        .bind(uid)
+        .bind(&key)
+        .fetch_optional(pool)
+        .await?
+    });
+    found.ok_or(NO_CURSOR)
 }
-pub(super) async fn list(State(app): State<App>, headers: HeaderMap) -> Result<Json<Value>> {
-    let user = principal(&app, &headers).await?;
-    Ok(data(Value::Array(inbox(&app, &user.id, "").await?)))
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Inbox {
+    cursor: Option<String>,
+}
+/// Newest first. `X-Next-Cursor` names the last item while older ones remain.
+pub(super) async fn list(
+    State(app): State<App>,
+    user: User,
+    Query(query): Query<Inbox>,
+) -> Result<Response> {
+    let before = match query.cursor {
+        Some(raw) => cursor(&app, &user.id, &raw).await?,
+        None => i64::MAX,
+    };
+    let mut rows = database!(app.store, pool, q, {
+        rows!(
+            pool,
+            q,
+            &user.id,
+            "sequence<$2 ORDER BY sequence DESC LIMIT 51",
+            "sequence<? ORDER BY sequence DESC LIMIT 51",
+            before
+        )
+    });
+    let more = rows.len() > PAGE;
+    rows.truncate(PAGE);
+    let next = rows.last().filter(|_| more).map(|row| row.0.clone());
+    let items = rows.into_iter().map(|row| item(&user.id, row)).collect();
+    let mut response = data(Value::Array(items)).into_response();
+    if let Some(next) = next {
+        let value = next.parse().map_err(|_| BUSY)?;
+        response.headers_mut().insert("x-next-cursor", value);
+    }
+    Ok(response)
 }
 // Repeating the request keeps the first read time. Another owner's id looks missing.
 pub(super) async fn read(
     State(app): State<App>,
-    headers: HeaderMap,
+    user: User,
     Path(key): Path<String>,
 ) -> Result<Json<Value>> {
-    let user = principal(&app, &headers).await?;
-    if Uuid::parse_str(&key).is_err() {
-        return Err(BAD);
-    }
-    database!(app.store, pool, q, {
+    let key = uuid(&key)?;
+    let saved = database!(app.store, pool, q, {
         let mut tx = pool.begin().await?;
         let changed = sqlx::query(q!(
             "UPDATE notifications SET read_at=$1 WHERE id=$2 AND recipient=$3 AND read_at IS NULL",
@@ -113,11 +198,13 @@ pub(super) async fn read(
         if changed.rows_affected() == 1 {
             audit!(tx, q, &user.id, "notification.read");
         }
+        let saved = rows!(&mut *tx, q, &user.id, "id=$2", "id=?", &key).pop();
         tx.commit().await?;
+        saved
     });
-    let item = inbox(&app, &user.id, &key).await?.pop();
-    Ok(data(item.ok_or(MISSING)?))
+    Ok(data(item(&user.id, saved.ok_or(MISSING)?)))
 }
+
 struct Slot(App, String);
 impl Drop for Slot {
     fn drop(&mut self) {
@@ -131,18 +218,43 @@ impl Drop for Slot {
         }
     }
 }
-pub(super) async fn stream(State(app): State<App>, headers: HeaderMap) -> Result<Response> {
-    let user = principal(&app, &headers).await?;
+/// Oldest first after `after`. Without a cursor only unread items are sent.
+async fn batch(app: &App, uid: &str, after: Option<i64>) -> Result<Vec<Row>> {
+    Ok(database!(app.store, pool, q, {
+        rows!(
+            pool,
+            q,
+            uid,
+            "sequence>$2 AND ($3=1 OR read_at IS NULL) ORDER BY sequence LIMIT 50",
+            "sequence>? AND (?=1 OR read_at IS NULL) ORDER BY sequence LIMIT 50",
+            after.unwrap_or(0),
+            i32::from(after.is_some())
+        )
+    }))
+}
+/// One `notification` event per item. Its id is the `Last-Event-ID` to resume from.
+pub(super) async fn stream(
+    State(app): State<App>,
+    user: User,
+    headers: HeaderMap,
+) -> Result<Response> {
+    let mut after = match headers.get("last-event-id") {
+        Some(value) => {
+            let raw = value.to_str().map_err(|_| NO_CURSOR)?;
+            Some(cursor(&app, &user.id, raw).await?)
+        }
+        None => None,
+    };
     let permit = app
         .streams
         .clone()
         .try_acquire_owned()
-        .map_err(|_| Failure(StatusCode::TOO_MANY_REQUESTS))?;
+        .map_err(|_| CROWDED)?;
     {
         let mut users = app.users.lock().map_err(|_| BUSY)?;
         let n = users.entry(user.id.clone()).or_default();
         if *n >= 4 {
-            return Err(Failure(StatusCode::TOO_MANY_REQUESTS));
+            return Err(CROWDED);
         }
         *n += 1;
     }
@@ -151,25 +263,32 @@ pub(super) async fn stream(State(app): State<App>, headers: HeaderMap) -> Result
         tokio::sync::mpsc::channel::<std::result::Result<Event, std::convert::Infallible>>(2);
     tokio::spawn(async move {
         let _resources = (permit, slot);
-        let mut last = None;
+        // Checked on every round, so signing out or losing access ends the stream.
         while !app.draining.load(std::sync::atomic::Ordering::Relaxed)
-            && principal(&app, &headers).await.is_ok()
+            && identity::principal(&app, &headers, false).await.is_ok()
         {
-            let Ok(items) = inbox(&app, &user.id, "").await else {
+            let Ok(rows) = batch(&app, &user.id, after).await else {
                 break;
             };
-            if last.as_ref() != Some(&items) {
-                if tx
-                    .try_send(Ok(Event::default()
-                        .event("notifications")
-                        .data(json!({"data":items}).to_string())))
-                    .is_err()
-                {
-                    break;
+            let full = rows.len() == PAGE;
+            for row in rows {
+                let (id, sequence) = (row.0.clone(), row.6);
+                let event = Event::default()
+                    .id(id)
+                    .event("notification")
+                    .data(item(&user.id, row).to_string());
+                if tx.send_timeout(Ok(event), SLOW).await.is_err() {
+                    return;
                 }
-                last = Some(items);
+                after = Some(sequence);
             }
-            tokio::select! {_=tx.closed()=>break,_=tokio::time::sleep(std::time::Duration::from_secs(2))=>{}}
+            if full {
+                continue;
+            }
+            tokio::select! {
+                _ = tx.closed() => break,
+                _ = tokio::time::sleep(POLL) => {}
+            }
         }
     });
     Ok((

@@ -54,7 +54,7 @@ async def create(
     # @feature:email-worker:end
     row = Notification(
         recipient_id=recipient.id,
-        actor_id=ctx.require_actor().id,
+        actor_id=ctx.require_actor_id(),
         title=dto.title,
         sequence=counter.sequence,
         body=dto.body,
@@ -83,7 +83,7 @@ async def list_own(
 ) -> tuple[list[NotificationResponse], str | None]:
     position = await cursor(ctx, after)
     statement = select(Notification).where(
-        Notification.recipient_id == ctx.require_actor().id
+        Notification.recipient_id == ctx.require_actor_id()
     )
     if position is not None:
         statement = statement.where(Notification.sequence < position)
@@ -100,7 +100,7 @@ async def mark_read(ctx: Context, id: UUID) -> NotificationResponse:
     row = await ctx.session.scalar(
         select(Notification)
         .where(
-            Notification.id == id, Notification.recipient_id == ctx.require_actor().id
+            Notification.id == id, Notification.recipient_id == ctx.require_actor_id()
         )
         .with_for_update()
     )
@@ -121,7 +121,7 @@ async def cursor(ctx: Context, last_id: UUID | None) -> int | None:
     row = await ctx.session.scalar(
         select(Notification).where(
             Notification.id == last_id,
-            Notification.recipient_id == ctx.require_actor().id,
+            Notification.recipient_id == ctx.require_actor_id(),
         )
     )
     if row is None:

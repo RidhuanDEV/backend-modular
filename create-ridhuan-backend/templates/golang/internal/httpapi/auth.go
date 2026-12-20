@@ -64,9 +64,16 @@ func (s *Server) mountAuth() {
 		s.clearRefreshCookie(ctx)
 		return Success[struct{}]{}, nil
 	})
-	register[Empty, AuthUser](s, "auth.me", func(ctx context.Context, input *Empty, actor *Actor) (Success[AuthUser], error) {
+	register[Empty, CurrentUser](s, "auth.me", func(ctx context.Context, input *Empty, actor *Actor) (Success[CurrentUser], error) {
 		user, err := s.Auth.Me(ctx, actor)
-		return ok(publicAuthUser(user)), err
+		if err != nil {
+			return Success[CurrentUser]{}, err
+		}
+		response := CurrentUser{AuthUserResponse: publicAuthUser(user)}
+		// @feature:rbac:start
+		response.Permissions, err = s.Auth.PermissionNames(ctx, user.RoleID)
+		// @feature:rbac:end
+		return ok(response), err
 	})
 
 }

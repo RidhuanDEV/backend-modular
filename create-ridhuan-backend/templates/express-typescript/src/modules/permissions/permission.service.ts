@@ -3,6 +3,7 @@ import { prisma } from "../../config/prisma.js";
 import { HttpError } from "../../core/errors/http-error.js";
 // @feature:redis:start
 import { cacheService } from "../../core/cache/cache.service.js";
+import { roleAccess } from "../../core/cache/access-cache.js";
 import { permissionCacheSchema } from "../../core/cache/cache-schemas.js";
 import { z } from "zod";
 import { ROLE_MODULE, USER_MODULE } from "../../constants/modules.constants.js";
@@ -95,6 +96,7 @@ export class PermissionService {
     });
 
     // @feature:redis:start
+    await roleAccess.clear();
     await cacheService.invalidatePattern(`${CACHE_PREFIX}:*`);
     await cacheService.invalidatePattern(`${ROLE_MODULE}:*`);
     await cacheService.invalidatePattern("permissions:*");
@@ -146,6 +148,7 @@ export class PermissionService {
     });
 
     // @feature:redis:start
+    await roleAccess.clear();
     await cacheService.del(`${CACHE_PREFIX}:${id}`);
     await cacheService.invalidatePattern(`${CACHE_PREFIX}:*`);
     await cacheService.invalidatePattern(`${ROLE_MODULE}:*`);
@@ -183,6 +186,7 @@ export class PermissionService {
     });
 
     // @feature:redis:start
+    await roleAccess.clear();
     await cacheService.del(`${CACHE_PREFIX}:${id}`);
     await cacheService.invalidatePattern(`${CACHE_PREFIX}:*`);
     await cacheService.invalidatePattern(`${ROLE_MODULE}:*`);

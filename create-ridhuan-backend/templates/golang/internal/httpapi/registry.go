@@ -49,49 +49,52 @@ type Endpoint struct {
 	Rate                                      RateGroup
 	Status                                    int
 	AuditCapability                           AuditCapability
+	// Live checks the user and permissions in the database on every call instead of the access
+	// cache. Set it on sensitive endpoints such as access changes, payments or refunds.
+	Live bool
 }
 
 var Definitions = []Endpoint{
-	{"health.get", "GET", "/health", "system", "Health check", "", true, AuditNone, CacheOff, RatePublic, 200, AuditRead},
-	{"live.get", "GET", "/live", "system", "Process liveness", "", true, AuditNone, CacheOff, RatePublic, 200, AuditRead},
-	{"ready.get", "GET", "/ready", "system", "Dependency readiness", "", true, AuditNone, CacheOff, RatePublic, 200, AuditRead},
-	{"docs.ui", "GET", "/docs", "docs", "API documentation", "", true, AuditNone, CacheOff, RatePublic, 200, AuditRead},
-	{"docs.spec", "GET", "/docs/openapi.json", "docs", "OpenAPI specification", "", true, AuditNone, CacheOff, RatePublic, 200, AuditRead},
-	{"docs.moduleSpec", "GET", "/docs/specs/{module}.json", "docs", "Module specification", "", true, AuditNone, CacheOff, RatePublic, 200, AuditRead},
+	{ID: "health.get", Method: "GET", Path: "/health", Module: "system", Summary: "Health check", Public: true, Audit: AuditNone, Cache: CacheOff, Rate: RatePublic, Status: 200, AuditCapability: AuditRead},
+	{ID: "live.get", Method: "GET", Path: "/live", Module: "system", Summary: "Process liveness", Public: true, Audit: AuditNone, Cache: CacheOff, Rate: RatePublic, Status: 200, AuditCapability: AuditRead},
+	{ID: "ready.get", Method: "GET", Path: "/ready", Module: "system", Summary: "Dependency readiness", Public: true, Audit: AuditNone, Cache: CacheOff, Rate: RatePublic, Status: 200, AuditCapability: AuditRead},
+	{ID: "docs.ui", Method: "GET", Path: "/docs", Module: "docs", Summary: "API documentation", Public: true, Audit: AuditNone, Cache: CacheOff, Rate: RatePublic, Status: 200, AuditCapability: AuditRead},
+	{ID: "docs.spec", Method: "GET", Path: "/docs/openapi.json", Module: "docs", Summary: "OpenAPI specification", Public: true, Audit: AuditNone, Cache: CacheOff, Rate: RatePublic, Status: 200, AuditCapability: AuditRead},
+	{ID: "docs.moduleSpec", Method: "GET", Path: "/docs/specs/{module}.json", Module: "docs", Summary: "Module specification", Public: true, Audit: AuditNone, Cache: CacheOff, Rate: RatePublic, Status: 200, AuditCapability: AuditRead},
 	// @feature:auth:start
-	{"auth.register", "POST", "/api/auth/register", "auth", "Register account", "", true, AuditRequired, CacheOff, RateAuth, 201, AuditTransaction},
-	{"auth.login", "POST", "/api/auth/login", "auth", "Login", "", true, AuditOptional, CacheOff, RateAuth, 200, AuditTransaction},
-	{"auth.refresh", "POST", "/api/auth/refresh", "auth", "Rotate refresh token", "", true, AuditRequired, CacheOff, RateAuth, 200, AuditTransaction},
-	{"auth.logout", "POST", "/api/auth/logout", "auth", "Revoke refresh family", "", true, AuditOptional, CacheOff, RateAuth, 204, AuditTransaction},
-	{"auth.me", "GET", "/api/auth/me", "auth", "Current user", "", false, AuditNone, CacheOff, RateInternal, 200, AuditRead},
-	{"user.list", "GET", "/api/users", "user", "List users", "manage_users", false, AuditNone, CacheRead, RateInternal, 200, AuditRead},
-	{"user.get", "GET", "/api/users/{id}", "user", "Get user", "manage_users", false, AuditNone, CacheRead, RateInternal, 200, AuditRead},
-	{"user.create", "POST", "/api/users", "user", "Create user", "manage_users", false, AuditRequired, CacheOff, RateInternal, 201, AuditTransaction},
-	{"user.update", "PATCH", "/api/users/{id}", "user", "Update user", "manage_users", false, AuditRequired, CacheOff, RateInternal, 200, AuditTransaction},
-	{"user.delete", "DELETE", "/api/users/{id}", "user", "Delete user", "manage_users", false, AuditRequired, CacheOff, RateInternal, 204, AuditTransaction},
+	{ID: "auth.register", Method: "POST", Path: "/api/auth/register", Module: "auth", Summary: "Register account", Public: true, Audit: AuditRequired, Cache: CacheOff, Rate: RateAuth, Status: 201, AuditCapability: AuditTransaction},
+	{ID: "auth.login", Method: "POST", Path: "/api/auth/login", Module: "auth", Summary: "Login", Public: true, Audit: AuditOptional, Cache: CacheOff, Rate: RateAuth, Status: 200, AuditCapability: AuditTransaction},
+	{ID: "auth.refresh", Method: "POST", Path: "/api/auth/refresh", Module: "auth", Summary: "Rotate refresh token", Public: true, Audit: AuditRequired, Cache: CacheOff, Rate: RateAuth, Status: 200, AuditCapability: AuditTransaction},
+	{ID: "auth.logout", Method: "POST", Path: "/api/auth/logout", Module: "auth", Summary: "Revoke refresh family", Public: true, Audit: AuditOptional, Cache: CacheOff, Rate: RateAuth, Status: 204, AuditCapability: AuditTransaction},
+	{ID: "auth.me", Method: "GET", Path: "/api/auth/me", Module: "auth", Summary: "Current user", Audit: AuditNone, Cache: CacheOff, Rate: RateInternal, Status: 200, AuditCapability: AuditRead},
+	{ID: "user.list", Method: "GET", Path: "/api/users", Module: "user", Summary: "List users", Permission: "manage_users", Audit: AuditNone, Cache: CacheRead, Rate: RateInternal, Status: 200, AuditCapability: AuditRead},
+	{ID: "user.get", Method: "GET", Path: "/api/users/{id}", Module: "user", Summary: "Get user", Permission: "manage_users", Audit: AuditNone, Cache: CacheRead, Rate: RateInternal, Status: 200, AuditCapability: AuditRead},
+	{ID: "user.create", Method: "POST", Path: "/api/users", Module: "user", Summary: "Create user", Permission: "manage_users", Audit: AuditRequired, Cache: CacheOff, Rate: RateInternal, Status: 201, AuditCapability: AuditTransaction, Live: true},
+	{ID: "user.update", Method: "PATCH", Path: "/api/users/{id}", Module: "user", Summary: "Update user", Permission: "manage_users", Audit: AuditRequired, Cache: CacheOff, Rate: RateInternal, Status: 200, AuditCapability: AuditTransaction, Live: true},
+	{ID: "user.delete", Method: "DELETE", Path: "/api/users/{id}", Module: "user", Summary: "Delete user", Permission: "manage_users", Audit: AuditRequired, Cache: CacheOff, Rate: RateInternal, Status: 204, AuditCapability: AuditTransaction, Live: true},
 	// @feature:auth:end
 	// @feature:rbac:start
-	{"role.list", "GET", "/api/roles", "roles", "List roles", "manage_roles", false, AuditNone, CacheRead, RateInternal, 200, AuditRead},
-	{"role.get", "GET", "/api/roles/{id}", "roles", "Get role", "manage_roles", false, AuditNone, CacheRead, RateInternal, 200, AuditRead},
-	{"role.create", "POST", "/api/roles", "roles", "Create role", "manage_roles", false, AuditRequired, CacheOff, RateInternal, 201, AuditTransaction},
-	{"role.update", "PATCH", "/api/roles/{id}", "roles", "Update role", "manage_roles", false, AuditRequired, CacheOff, RateInternal, 200, AuditTransaction},
-	{"role.delete", "DELETE", "/api/roles/{id}", "roles", "Delete role", "manage_roles", false, AuditRequired, CacheOff, RateInternal, 204, AuditTransaction},
-	{"role.assignPermissions", "POST", "/api/roles/{id}/permissions", "roles", "Assign permissions", "manage_roles", false, AuditRequired, CacheOff, RateInternal, 200, AuditTransaction},
-	{"permission.list", "GET", "/api/permissions", "permissions", "List permissions", "manage_permissions", false, AuditNone, CacheRead, RateInternal, 200, AuditRead},
-	{"permission.get", "GET", "/api/permissions/{id}", "permissions", "Get permission", "manage_permissions", false, AuditNone, CacheRead, RateInternal, 200, AuditRead},
-	{"permission.create", "POST", "/api/permissions", "permissions", "Create permission", "manage_permissions", false, AuditRequired, CacheOff, RateInternal, 201, AuditTransaction},
-	{"permission.update", "PATCH", "/api/permissions/{id}", "permissions", "Update permission", "manage_permissions", false, AuditRequired, CacheOff, RateInternal, 200, AuditTransaction},
-	{"permission.delete", "DELETE", "/api/permissions/{id}", "permissions", "Delete permission", "manage_permissions", false, AuditRequired, CacheOff, RateInternal, 204, AuditTransaction},
+	{ID: "role.list", Method: "GET", Path: "/api/roles", Module: "roles", Summary: "List roles", Permission: "manage_roles", Audit: AuditNone, Cache: CacheRead, Rate: RateInternal, Status: 200, AuditCapability: AuditRead},
+	{ID: "role.get", Method: "GET", Path: "/api/roles/{id}", Module: "roles", Summary: "Get role", Permission: "manage_roles", Audit: AuditNone, Cache: CacheRead, Rate: RateInternal, Status: 200, AuditCapability: AuditRead},
+	{ID: "role.create", Method: "POST", Path: "/api/roles", Module: "roles", Summary: "Create role", Permission: "manage_roles", Audit: AuditRequired, Cache: CacheOff, Rate: RateInternal, Status: 201, AuditCapability: AuditTransaction, Live: true},
+	{ID: "role.update", Method: "PATCH", Path: "/api/roles/{id}", Module: "roles", Summary: "Update role", Permission: "manage_roles", Audit: AuditRequired, Cache: CacheOff, Rate: RateInternal, Status: 200, AuditCapability: AuditTransaction, Live: true},
+	{ID: "role.delete", Method: "DELETE", Path: "/api/roles/{id}", Module: "roles", Summary: "Delete role", Permission: "manage_roles", Audit: AuditRequired, Cache: CacheOff, Rate: RateInternal, Status: 204, AuditCapability: AuditTransaction, Live: true},
+	{ID: "role.assignPermissions", Method: "POST", Path: "/api/roles/{id}/permissions", Module: "roles", Summary: "Assign permissions", Permission: "manage_roles", Audit: AuditRequired, Cache: CacheOff, Rate: RateInternal, Status: 200, AuditCapability: AuditTransaction, Live: true},
+	{ID: "permission.list", Method: "GET", Path: "/api/permissions", Module: "permissions", Summary: "List permissions", Permission: "manage_permissions", Audit: AuditNone, Cache: CacheRead, Rate: RateInternal, Status: 200, AuditCapability: AuditRead},
+	{ID: "permission.get", Method: "GET", Path: "/api/permissions/{id}", Module: "permissions", Summary: "Get permission", Permission: "manage_permissions", Audit: AuditNone, Cache: CacheRead, Rate: RateInternal, Status: 200, AuditCapability: AuditRead},
+	{ID: "permission.create", Method: "POST", Path: "/api/permissions", Module: "permissions", Summary: "Create permission", Permission: "manage_permissions", Audit: AuditRequired, Cache: CacheOff, Rate: RateInternal, Status: 201, AuditCapability: AuditTransaction, Live: true},
+	{ID: "permission.update", Method: "PATCH", Path: "/api/permissions/{id}", Module: "permissions", Summary: "Update permission", Permission: "manage_permissions", Audit: AuditRequired, Cache: CacheOff, Rate: RateInternal, Status: 200, AuditCapability: AuditTransaction, Live: true},
+	{ID: "permission.delete", Method: "DELETE", Path: "/api/permissions/{id}", Module: "permissions", Summary: "Delete permission", Permission: "manage_permissions", Audit: AuditRequired, Cache: CacheOff, Rate: RateInternal, Status: 204, AuditCapability: AuditTransaction, Live: true},
 	// @feature:rbac:end
 	// @feature:uploads:start
-	{"upload.create", "POST", "/api/upload", "upload", "Upload file", "manage_uploads", false, AuditRequired, CacheOff, RateInternal, 201, AuditTransaction},
-	{"upload.get", "GET", "/api/upload/{id}", "upload", "Get file metadata", "manage_uploads", false, AuditNone, CacheOff, RateInternal, 200, AuditRead},
+	{ID: "upload.create", Method: "POST", Path: "/api/upload", Module: "upload", Summary: "Upload file", Permission: "manage_uploads", Audit: AuditRequired, Cache: CacheOff, Rate: RateInternal, Status: 201, AuditCapability: AuditTransaction},
+	{ID: "upload.get", Method: "GET", Path: "/api/upload/{id}", Module: "upload", Summary: "Get file metadata", Permission: "manage_uploads", Audit: AuditNone, Cache: CacheOff, Rate: RateInternal, Status: 200, AuditCapability: AuditRead},
 	// @feature:uploads:end
 	// @feature:notifications:start
-	{"notification.create", "POST", "/api/notifications", "notifications", "Create notification", "manage_notifications", false, AuditRequired, CacheOff, RateInternal, 201, AuditTransaction},
-	{"notification.list", "GET", "/api/notifications", "notifications", "List own notifications", "", false, AuditNone, CacheOff, RateInternal, 200, AuditRead},
-	{"notification.read", "PATCH", "/api/notifications/{id}/read", "notifications", "Mark own notification read", "", false, AuditRequired, CacheOff, RateInternal, 200, AuditTransaction},
-	{"notification.stream", "GET", "/api/notifications/stream", "notifications", "Stream own notifications", "", false, AuditNone, CacheOff, RateInternal, 200, AuditUnsupported},
+	{ID: "notification.create", Method: "POST", Path: "/api/notifications", Module: "notifications", Summary: "Create notification", Permission: "manage_notifications", Audit: AuditRequired, Cache: CacheOff, Rate: RateInternal, Status: 201, AuditCapability: AuditTransaction},
+	{ID: "notification.list", Method: "GET", Path: "/api/notifications", Module: "notifications", Summary: "List own notifications", Audit: AuditNone, Cache: CacheOff, Rate: RateInternal, Status: 200, AuditCapability: AuditRead},
+	{ID: "notification.read", Method: "PATCH", Path: "/api/notifications/{id}/read", Module: "notifications", Summary: "Mark own notification read", Audit: AuditRequired, Cache: CacheOff, Rate: RateInternal, Status: 200, AuditCapability: AuditTransaction},
+	{ID: "notification.stream", Method: "GET", Path: "/api/notifications/stream", Module: "notifications", Summary: "Stream own notifications", Audit: AuditNone, Cache: CacheOff, Rate: RateInternal, Status: 200, AuditCapability: AuditUnsupported},
 	// @feature:notifications:end
 }
 

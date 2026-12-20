@@ -2,29 +2,24 @@ import type { Request, Response, NextFunction } from "express";
 import { HttpError } from "../errors/http-error.js";
 import { prisma } from "../../config/prisma.js";
 import type { PermissionName } from "../../constants/permissions.constants.js";
+// @feature:redis:start
+import { requiresLiveAccess, roleAccess } from "../cache/access-cache.js";
+// @feature:redis:end
 
-async function resolvePermissions(userId: string): Promise<string[]> {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: {
-      role: {
-        select: {
-          permissions: {
-            select: {
-              permission: {
-                select: { name: true },
-              },
-            },
-          },
-        },
-      },
-    },
+async function loadPermissions(roleId: string): Promise<string[]> {
+  const grants = await prisma.rolePermission.findMany({
+    where: { roleId },
+    select: { permission: { select: { name: true } } },
   });
-
-  const permissions =
-    user?.role?.permissions?.map((rp) => rp.permission.name) ?? [];
-  return permissions;
+  return grants.map((grant) => grant.permission.name);
 }
+const permissions = { of: loadPermissions };
+// @feature:redis:start
+permissions.of = async (roleId) =>
+  requiresLiveAccess()
+    ? loadPermissions(roleId)
+    : ((await roleAccess.get(roleId, () => loadPermissions(roleId))) ?? []);
+// @feature:redis:end
 
 export function requirePermission(permissionName: PermissionName) {
   return async (
@@ -40,9 +35,9 @@ export function requirePermission(permissionName: PermissionName) {
     }
 
     try {
-      const permissions = await resolvePermissions(user.id);
+      const granted = await permissions.of(user.roleId);
 
-      if (!permissions.includes(permissionName)) {
+      if (!granted.includes(permissionName)) {
         next(HttpError.forbidden(`Missing permission: ${permissionName}`));
         return;
       }

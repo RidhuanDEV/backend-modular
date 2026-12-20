@@ -19,7 +19,7 @@
         "type": "object",
         "properties": {
           "success": {"type": "boolean", "const": true},
-          "data": {"type": "object", "properties": {"id": {"type": "string", "format": "uuid"}, "email": {"type": "string", "format": "email"}, "roleId": {"type": "string", "format": "uuid"}, "createdAt": {"type": "string", "format": "date-time"}, "updatedAt": {"type": "string", "format": "date-time"}}, "required": ["id", "email", "roleId", "createdAt", "updatedAt"], "additionalProperties": false}
+          "data": {"type": "object", "properties": {"id": {"type": "string", "format": "uuid"}, "email": {"type": "string", "format": "email"}, "roleId": {"type": "string", "format": "uuid"}, "createdAt": {"type": "string", "format": "date-time"}, "updatedAt": {"type": "string", "format": "date-time"}, "permissions": {"type": "array", "items": {"type": "string"}}}, "required": ["id", "email", "roleId", "createdAt", "updatedAt", "permissions"], "additionalProperties": false}
         },
         "required": ["success", "data"],
         "additionalProperties": false

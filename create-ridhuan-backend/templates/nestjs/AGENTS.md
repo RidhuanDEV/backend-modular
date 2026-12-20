@@ -45,10 +45,11 @@ The rules below apply to features present in this checkout. For a reduced projec
 - **Browser & Docs Defenses:** Configure exact-origin CORS (fail-closed in production) and apply strict `Content-Security-Policy` + SRI on `/docs`.
 - **JWT & Passwords:** Pin JWT signing algorithms and verify `token_use`. Hash passwords with strong bcrypt cost and preserve timing-safe verification for unknown accounts.
 - **Refresh Sessions & Cookies:** Rotate opaque refresh tokens on every refresh, revoke the token family on replay/reuse, and enforce `REFRESH_TOKEN_IDLE_DAYS` and `REFRESH_TOKEN_ABSOLUTE_DAYS`. Set refresh cookies with `HttpOnly`, mandatory `Secure` in production, and `SameSite`, backed by the `X-Requested-With` CSRF guard.
-- **RBAC & Rate Limiting:** Authorize against live database role/permission grants (never stale client claims) and enforce anti-privilege-escalation invariants. Rate-limit login by both IP and normalized account identifier; require shared Redis rate limiting across multiple replicas.
+- **RBAC & Rate Limiting:** Authorize against the grants in the database or the access cache of section 5, never against token claims, and enforce anti-privilege-escalation invariants. Rate-limit login by both IP and normalized account identifier; require shared Redis rate limiting across multiple replicas.
 
 ## 3. API & Contract Governance (`/shadow-api`)
 
+- **Strict input:** Refuse unknown fields, unknown query parameters, wrong types, empty or blank names, repeated IDs and values over their limit. Never ignore or convert them silently. The limits are listed in [docs/API.md](docs/API.md#input-limits).
 - **Authoritative OpenAPI Source:** Register every HTTP route in `src/common/endpoint/endpoint.registry.ts` using `@Endpoint` and define contracts with `class-validator`, `class-transformer`, `ValidationPipe`, and `@nestjs/swagger` (do not add Zod or JSDoc API contracts). Export with `npm run api-docs` and check with `npm run verify:contract`.
 - **Input & Output Contracts:** Reject unknown request fields (`forbidNonWhitelisted`), serialize via explicit Response DTOs (never raw Prisma entities, password hashes, or token hashes), and bound pagination (`limit <= 100`).
 - **Errors, Docs Gating & Idempotency:** Return leak-free 5xx error envelopes, gate `/docs` and `/docs/specs/*` behind `DOCS_ENABLED=false` in production, and design retryable mutations for idempotent handling.
@@ -62,10 +63,28 @@ The rules below apply to features present in this checkout. For a reduced projec
 
 ## 5. Cache, Jobs, Realtime & Email (`/shadow-cache`, `/shadow-concurrency`, `/shadow-realtime`, `/shadow-email`)
 
+<!-- @feature:auth && redis:start -->
+- **Access cache:** `src/common/cache/access-cache.service.ts` keeps user status and role permissions for at most `ACCESS_CACHE_TTL_SECONDS` (60 seconds). Mark every endpoint that changes access, moves money or cannot be undone with `live(...)`, so it always reads the database. Clear the cache through `users.clear(id)` or `roles.clear()` of `AccessCacheService`, only after the commit. Never grant access from a failed read. Without Redis, checks go to the database.
+<!-- @feature:auth && redis:end -->
 - **Caching:** Key cached responses by route path (including `{id}` params), query string, principal/role scope, and version/generation. Re-check authorization on sensitive cache hits, apply security headers on cached responses, set finite TTLs, avoid global single-row lock contention on unrelated writes, and never run `KEYS *` or `FLUSHDB`.
 - **Durable Email Outbox:** Enqueue email jobs inside the DB transaction and process via `npm run worker` using `FOR UPDATE SKIP LOCKED` leases, full-jitter exponential backoff, bounded concurrency, and graceful `SIGTERM` draining.
 - **SSE Streams:** Send `X-Accel-Buffering: no` and `Cache-Control: no-cache, no-transform`, enforce per-user and per-instance connection caps, check active auth/revocation mid-stream, never pass long-lived JWTs in URL query strings, use short DB reads (no open tx while streaming), and abort open streams cleanly on `SIGTERM`.
 - **Email Safety:** Reject `\r`, `\n`, and `\0` in `From`, `To`, `Subject`, and notification titles. Enforce non-production sink/allowlist guards whenever `SMTP_ENABLED=true`, and never send SMTP synchronously inside a DB transaction.
+
+## TypeScript and NestJS rules
+
+Follow these in addition to the numbered sections.
+
+- Keep `strict` mode. No `any`, no `!`, no `@ts-ignore`, and no type assertions on data from outside. Parse it with a schema and use the parsed value.
+- Await, return or handle every promise. An unhandled rejection can stop the process.
+- Give every Redis or network call a time limit. While Redis reconnects, ioredis keeps commands in a queue, so a missing limit turns an outage into hanging requests.
+- Never block the event loop. Use the asynchronous versions of file, hash and compression calls on request paths.
+- Keep request state in `AsyncLocalStorage` or parameters, never in a module variable. Requests share the process.
+- Describe every route in `endpoint.registry.ts`. Startup compares the registry with the controllers.
+- Use `@IsOmittable()` for optional fields. `@IsOptional()` skips every other check when the value is `null`.
+- Put `@Trim()` above `@MinLength(1)`, or a name made of spaces passes.
+- Check sort columns with `sortColumn()`. Do not fall back to another column silently.
+- Keep providers free of request state. They are singletons.
 
 ## 6. Operations & Containers (`/shadow-ops`)
 

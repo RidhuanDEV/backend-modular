@@ -8,6 +8,7 @@
         "internal/auth/**",
         "internal/user/**",
         "internal/db/projection/**",
+        "internal/httpapi/access.go",
         "internal/httpapi/auth.go",
         "internal/httpapi/users.go",
         "internal/httpapi/refresh_cookie.go",
@@ -147,6 +148,7 @@
       "envKeys": [
         "REDIS_*",
         "CACHE_ENABLED",
+        "ACCESS_CACHE_TTL_SECONDS",
         "RATE_LIMIT_STORE"
       ],
       "composeServices": [

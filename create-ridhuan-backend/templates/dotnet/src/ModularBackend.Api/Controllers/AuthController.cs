@@ -80,10 +80,14 @@ public sealed class AuthController(
         return NoContent();
     }
 
-    [HttpGet("me"), Endpoint(EndpointId.AuthMe), ProducesResponseType<Success<AuthUserResult>>(200)]
-    public async Task<ActionResult<Success<AuthUserResult>>> Me(CancellationToken ct) =>
+    [
+        HttpGet("me"),
+        Endpoint(EndpointId.AuthMe),
+        ProducesResponseType<Success<CurrentUserResult>>(200)
+    ]
+    public async Task<ActionResult<Success<CurrentUserResult>>> Me(CancellationToken ct) =>
         Ok(
-            new Success<AuthUserResult>(
+            new Success<CurrentUserResult>(
                 await service.MeAsync(
                     Context.Actor?.Id ?? throw new ApiException(401, "Unauthorized"),
                     ct

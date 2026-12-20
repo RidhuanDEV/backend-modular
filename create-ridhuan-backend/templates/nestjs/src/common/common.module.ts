@@ -5,6 +5,9 @@ import { JwtModule } from "@nestjs/jwt";
 // @feature:audit:start
 import { AuditService } from "./audit/audit.service";
 // @feature:audit:end
+// @feature:redis && auth:start
+import { AccessCacheService } from "./cache/access-cache.service";
+// @feature:redis && auth:end
 // @feature:redis:start
 import { CacheService } from "./cache/cache.service";
 // @feature:redis:end
@@ -27,6 +30,9 @@ import { RateLimitService } from "./rate-limit/rate-limit.service";
     // @feature:redis:start
     CacheService,
     // @feature:redis:end
+    // @feature:redis && auth:start
+    AccessCacheService,
+    // @feature:redis && auth:end
     RateLimitService,
     // @feature:notifications:start
     NotificationStreamShutdown,
@@ -40,6 +46,9 @@ import { RateLimitService } from "./rate-limit/rate-limit.service";
     // @feature:redis:start
     CacheService,
     // @feature:redis:end
+    // @feature:redis && auth:start
+    AccessCacheService,
+    // @feature:redis && auth:end
     RateLimitService,
     // @feature:auth:start
     JwtModule,

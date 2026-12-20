@@ -22,5 +22,7 @@ final readonly class EndpointDefinition
         public string $rate,
         public string $cache,
         public string $media = 'application/json',
+        /** Always check access in the database. Set this on payments and refunds too. */
+        public bool $live = false,
     ) {}
 }

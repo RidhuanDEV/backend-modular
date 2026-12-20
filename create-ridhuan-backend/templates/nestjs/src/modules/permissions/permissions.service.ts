@@ -5,13 +5,14 @@ import type { Prisma, Permission } from "../../generated/prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
 // @feature:audit:end
 // @feature:redis:start
+import { AccessCacheService } from "../../common/cache/access-cache.service";
 import {
   CacheService,
   isPaginationMeta,
   isRecord,
 } from "../../common/cache/cache.service";
 // @feature:redis:end
-import type { PageQueryDto } from "../../common/dto/pagination.dto";
+import { sortColumn, type PageQueryDto } from "../../common/dto/pagination.dto";
 // @feature:audit || redis:start
 import { EndpointPolicyService } from "../../common/endpoint/endpoint.registry";
 // @feature:audit || redis:end
@@ -71,6 +72,7 @@ export class PermissionsService {
     // @feature:audit || redis:end
     // @feature:redis:start
     private readonly cache: CacheService,
+    private readonly access: AccessCacheService,
     // @feature:redis:end
   ) {}
   async list(
@@ -90,9 +92,7 @@ export class PermissionsService {
     const where: Prisma.PermissionWhereInput = {
       ...(matches ? { id: { in: matches.ids } } : {}),
     };
-    const sortBy = ["name", "createdAt", "updatedAt"].includes(query.sortBy)
-      ? query.sortBy
-      : "createdAt";
+    const sortBy = sortColumn(query.sortBy, ["name", "createdAt", "updatedAt"]);
     const [items, pageCount] = await this.prisma.$transaction([
       this.prisma.permission.findMany({
         where,
@@ -167,6 +167,7 @@ export class PermissionsService {
       // @feature:audit:end
     })();
     // @feature:redis:start
+    await this.access.roles.clear();
     await this.cache.invalidate("permissions");
     // @feature:redis:end
     return mapPermission(value);
@@ -214,6 +215,7 @@ export class PermissionsService {
       // @feature:audit:end
     })();
     // @feature:redis:start
+    await this.access.roles.clear();
     await this.cache.invalidate("permissions");
     await this.cache.invalidate("roles");
     await this.cache.invalidate("users");
@@ -253,6 +255,7 @@ export class PermissionsService {
       // @feature:audit:end
     })();
     // @feature:redis:start
+    await this.access.roles.clear();
     await this.cache.invalidate("permissions");
     await this.cache.invalidate("roles");
     await this.cache.invalidate("users");

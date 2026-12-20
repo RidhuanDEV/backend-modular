@@ -639,8 +639,22 @@ public sealed class BackendService(
         // @feature:audit:end
     }
 
-    public async Task<AuthUserResult> MeAsync(Guid id, CancellationToken ct) =>
-        AuthMap(await store.UserAsync(id, ct) ?? throw new ApiException(404, "User not found"));
+    public async Task<CurrentUserResult> MeAsync(Guid id, CancellationToken ct)
+    {
+        var user = await store.UserAsync(id, ct) ?? throw new ApiException(404, "User not found");
+        return new(
+            user.Id,
+            user.Email,
+            // @feature:rbac:start
+            user.RoleId,
+            user.Role.Permissions.Select(p => p.Permission.Name)
+                .Order(StringComparer.Ordinal)
+                .ToArray(),
+            // @feature:rbac:end
+            user.CreatedAt,
+            user.UpdatedAt
+        );
+    }
 
     public async Task<UserResult> UserAsync(Guid id, CancellationToken ct) =>
         Map(await store.UserAsync(id, ct) ?? throw new ApiException(404, "User not found"));
@@ -655,6 +669,10 @@ public sealed class BackendService(
             throw new ApiException(400, "Invalid pagination");
         if (query.OrderBy is not (null or "asc" or "desc"))
             throw new ApiException(400, "Invalid orderBy");
+        if (query.SortBy is not (null or "email" or "createdAt" or "updatedAt"))
+            throw new ApiException(400, "Invalid sortBy");
+        if (query.Search?.Length > 255)
+            throw new ApiException(400, "Invalid search");
         var fields = (query.Fields ?? "")
             .Split(',')
             .Select(f => f.Trim())

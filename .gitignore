@@ -2,8 +2,8 @@
 # Non-modular / Irrelevant Folders
 # ==========================================
 /backend/
-frontend/
-react/
+/frontend/
+/react/
 modular-go-refine-smoke/
 modular-go-refine-smoke-final/
 

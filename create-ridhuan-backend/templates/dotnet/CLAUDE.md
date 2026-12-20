@@ -28,5 +28,7 @@ dotnet list package --vulnerable --include-transitive
 1. Keep `<Nullable>enable</Nullable>` and `-warnaserror`; no `dynamic`, `!` suppression hacks, blocking async, or raw EF entity responses.
 2. Never auto-migrate or seed on API startup; preserve independent PostgreSQL and MySQL migration histories and never edit released migrations.
 3. Commit required audit logs in the same DB transaction as mutations; keep SMTP/S3/network I/O outside DB transactions.
-4. Enforce live-DB RBAC, pinned JWT algorithms + `token_use`, rotating refresh tokens with family revocation, and `Docs__Enabled=false` in `Production`.
+4. Enforce database-backed RBAC with the cleared-on-change access cache, pinned JWT algorithms + `token_use`, rotating refresh tokens with family revocation, and `Docs__Enabled=false` in `Production`.
 5. Keep Git read-only unless explicitly instructed; tear down only owned test fixtures in `finally`; report honest readiness tiers and untested surfaces.
+
+Before writing code, read the [C# and .NET rules](AGENTS.md#c-and-net-rules).

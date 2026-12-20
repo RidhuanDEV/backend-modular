@@ -10,6 +10,7 @@ import type { Prisma } from "../../generated/prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
 // @feature:audit:end
 // @feature:redis:start
+import { AccessCacheService } from "../../common/cache/access-cache.service";
 import {
   CacheService,
   isPaginationMeta,
@@ -19,6 +20,7 @@ import {
 import {
   fieldsAllowed,
   type PageQueryDto,
+  sortColumn,
 } from "../../common/dto/pagination.dto";
 // @feature:audit || redis:start
 import { EndpointPolicyService } from "../../common/endpoint/endpoint.registry";
@@ -128,6 +130,7 @@ export class UsersService {
     // @feature:audit || redis:end
     // @feature:redis:start
     private readonly cache: CacheService,
+    private readonly access: AccessCacheService,
     // @feature:redis:end
   ) {}
 
@@ -157,9 +160,11 @@ export class UsersService {
       deletedAt: null,
       ...(matches ? { id: { in: matches.ids } } : {}),
     };
-    const sortBy = ["createdAt", "updatedAt", "email"].includes(query.sortBy)
-      ? query.sortBy
-      : "createdAt";
+    const sortBy = sortColumn(query.sortBy, [
+      "createdAt",
+      "updatedAt",
+      "email",
+    ]);
     const [items, pageCount] = await this.prisma.$transaction([
       this.prisma.user.findMany({
         where,
@@ -333,6 +338,7 @@ export class UsersService {
       // @feature:audit:end
     })();
     // @feature:redis:start
+    await this.access.users.clear(id);
     await this.cache.invalidate("users");
     // @feature:redis:end
     return mapUser(value);
@@ -400,6 +406,7 @@ export class UsersService {
       // @feature:audit:end
     })();
     // @feature:redis:start
+    await this.access.users.clear(id);
     await this.cache.invalidate("users");
     // @feature:redis:end
   }

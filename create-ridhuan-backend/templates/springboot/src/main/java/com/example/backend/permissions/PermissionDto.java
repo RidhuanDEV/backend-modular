@@ -1,5 +1,7 @@
 package com.example.backend.permissions;
 
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.Nulls;
 import jakarta.validation.constraints.*;
 import java.time.Instant;
 import java.util.UUID;
@@ -10,7 +12,9 @@ public final class PermissionDto {
 
   public record Create(@NotBlank @Size(max = 128) String name) {}
 
-  public record Update(@Nullable @Size(min = 1, max = 128) String name) {}
+  public record Update(
+      @JsonSetter(nulls = Nulls.FAIL) @Nullable @Pattern(regexp = ".*\\S.*") @Size(max = 128)
+          String name) {}
 
   public record Brief(UUID id, String name) {}
 

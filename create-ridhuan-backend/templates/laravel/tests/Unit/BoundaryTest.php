@@ -305,8 +305,10 @@ final class BoundaryTest extends TestCase
             'database.connections.mysql.database' => 'backend',
             'database.connections.mysql.username' => 'backend',
             'cache.stores.redis' => ['driver' => 'array'],
+            'cache.stores.access' => ['driver' => 'array'],
         ]);
         Cache::purge('redis');
+        Cache::purge('access');
 
         $actor = new User();
         $actor->id = Str::uuid()->toString();
@@ -315,6 +317,16 @@ final class BoundaryTest extends TestCase
         $actor->role_id = Str::uuid()->toString();
         // @feature:rbac:end
         $bearer = app(JwtService::class)->sign($actor);
+        Cache::store('access')->put("access:v1:user:value:{$actor->id}", [
+            'marker' => '',
+            'value' => [
+                'id' => $actor->id,
+                // @feature:rbac:start
+                'role_id' => $actor->role_id,
+                // @feature:rbac:end
+                'email' => $actor->email,
+            ],
+        ]);
 
         Auth::viaRequest('backend-jwt', static fn(): User => $actor);
         Gate::define('backend.permission', static fn(): bool => true);

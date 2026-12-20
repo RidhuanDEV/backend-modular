@@ -76,6 +76,7 @@ public class PermissionService {
     // @feature:audit:end
     // @feature:redis:start
     cache.invalidate();
+    access.rolesChanged();
     // @feature:redis:end
     return dto(e);
   }
@@ -99,6 +100,7 @@ public class PermissionService {
     // @feature:audit:end
     // @feature:redis:start
     cache.invalidate();
+    access.rolesChanged();
     // @feature:redis:end
     return dto(e);
   }
@@ -115,6 +117,7 @@ public class PermissionService {
     // @feature:audit:end
     // @feature:redis:start
     cache.invalidate();
+    access.rolesChanged();
     // @feature:redis:end
   }
 

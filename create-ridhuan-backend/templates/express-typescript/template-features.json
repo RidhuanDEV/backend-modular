@@ -13,7 +13,9 @@
         "src/scripts/seed.ts",
         "tests/session.integration.mjs",
         "tests/refresh-cookie.integration.mjs",
-        "tests/postman-collection.test.mjs"
+        "tests/postman-collection.test.mjs",
+        "tests/access-cache.test.mjs",
+        "tests/access-cache.integration.mjs"
       ],
       "migrations": {
         "postgresql": ["prisma/migrations/20260926120000_refresh_tokens"],
@@ -44,7 +46,8 @@
         "src/constants/permissions.constants.ts",
         "tests/privilege.integration.mjs",
         "tests/audit-hardening.integration.mjs",
-        "tests/postman-collection.test.mjs"
+        "tests/postman-collection.test.mjs",
+        "tests/access-cache.integration.mjs"
       ],
       "migrations": {
         "postgresql": [],
@@ -75,7 +78,12 @@
     },
     "redis": {
       "requires": [],
-      "files": ["src/config/redis.ts", "src/core/cache/**"],
+      "files": [
+        "src/config/redis.ts",
+        "src/core/cache/**",
+        "tests/access-cache.test.mjs",
+        "tests/access-cache.integration.mjs"
+      ],
       "migrations": {
         "postgresql": [],
         "mysql": []
@@ -83,7 +91,8 @@
       "dependencies": ["ioredis", "rate-limit-redis"],
       "devDependencies": [],
       "scripts": [],
-      "envKeys": ["REDIS_*", "CACHE_ENABLED", "RATE_LIMIT_STORE"],
+      "envKeys": ["REDIS_*", "CACHE_ENABLED",
+        "ACCESS_CACHE_TTL_SECONDS", "RATE_LIMIT_STORE"],
       "composeServices": ["redis"]
     },
     "uploads": {

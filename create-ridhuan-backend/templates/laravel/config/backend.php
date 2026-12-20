@@ -48,6 +48,7 @@ return [
         ],
     ],
     'cache' => env('CACHE_ENABLED', false),
+    'accessCacheSeconds' => env('ACCESS_CACHE_TTL_SECONDS', '60'),
     'upload' => [
         'disk' => env('UPLOAD_STORAGE', 'local'),
         'max' => env('UPLOAD_MAX_BYTES', '10485760'),

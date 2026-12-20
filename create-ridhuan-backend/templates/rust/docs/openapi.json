@@ -279,10 +279,14 @@
                 "type": "object",
                 "properties": {
                   "email": {
-                    "type": "string"
+                    "type": "string",
+                    "format": "email",
+                    "maxLength": 255
                   },
                   "password": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 6,
+                    "description": "At most 72 bytes."
                   }
                 },
                 "additionalProperties": false,
@@ -447,6 +451,7 @@
             "bearer": []
           }
         ],
+        "description": "Needs the `manage_roles` permission.",
         "responses": {
           "200": {
             "description": "Success",
@@ -492,6 +497,28 @@
             "bearer": []
           }
         ],
+        "description": "Needs the `manage_roles` permission.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Success",
@@ -525,25 +552,6 @@
               }
             }
           }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "name"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
         }
       }
     },
@@ -559,6 +567,15 @@
         "responses": {
           "200": {
             "description": "Success",
+            "headers": {
+              "X-Next-Cursor": {
+                "description": "Present while older items remain.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -573,6 +590,7 @@
                     },
                     "data": {
                       "type": "array",
+                      "maxItems": 50,
                       "items": {
                         "$ref": "#/components/schemas/Notification"
                       }
@@ -592,7 +610,18 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The X-Next-Cursor of the previous page.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
       },
       "post": {
         "operationId": "sendNotification",
@@ -643,16 +672,23 @@
                 "type": "object",
                 "properties": {
                   "recipientId": {
-                    "type": "string"
+                    "type": "string",
+                    "format": "uuid"
                   },
                   "title": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160,
+                    "description": "One line."
                   },
                   "body": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
                   },
                   "sendEmail": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "default": false
                   }
                 },
                 "additionalProperties": false,
@@ -664,7 +700,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Needs the `manage_notifications` permission. Without rbac, only administrators may send."
       }
     },
     "/api/notifications/stream": {
@@ -697,7 +734,19 @@
               }
             }
           }
-        }
+        },
+        "description": "One `notification` event per item, oldest first. Its id is the notification id and its data a Notification.",
+        "parameters": [
+          {
+            "name": "Last-Event-ID",
+            "in": "header",
+            "description": "Resume after this notification. Without it, the stream starts with unread items.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
       }
     },
     "/api/notifications/{id}/read": {
@@ -759,7 +808,7 @@
     "/api/upload": {
       "x-feature": "uploads",
       "post": {
-        "operationId": "uploadImage",
+        "operationId": "uploadFile",
         "security": [
           {
             "bearer": []
@@ -818,13 +867,14 @@
               }
             }
           }
-        }
+        },
+        "description": "One PNG, JPEG or PDF up to UPLOAD_MAX_BYTES. Needs the `manage_uploads` permission when rbac is enabled."
       }
     },
     "/api/upload/{id}": {
       "x-feature": "uploads",
       "get": {
-        "operationId": "getImageMetadata",
+        "operationId": "getFile",
         "security": [
           {
             "bearer": []
@@ -874,7 +924,8 @@
               "format": "uuid"
             }
           }
-        ]
+        ],
+        "description": "The uploader's own file. Administrators may read any file when rbac is enabled."
       }
     },
     "/api/roles/{id}": {
@@ -884,6 +935,18 @@
         "security": [
           {
             "bearer": []
+          }
+        ],
+        "description": "Needs the `manage_roles` permission.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "responses": {
@@ -919,7 +982,16 @@
               }
             }
           }
-        },
+        }
+      },
+      "patch": {
+        "operationId": "updateRole",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Needs the `manage_roles` permission.",
         "parameters": [
           {
             "name": "id",
@@ -930,15 +1002,28 @@
               "format": "uuid"
             }
           }
-        ]
-      },
-      "patch": {
-        "operationId": "updateRole",
-        "security": [
-          {
-            "bearer": []
-          }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Success",
@@ -972,7 +1057,16 @@
               }
             }
           }
-        },
+        }
+      },
+      "delete": {
+        "operationId": "deleteRole",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Needs the `manage_roles` permission.",
         "parameters": [
           {
             "name": "id",
@@ -982,33 +1076,6 @@
               "type": "string",
               "format": "uuid"
             }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "name"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "operationId": "deleteRole",
-        "security": [
-          {
-            "bearer": []
           }
         ],
         "responses": {
@@ -1025,18 +1092,7 @@
               }
             }
           }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ]
+        }
       }
     },
     "/api/roles/{id}/permissions": {
@@ -1048,21 +1104,7 @@
             "bearer": []
           }
         ],
-        "responses": {
-          "204": {
-            "description": "Success"
-          },
-          "default": {
-            "description": "Invalid request, denied access or unavailable service",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Failure"
-                }
-              }
-            }
-          }
-        },
+        "description": "Needs the `manage_roles` permission.",
         "parameters": [
           {
             "name": "id",
@@ -1083,6 +1125,7 @@
                 "properties": {
                   "permissionIds": {
                     "type": "array",
+                    "minItems": 1,
                     "uniqueItems": true,
                     "items": {
                       "type": "string",
@@ -1094,6 +1137,40 @@
                   "permissionIds"
                 ],
                 "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Role"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, denied access or unavailable service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
               }
             }
           }
@@ -1135,7 +1212,40 @@
             "description": "Part of an email address.",
             "schema": {
               "type": "string",
-              "maxLength": 254
+              "maxLength": 255
+            }
+          },
+          {
+            "name": "sortBy",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "email",
+                "createdAt",
+                "updatedAt"
+              ],
+              "default": "createdAt"
+            }
+          },
+          {
+            "name": "orderBy",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "default": "asc"
+            }
+          },
+          {
+            "name": "fields",
+            "in": "query",
+            "description": "Comma-separated subset of id, email and roleId.",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -1179,6 +1289,82 @@
               }
             }
           }
+        },
+        "description": "Needs the `manage_users` permission."
+      },
+      "post": {
+        "operationId": "createUser",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Needs the `manage_users` permission.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "maxLength": 255
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 6,
+                    "description": "At most 72 bytes."
+                  },
+                  "roleId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "email",
+                  "password",
+                  "roleId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/User"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, denied access or unavailable service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1191,6 +1377,7 @@
             "bearer": []
           }
         ],
+        "description": "Needs the `manage_users` permission.",
         "parameters": [
           {
             "name": "id",
@@ -1238,27 +1425,13 @@
         }
       },
       "patch": {
-        "operationId": "assignRole",
+        "operationId": "updateUser",
         "security": [
           {
             "bearer": []
           }
         ],
-        "responses": {
-          "204": {
-            "description": "Success"
-          },
-          "default": {
-            "description": "Invalid request, denied access or unavailable service",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Failure"
-                }
-              }
-            }
-          }
-        },
+        "description": "Needs the `manage_users` permission. A new role ends the user's sessions.",
         "parameters": [
           {
             "name": "id",
@@ -1277,14 +1450,87 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "maxLength": 255
+                  },
                   "roleId": {
-                    "type": "string"
+                    "type": "string",
+                    "format": "uuid"
                   }
                 },
-                "required": [
-                  "roleId"
-                ],
+                "required": [],
                 "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/User"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, denied access or unavailable service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteUser",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Needs the `manage_users` permission.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Invalid request, denied access or unavailable service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
               }
             }
           }
@@ -1300,6 +1546,7 @@
             "bearer": []
           }
         ],
+        "description": "Needs the `manage_permissions` permission.",
         "responses": {
           "200": {
             "description": "Success",
@@ -1325,6 +1572,237 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "Invalid request, denied access or unavailable service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createPermission",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Needs the `manage_permissions` permission.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Permission"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, denied access or unavailable service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/permissions/{id}": {
+      "x-feature": "rbac",
+      "get": {
+        "operationId": "getPermission",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Needs the `manage_permissions` permission.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Permission"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, denied access or unavailable service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updatePermission",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Needs the `manage_permissions` permission.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Permission"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid request, denied access or unavailable service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deletePermission",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Needs the `manage_permissions` permission.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success"
           },
           "default": {
             "description": "Invalid request, denied access or unavailable service",
@@ -1460,6 +1938,13 @@
           "role": {
             "type": "string",
             "description": "Role name."
+          },
+          "permissions": {
+            "type": "array",
+            "description": "Live grants for showing or hiding UI. Present when rbac is enabled.",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -1485,7 +1970,9 @@
           "id",
           "email",
           "roleId",
-          "role"
+          "role",
+          "createdAt",
+          "updatedAt"
         ],
         "properties": {
           "id": {
@@ -1522,6 +2009,14 @@
                 }
               }
             }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -1543,8 +2038,15 @@
           "permissions": {
             "type": "array",
             "items": {
-              "type": "string",
-              "description": "Permission name."
+              "type": "object",
+              "required": [
+                "permission"
+              ],
+              "properties": {
+                "permission": {
+                  "$ref": "#/components/schemas/Permission"
+                }
+              }
             }
           }
         }
@@ -1594,7 +2096,7 @@
           "emailStatus": {
             "type": "string",
             "enum": [
-              "DISABLED",
+              "NOT_REQUESTED",
               "PENDING",
               "SENT",
               "FAILED"
@@ -1617,19 +2119,33 @@
         "type": "object",
         "required": [
           "id",
+          "originalName",
           "mimeType",
-          "size"
+          "size",
+          "createdAt"
         ],
         "properties": {
           "id": {
             "type": "string",
             "format": "uuid"
           },
-          "mimeType": {
+          "originalName": {
             "type": "string"
+          },
+          "mimeType": {
+            "type": "string",
+            "enum": [
+              "image/png",
+              "image/jpeg",
+              "application/pdf"
+            ]
           },
           "size": {
             "type": "integer"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       }

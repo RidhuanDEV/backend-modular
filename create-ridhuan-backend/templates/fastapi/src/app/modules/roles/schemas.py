@@ -4,15 +4,16 @@ from uuid import UUID
 from pydantic import Field, field_validator
 
 from app.api.schemas import DTO
+from app.core.inputs import RoleName
 from app.modules.roles.models import Role
 
 
 class Named(DTO):
-    name: str = Field(min_length=1, max_length=64)
+    name: RoleName
 
 
 class Rename(DTO):
-    name: str | None = Field(default=None, min_length=1, max_length=64)
+    name: RoleName | None = None
 
     @field_validator("name", mode="before")
     @classmethod
@@ -24,6 +25,13 @@ class Rename(DTO):
 
 class AssignPermissions(DTO):
     permissionIds: list[UUID] = Field(min_length=1, max_length=1000)
+
+    @field_validator("permissionIds")
+    @classmethod
+    def unique(cls, value: list[UUID]) -> list[UUID]:
+        if len(set(value)) != len(value):
+            raise ValueError("permissionIds must not repeat an id")
+        return value
 
 
 class PermissionBrief(DTO):

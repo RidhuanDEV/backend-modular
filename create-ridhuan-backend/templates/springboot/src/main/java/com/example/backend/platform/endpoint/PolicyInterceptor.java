@@ -82,8 +82,9 @@ public class PolicyInterceptor implements AsyncHandlerInterceptor {
       // @feature:auth:end
       quota.consume(policy.rateLimit(), identity);
       // @feature:auth:start
-      if (policy.internal()) access.require(policy.permission());
+      if (policy.internal()) access.require(policy.permission(), policy.live());
       // @feature:auth:end
+      if (handler instanceof HandlerMethod method) QueryParameters.check(request, method);
       return true;
     } catch (RuntimeException failure) {
       int status =
