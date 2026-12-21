@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-21
+
 ### Added
 
 - `--frontend react|vue|angular` writes `backend/` and `frontend/` with one README, one set of rules and one Compose file. It adds `auth` and `rbac`, and switches the backend to the refresh cookie. All eight backends are supported.
@@ -29,6 +31,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Laravel's development server no longer stalls while a notification stream is open. It keeps one worker free, or refuses the stream when it has only one.
 - Laravel answered 500 to an empty `page`. Spring Boot answered 503 to a very large one.
 - Express and ASP.NET Core could stall for seconds when Redis was unreachable. Reads now fall back to the database at once.
+- FastAPI no longer breaks a database connection when someone closes the page while the notification stream is reading.
 
 ## [2.0.0] - 2026-12-14
 
