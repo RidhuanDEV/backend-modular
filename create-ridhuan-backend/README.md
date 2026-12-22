@@ -92,7 +92,7 @@ For explicit selections, read DEPLOYMENT.md and GETTING-STARTED.md in the genera
 
 ## Requirements
 
-Run the CLI with Node `^22.13.0` or `>=24.0.0 <27`. Docker mode needs Docker Engine and Compose 2.24.4+; manual mode also needs the selected framework tools shown below. You need a database, but Redis, S3, and SMTP are optional.
+Run the CLI with Node `^22.22.2`, `^24.15.0` or `>=26.0.0 <27`. Docker mode needs Docker Engine and Compose 2.24.4+; manual mode also needs the selected framework tools shown below. You need a database, but Redis, S3, and SMTP are optional.
 
 ## Get the CLI
 
@@ -194,7 +194,7 @@ Every framework supports PostgreSQL and MySQL. These host tools are for **manual
 | Spring Boot | `springboot` | JDK 25; included Maven Wrapper 3.9.16 | 8080 |
 | Laravel | `laravel` | 64-bit PHP 8.5, required extensions, Composer 2.9.8+ | 8000 |
 
-The CLI itself needs Node `^22.13.0` or `>=24.0.0 <27`. Your generated guide lists exact application requirements. Laravel also needs the selected PDO database driver. The .NET env loader uses PowerShell 7 on Windows or Python 3 on Linux/macOS.
+The CLI itself needs Node `^22.22.2`, `^24.15.0` or `>=26.0.0 <27`. Your generated guide lists exact application requirements. Laravel also needs the selected PDO database driver. The .NET env loader uses PowerShell 7 on Windows or Python 3 on Linux/macOS.
 
 ## Choose how to run it
 

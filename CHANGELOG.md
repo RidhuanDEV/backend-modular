@@ -10,6 +10,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 The first 2.1 release on npm. Version 2.1.0 was not published, so this release also contains everything listed under it.
 
+### Changed
+
+- **The CLI needs Node 22.22.2+, 24.15.0+ or 26.** Node 22.13 to 22.22.1, 24.0 to 24.14 and 25 are no longer supported, because `@inquirer/password` 7 needs newer versions. Generated backends keep their own requirements.
+- The CLI is compiled with TypeScript 7. The compiled files did not change.
+- mysql2 3.27.0 in the CLI, with upstream security fixes.
+
 ### Fixed
 
 - Spring Boot and Laravel measure JSON bodies while they read them. A request without `Content-Length` can no longer pass the 1 MiB limit.
