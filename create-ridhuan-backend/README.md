@@ -4,7 +4,7 @@ Create a backend project with your preferred framework and database. The CLI cop
 
 Choose **Express, NestJS, Go, ASP.NET Core, FastAPI, Spring Boot, Laravel, or Rust Axum**, with **PostgreSQL or MySQL**. The preset and feature selection determine which modules are included.
 
-**Rust Axum** · Run `npx create-ridhuan-backend@2.1.0 orders --template rust --database postgresql --preset minimal`. Choose `mysql` for MySQL. Rust 1.100.1 and a C toolchain are needed for builds. Pass `--no-install` to defer Cargo fetch. Supply DATABASE_URL privately and follow GETTING-STARTED.md. The Cargo package stays named modular-rust to preserve the lockfile. The server binds to loopback by default. Review APP_BIND and host port publication before exposing it. Choose minimal (default), auth-rbac, full or --features. The generator prunes modules and uses Cargo-resolved dependency subsets. Uploads support conditional writes and recovery for local or S3 PNG storage. Use `--mode docker` to generate Compose instructions and skip the host Cargo fetch. Unsupported options fail before project creation.
+**Rust Axum** · Run `npx create-ridhuan-backend@2.1.1 orders --template rust --database postgresql --preset minimal`. Choose `mysql` for MySQL. Rust 1.100.1 and a C toolchain are needed for builds. Pass `--no-install` to defer Cargo fetch. Supply DATABASE_URL privately and follow GETTING-STARTED.md. The Cargo package stays named modular-rust to preserve the lockfile. The server binds to loopback by default. Review APP_BIND and host port publication before exposing it. Choose minimal (default), auth-rbac, full or --features. The generator prunes modules and uses Cargo-resolved dependency subsets. Uploads support conditional writes and recovery for local or S3 PNG storage. Use `--mode docker` to generate Compose instructions and skip the host Cargo fetch. Unsupported options fail before project creation.
 
 ## Add a frontend
 
@@ -92,7 +92,7 @@ For explicit selections, read DEPLOYMENT.md and GETTING-STARTED.md in the genera
 
 ## Requirements
 
-Run the CLI with Node `^22.13.0` or `>=24.0.0 <27`. Docker mode needs Docker Engine and Compose 2.24.4+; manual mode also needs the selected framework tools shown below. You need a database, but Redis, S3, and SMTP are optional.
+Run the CLI with Node `^22.22.2`, `^24.15.0` or `>=26.0.0 <27`. Docker mode needs Docker Engine and Compose 2.24.4+; manual mode also needs the selected framework tools shown below. You need a database, but Redis, S3, and SMTP are optional.
 
 ## Get the CLI
 
@@ -194,7 +194,7 @@ Every framework supports PostgreSQL and MySQL. These host tools are for **manual
 | Spring Boot | `springboot` | JDK 25; included Maven Wrapper 3.9.16 | 8080 |
 | Laravel | `laravel` | 64-bit PHP 8.5, required extensions, Composer 2.9.8+ | 8000 |
 
-The CLI itself needs Node `^22.13.0` or `>=24.0.0 <27`. Your generated guide lists exact application requirements. Laravel also needs the selected PDO database driver. The .NET env loader uses PowerShell 7 on Windows or Python 3 on Linux/macOS.
+The CLI itself needs Node `^22.22.2`, `^24.15.0` or `>=26.0.0 <27`. Your generated guide lists exact application requirements. Laravel also needs the selected PDO database driver. The .NET env loader uses PowerShell 7 on Windows or Python 3 on Linux/macOS.
 
 ## Choose how to run it
 

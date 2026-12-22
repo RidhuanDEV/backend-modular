@@ -86,7 +86,7 @@ export function errorProblems({ status, headers, text }, expected) {
 }
 
 export async function verifyApiContract({ id: template, baseURL, credentials }) {
-  const send = async (method, path, { body, raw, type = "application/json", token } = {}) => {
+  const send = async (method, path, { body, raw, type = "application/json", token, streamed = false } = {}) => {
     const payload = raw ?? (body === undefined ? undefined : JSON.stringify(body));
     const response = await fetch(baseURL + path, {
       method,
@@ -95,7 +95,8 @@ export async function verifyApiContract({ id: template, baseURL, credentials }) 
         ...(payload === undefined ? {} : { "content-type": type }),
         ...(token ? { authorization: `Bearer ${token}` } : {}),
       },
-      body: payload,
+      // A stream is sent in chunks, without Content-Length.
+      ...(streamed ? { body: new Blob([payload]).stream(), duplex: "half" } : { body: payload }),
       signal: AbortSignal.timeout(10_000),
     });
     return { status: response.status, headers: response.headers, text: await response.text() };
@@ -130,8 +131,9 @@ export async function verifyApiContract({ id: template, baseURL, credentials }) 
   ])
     for (const problem of errorProblems(await send(method, path, options), expected)) problems.push(`${name}: ${problem}`);
 
-  for (const problem of errorProblems(await sendLarge("POST", "/api/auth/login", { raw: large }), [413]))
-    problems.push(`body over the limit: ${problem}`);
+  for (const [name, streamed] of [["body over the limit", false], ["body over the limit without a size", true]])
+    for (const problem of errorProblems(await sendLarge("POST", "/api/auth/login", { raw: large, streamed }), [413]))
+      problems.push(`${name}: ${problem}`);
 
   if (problems.length > 0) throw new Error(`${template} API contract:\n- ${problems.join("\n- ")}`);
   console.log(`${template}: OpenAPI document and error responses passed`);

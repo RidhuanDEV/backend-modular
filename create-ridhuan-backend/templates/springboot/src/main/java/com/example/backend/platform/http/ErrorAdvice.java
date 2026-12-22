@@ -93,8 +93,14 @@ public class ErrorAdvice {
     // The transport has already closed; writing an error body would corrupt SSE.
   }
 
+  @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
+  ResponseEntity<Api.Failure> unreadable(
+      org.springframework.http.converter.HttpMessageNotReadableException e) {
+    // The JSON reader wraps the refusal that BodyLimit throws while it reads.
+    return e.getRootCause() instanceof ApiException refusal ? domain(refusal) : malformed();
+  }
+
   @ExceptionHandler({
-    org.springframework.http.converter.HttpMessageNotReadableException.class,
     org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,
     jakarta.validation.ConstraintViolationException.class
   })

@@ -7,6 +7,8 @@ server:
     threads:
       max: 64
     connection-timeout: 5s
+    # Read on after refusing a large body. Closing early can lose the 413 on its way back.
+    max-swallow-size: 10MB
 spring:
   application:
     name: ${APP_NAME:modular-springboot}

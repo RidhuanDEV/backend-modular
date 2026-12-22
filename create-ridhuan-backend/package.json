@@ -1,6 +1,6 @@
 {
   "name": "create-ridhuan-backend",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "CLI for Express, NestJS, Go, ASP.NET Core, FastAPI, Spring Boot, Laravel and Rust Axum with PostgreSQL or MySQL",
   "type": "module",
   "bin": {
@@ -13,7 +13,7 @@
     "LICENSE"
   ],
   "engines": {
-    "node": "^22.13.0 || >=24.0.0 <27"
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0 <27"
   },
   "keywords": [
     "cli",
@@ -65,14 +65,14 @@
     "format:backends:check": "node scripts/format-backends.mjs --check"
   },
   "devDependencies": {
-    "@types/node": "^22.13.0",
+    "@types/node": "^22.20.8",
     "@types/pg": "^8.23.1",
     "@types/semver": "^7.8.0",
-    "typescript": "^5.7.3"
+    "typescript": "^7.1.2"
   },
   "dependencies": {
-    "@inquirer/password": "^5.2.2",
-    "mysql2": "3.26.1",
+    "@inquirer/password": "^7.0.2",
+    "mysql2": "3.27.0",
     "pg": "^8.23.0",
     "semver": "^7.8.5"
   },

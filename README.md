@@ -25,7 +25,7 @@ This repository contains the CLI, bundled template snapshots, the framework sour
 
 ## Requirements
 
-- **CLI:** Node `^22.13.0` or `>=24.0.0 <27`.
+- **CLI:** Node `^22.22.2`, `^24.15.0` or `>=26.0.0 <27`.
 - **Docker mode:** Docker Engine/Desktop with Linux containers and Compose 2.24.4+.
 - **Manual mode:** the selected framework tools and a dedicated database; see the [framework requirements](create-ridhuan-backend/README.md#choose-a-framework).
 - **Optional:** Redis, S3-compatible storage, and SMTP only when selected.

@@ -129,13 +129,13 @@ final class EndpointMiddleware
                 }
                 // @feature:auth:end
             }
+            // Measured, because a client can leave out Content-Length.
             if (
-                (int) $request->header('Content-Length', '0') >
-                    self::MAX_BODY_BYTES &&
                 !str_starts_with(
                     strtolower((string) $request->header('Content-Type', '')),
                     'multipart/',
-                )
+                ) &&
+                strlen($request->getContent()) > self::MAX_BODY_BYTES
             ) {
                 throw new ApiException(413, 'Request body too large');
             }
