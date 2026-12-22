@@ -2,6 +2,7 @@
 // Per-template differences are explicit here so drift between stacks fails CI.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { verifyApiContract } from "./api-contract.mjs";
 import { verifyFrontendContract } from "./frontend-contract.mjs";
 import { verifyStrictValidation } from "./strict-validation.mjs";
 
@@ -50,6 +51,7 @@ export async function verifyParity({ id, baseURL, credentials }) {
   if (id === "dotnet") assert.equal(login.data.accessToken, token);
   await verifyFrontendContract({ id, baseURL, credentials });
   await verifyStrictValidation({ id, baseURL, credentials });
+  await verifyApiContract({ id, baseURL, credentials });
   const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
 
   // The seeded root role grants permissions created after seeding (anti-escalation exemption).

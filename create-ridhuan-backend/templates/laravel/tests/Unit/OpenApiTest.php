@@ -69,7 +69,7 @@ final class OpenApiTest extends TestCase
         self::assertContains(429, $userListErrors);
         self::assertContains(500, $userListErrors);
         // @feature:rbac:start
-        self::assertSame([401, 403, 422, 429, 500], $userListErrors);
+        self::assertSame([401, 403, 422, 429, 500, 503], $userListErrors);
         // @feature:rbac:end
         self::assertContains(404, $errors('/api/users/{id}', 'get'));
         self::assertNotContains(403, $errors('/api/auth/login', 'post'));

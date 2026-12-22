@@ -4,7 +4,7 @@ import { mkdtemp, writeFile, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve, join, sep } from "node:path";
 import { verifyManual } from "./verify-manual.mjs";
-import { command } from "../dist/process.js";
+import { command, install } from "../dist/process.js";
 
 const id = process.argv[2];
 if (!Object.hasOwn(frameworks, id)) throw new Error("Supply a template ID");
@@ -33,7 +33,9 @@ try {
     tarball = join(scratch, JSON.parse(packed.stdout)[0].filename);
   }
   await writeFile(join(scratch, "package.json"), '{"name":"isolated-consumer","private":true}\n');
-  run("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund", resolve(tarball)], scratch);
+  // npm itself sometimes crashes on Windows runners, so this uses the CLI's single retry.
+  const problem = install("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund", resolve(tarball)], scratch);
+  if (problem) throw new Error(`Installing the packed CLI failed (${problem})`);
   run(process.execPath, [join(scratch, "node_modules/create-ridhuan-backend/dist/bin/index.js"), name, "--template", id, "--database", database, "--yes"], scratch);
   if (id === "golang") {
     process.env.GOMAXPROCS = "2"; process.env.GOMEMLIMIT = "512MiB";

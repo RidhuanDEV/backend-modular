@@ -26,6 +26,7 @@ public sealed class SystemController(
     [
         HttpGet("health"),
         Endpoint(EndpointId.HealthGet),
+        EndpointSummary("Health check"),
         ProducesResponseType<Success<StatusResult>>(200)
     ]
     public ActionResult<Success<StatusResult>> Health() => Ok(new Success<StatusResult>(new("ok")));
@@ -33,6 +34,7 @@ public sealed class SystemController(
     [
         HttpGet("live"),
         Endpoint(EndpointId.LiveGet),
+        EndpointSummary("Process liveness"),
         ProducesResponseType<Success<StatusResult>>(200)
     ]
     public ActionResult<Success<StatusResult>> Live() => Ok(new Success<StatusResult>(new("ok")));
@@ -40,6 +42,7 @@ public sealed class SystemController(
     [
         HttpGet("ready"),
         Endpoint(EndpointId.ReadyGet),
+        EndpointSummary("Dependency readiness"),
         ProducesResponseType<Success<StatusResult>>(200)
     ]
     public async Task<ActionResult<Success<StatusResult>>> Ready(CancellationToken ct)

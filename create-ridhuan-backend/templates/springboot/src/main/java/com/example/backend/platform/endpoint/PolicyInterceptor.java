@@ -7,7 +7,7 @@ import com.example.backend.platform.ratelimit.Quota;
 import com.example.backend.platform.security.Access;
 // @feature:auth:end
 import jakarta.servlet.http.*;
-import java.util.UUID;
+import java.util.Objects;
 import org.slf4j.MDC;
 import org.springframework.stereotype.Component;
 import org.springframework.web.method.HandlerMethod;
@@ -15,6 +15,9 @@ import org.springframework.web.servlet.AsyncHandlerInterceptor;
 
 @Component
 public class PolicyInterceptor implements AsyncHandlerInterceptor {
+  /** JSON only. Uploads follow the multipart limits. */
+  private static final long MAX_BODY_BYTES = 1024 * 1024;
+
   private final EndpointRegistry registry;
   // @feature:auth:start
   private final Access access;
@@ -58,17 +61,12 @@ public class PolicyInterceptor implements AsyncHandlerInterceptor {
         throw new ApiException(404, "Resource not found");
       return true;
     }
-    String supplied = request.getHeader("X-Request-ID");
-    String requestId =
-        supplied != null && supplied.matches("[A-Za-z0-9._-]{1,64}")
-            ? supplied
-            : UUID.randomUUID().toString();
+    // RequestIdFilter sets the header before any handler runs.
+    String requestId = Objects.requireNonNullElse(response.getHeader("X-Request-ID"), "");
     request.setAttribute("endpointMetric", id.wire());
     request.setAttribute("metricStart", System.nanoTime());
     RequestContext.set(new RequestContext.Context(id, requestId));
-    MDC.put("requestId", requestId);
     MDC.put("endpointId", id.wire());
-    response.setHeader("X-Request-ID", requestId);
     var policy = registry.get(id);
     try {
       if ((id == EndpointId.DOCS_SPEC
@@ -81,6 +79,8 @@ public class PolicyInterceptor implements AsyncHandlerInterceptor {
       if (policy.internal()) identity = "user:" + access.actor();
       // @feature:auth:end
       quota.consume(policy.rateLimit(), identity);
+      if (request.getContentLengthLong() > MAX_BODY_BYTES && !multipart(request))
+        throw new ApiException(413, "Request body too large");
       // @feature:auth:start
       if (policy.internal()) access.require(policy.permission(), policy.live());
       // @feature:auth:end
@@ -90,7 +90,12 @@ public class PolicyInterceptor implements AsyncHandlerInterceptor {
       int status =
           failure instanceof ApiException api
               ? api.status()
-              : failure instanceof org.springframework.dao.DataAccessException ? 503 : 500;
+              : failure instanceof org.springframework.dao.DataAccessException
+                      || failure
+                          instanceof
+                          org.springframework.transaction.CannotCreateTransactionException
+                  ? 503
+                  : 500;
       metrics
           .counter(
               "backend.http.requests", "operation", id.wire(), "status", Integer.toString(status))
@@ -98,6 +103,11 @@ public class PolicyInterceptor implements AsyncHandlerInterceptor {
       clear();
       throw failure;
     }
+  }
+
+  private static boolean multipart(HttpServletRequest request) {
+    String type = request.getContentType();
+    return type != null && type.toLowerCase(java.util.Locale.ROOT).startsWith("multipart/");
   }
 
   /** API docs reveal every route and schema; off in production unless explicitly enabled. */
@@ -145,7 +155,6 @@ public class PolicyInterceptor implements AsyncHandlerInterceptor {
 
   private static void clear() {
     RequestContext.clear();
-    MDC.remove("requestId");
     MDC.remove("endpointId");
   }
 }

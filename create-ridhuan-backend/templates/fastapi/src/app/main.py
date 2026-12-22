@@ -16,7 +16,7 @@ from app.api.middleware import PolicyMiddleware
 from app.api.registry import REGISTRY, EndpointId, Policy, policies
 from app.core.blocking import BlockingPool
 from app.core.errors import ApiError
-from app.core.logging import configure_logging
+from app.core.logging import configure_logging, origin
 from app.core.runtime import Runtime
 from app.core.settings import Settings
 from app.database.engine import create_database, sessions
@@ -321,6 +321,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Unknown routes, wrong methods and unreadable bodies come from Starlette with {"detail"}.
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, error: HTTPException) -> JSONResponse:
+        # FastAPI hides the body limit's 413 behind its own "error parsing the body" 400.
+        if isinstance(error.__cause__, ApiError):
+            return await api_error(request, error.__cause__)
         return JSONResponse(
             {"success": False, "message": error.detail},
             status_code=error.status_code,
@@ -337,6 +340,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "method": request.method,
                 "status": 500,
                 "error_type": type(error).__name__,
+                "origin": origin(error),
             },
         )
         return JSONResponse(
@@ -354,6 +358,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "method": request.method,
                     "status": status,
                     "error_type": type(error).__name__,
+                    "origin": origin(error),
                 },
             )
         return JSONResponse(

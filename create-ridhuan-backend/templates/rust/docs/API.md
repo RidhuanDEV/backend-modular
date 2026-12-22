@@ -2,6 +2,8 @@
 
 [openapi.json](openapi.json) is the contract. This page is the overview.
 
+The server shows the contract at `/docs` and `/docs/openapi.json`. Both are off when `APP_ENV=production`. Set `DOCS_ENABLED` to `true` or `false` to decide yourself.
+
 Successful replies look like `{ "success": true, "data": ... }`. Failures look like `{ "success": false, "message": "..." }`.
 
 | Request | Access | Purpose |

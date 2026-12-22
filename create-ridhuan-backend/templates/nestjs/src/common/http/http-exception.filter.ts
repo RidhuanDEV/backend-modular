@@ -21,6 +21,23 @@ const prismaClientErrors: Record<string, { status: number; message: string }> =
     P2025: { status: HttpStatus.NOT_FOUND, message: "Resource not found" },
   };
 
+// The database cannot be reached or has no free connection. Retrying later can help.
+const databaseOutageCodes = new Set([
+  "P1001",
+  "P1002",
+  "P1008",
+  "P1017",
+  "P2024",
+]);
+
+function isDatabaseOutage(exception: unknown): boolean {
+  return (
+    exception instanceof Prisma.PrismaClientInitializationError ||
+    (exception instanceof Prisma.PrismaClientKnownRequestError &&
+      databaseOutageCodes.has(exception.code))
+  );
+}
+
 function isBodyParserError(
   exception: unknown,
 ): exception is Error & { status: number; type: string } {
@@ -65,10 +82,13 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const status =
       exception instanceof HttpException
         ? exception.getStatus()
-        : HttpStatus.INTERNAL_SERVER_ERROR;
+        : isDatabaseOutage(exception)
+          ? HttpStatus.SERVICE_UNAVAILABLE
+          : HttpStatus.INTERNAL_SERVER_ERROR;
     const detail =
       exception instanceof HttpException ? exception.getResponse() : null;
-    let message = "Internal server error";
+    let message =
+      status === 503 ? "Service unavailable" : "Internal server error";
     let errors: string[] = [];
     if (typeof detail === "string") message = detail;
     else if (detail && typeof detail === "object" && "message" in detail) {
@@ -90,6 +110,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
         },
         exception instanceof Error ? exception.stack : undefined,
       );
+    // RFC 9110 requires a challenge on every 401.
+    if (status === 401) response.setHeader("WWW-Authenticate", "Bearer");
     const body: Failure = { success: false, message, errors };
     response.status(status).json(body);
   }

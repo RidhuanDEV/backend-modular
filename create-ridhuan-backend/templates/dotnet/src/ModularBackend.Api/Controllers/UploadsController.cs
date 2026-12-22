@@ -24,6 +24,7 @@ public sealed class UploadsController(
     [
         HttpPost,
         Endpoint(EndpointId.UploadCreate),
+        EndpointSummary("Upload file"),
         Consumes("multipart/form-data"),
         ProducesResponseType<Success<FileResult>>(201)
     ]
@@ -54,6 +55,7 @@ public sealed class UploadsController(
     [
         HttpGet("{id}"),
         Endpoint(EndpointId.UploadGet),
+        EndpointSummary("Get file metadata"),
         ProducesResponseType<Success<FileResult>>(200)
     ]
     public async Task<ActionResult<Success<FileResult>>> Get(Guid id, CancellationToken ct)

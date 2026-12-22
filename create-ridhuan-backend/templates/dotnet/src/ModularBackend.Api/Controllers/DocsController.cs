@@ -9,7 +9,13 @@ namespace ModularBackend.Api.Controllers;
 [ApiController]
 public sealed class DocsController(IServiceProvider services) : ControllerBase
 {
-    [HttpGet("docs"), Endpoint(EndpointId.DocsUi), Produces("text/html"), ProducesResponseType(200)]
+    [
+        HttpGet("docs"),
+        Endpoint(EndpointId.DocsUi),
+        EndpointSummary("API documentation"),
+        Produces("text/html"),
+        ProducesResponseType(200)
+    ]
     public ContentResult Index() =>
         Content(
             "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>Modular .NET API</title><h1>API specifications</h1><p><a href=\"/docs/openapi.json\">All modules</a></p>"
@@ -24,6 +30,7 @@ public sealed class DocsController(IServiceProvider services) : ControllerBase
     [
         HttpGet("docs/openapi.json"),
         Endpoint(EndpointId.DocsSpec),
+        EndpointSummary("OpenAPI specification"),
         Produces("application/json"),
         ProducesResponseType(200)
     ]
@@ -53,6 +60,7 @@ public sealed class DocsController(IServiceProvider services) : ControllerBase
     [
         HttpGet("docs/specs/{module}.json"),
         Endpoint(EndpointId.DocsModuleSpec),
+        EndpointSummary("Module specification"),
         Produces("application/json"),
         ProducesResponseType(200)
     ]

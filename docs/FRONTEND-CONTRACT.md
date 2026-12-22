@@ -17,6 +17,7 @@ Frontend hasil generate hanya boleh bergantung pada bentuk HTTP di halaman ini. 
 | `POST /api/notifications`, `GET /api/notifications`, `PATCH /api/notifications/{id}/read` | `id`, `recipientId`, `title`, `body`, `emailStatus`, `readAt`, `createdAt` |
 
 - Respons sukses berisi `success: true`. Respons gagal selalu JSON dengan `success: false` dan `message`.
+- Setiap respons gagal membawa `X-Request-ID`. Respons 401 juga membawa `WWW-Authenticate: Bearer`. Database yang mati menghasilkan 503, bukan 500.
 - `meta` berisi `page`, `limit`, `totalItems`, `totalPages`, `hasNextPage`, `hasPrevPage`.
 - Waktu memakai ISO 8601 dengan zona.
 - Tabel berlaku untuk profil dengan `rbac` dan `notifications`. Tanpa `rbac`, field role dan `permissions` tidak dijamin.
@@ -64,10 +65,11 @@ Template `modular-react`, `modular-vue` dan `modular-angular` memakai kontrak in
 
 ## Menjalankan pemeriksa
 
-Gunakan database sekali pakai, karena pemeriksa membuat dua notifikasi, satu file, satu user dan beberapa sesi. Pemeriksa kedua mengirim sekitar 110 permintaan yang salah, jadi naikkan dulu batas permintaan. `CONTRACT_EMAIL` dan `CONTRACT_PASSWORD` harus milik administrator.
+Pemeriksa ketiga memastikan dokumen OpenAPI lengkap dan respons error seragam, jadi `/docs` harus aktif. Gunakan database sekali pakai, karena pemeriksa membuat dua notifikasi, satu file, satu user dan beberapa sesi. Pemeriksa kedua mengirim sekitar 110 permintaan yang salah, jadi naikkan dulu batas permintaan. `CONTRACT_EMAIL` dan `CONTRACT_PASSWORD` harus milik administrator.
 
 ```sh
 node create-ridhuan-backend/scripts/frontend-contract.mjs fastapi http://127.0.0.1:8000
 node create-ridhuan-backend/scripts/strict-validation.mjs fastapi http://127.0.0.1:8000
-node --test create-ridhuan-backend/scripts/test-frontend-contract.mjs
+node create-ridhuan-backend/scripts/api-contract.mjs fastapi http://127.0.0.1:8000
+node --test create-ridhuan-backend/scripts/test-frontend-contract.mjs create-ridhuan-backend/scripts/test-api-contract.mjs
 ```

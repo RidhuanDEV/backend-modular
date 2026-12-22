@@ -7,6 +7,11 @@
   "paths": {
     "/health": {
       "get": {
+        "operationId": "getHealth",
+        "summary": "Health check",
+        "tags": [
+          "system"
+        ],
         "security": [],
         "responses": {
           "200": {
@@ -28,12 +33,16 @@
               }
             }
           }
-        },
-        "operationId": "getHealth"
+        }
       }
     },
     "/live": {
       "get": {
+        "operationId": "getLive",
+        "summary": "Process liveness",
+        "tags": [
+          "system"
+        ],
         "security": [],
         "responses": {
           "200": {
@@ -55,12 +64,16 @@
               }
             }
           }
-        },
-        "operationId": "getLive"
+        }
       }
     },
     "/ready": {
       "get": {
+        "operationId": "getReady",
+        "summary": "Database readiness",
+        "tags": [
+          "system"
+        ],
         "security": [],
         "responses": {
           "200": {
@@ -92,12 +105,16 @@
               }
             }
           }
-        },
-        "operationId": "getReady"
+        }
       }
     },
     "/api/catalog/{id}": {
       "get": {
+        "operationId": "getCatalogItem",
+        "summary": "Get published item",
+        "tags": [
+          "catalog"
+        ],
         "security": [],
         "parameters": [
           {
@@ -163,15 +180,28 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "Invalid request, denied access or unavailable service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
           }
-        },
-        "operationId": "getCatalogItem"
+        }
       }
     },
     "/api/auth/login": {
       "x-feature": "auth",
       "post": {
         "operationId": "login",
+        "summary": "Login",
+        "tags": [
+          "auth"
+        ],
         "security": [],
         "responses": {
           "200": {
@@ -236,6 +266,10 @@
       "x-feature": "auth",
       "post": {
         "operationId": "register",
+        "summary": "Register account",
+        "tags": [
+          "auth"
+        ],
         "security": [],
         "responses": {
           "201": {
@@ -304,6 +338,10 @@
       "x-feature": "auth",
       "post": {
         "operationId": "refresh",
+        "summary": "Rotate refresh token",
+        "tags": [
+          "auth"
+        ],
         "security": [],
         "responses": {
           "200": {
@@ -362,6 +400,10 @@
       "x-feature": "auth",
       "post": {
         "operationId": "logout",
+        "summary": "Revoke refresh family",
+        "tags": [
+          "auth"
+        ],
         "security": [],
         "responses": {
           "204": {
@@ -401,6 +443,10 @@
       "x-feature": "auth",
       "get": {
         "operationId": "getPrincipal",
+        "summary": "Current user",
+        "tags": [
+          "auth"
+        ],
         "security": [
           {
             "bearer": []
@@ -446,6 +492,10 @@
       "x-feature": "rbac",
       "get": {
         "operationId": "listRoles",
+        "summary": "List roles",
+        "tags": [
+          "roles"
+        ],
         "security": [
           {
             "bearer": []
@@ -492,6 +542,10 @@
       },
       "post": {
         "operationId": "createRole",
+        "summary": "Create role",
+        "tags": [
+          "roles"
+        ],
         "security": [
           {
             "bearer": []
@@ -559,6 +613,10 @@
       "x-feature": "notifications",
       "get": {
         "operationId": "listNotifications",
+        "summary": "List own notifications",
+        "tags": [
+          "notifications"
+        ],
         "security": [
           {
             "bearer": []
@@ -625,6 +683,10 @@
       },
       "post": {
         "operationId": "sendNotification",
+        "summary": "Create notification",
+        "tags": [
+          "notifications"
+        ],
         "security": [
           {
             "bearer": []
@@ -708,6 +770,10 @@
       "x-feature": "notifications",
       "get": {
         "operationId": "streamNotifications",
+        "summary": "Stream own notifications",
+        "tags": [
+          "notifications"
+        ],
         "security": [
           {
             "bearer": []
@@ -753,6 +819,10 @@
       "x-feature": "notifications",
       "patch": {
         "operationId": "readNotification",
+        "summary": "Mark own notification read",
+        "tags": [
+          "notifications"
+        ],
         "security": [
           {
             "bearer": []
@@ -809,6 +879,10 @@
       "x-feature": "uploads",
       "post": {
         "operationId": "uploadFile",
+        "summary": "Upload file",
+        "tags": [
+          "uploads"
+        ],
         "security": [
           {
             "bearer": []
@@ -875,6 +949,10 @@
       "x-feature": "uploads",
       "get": {
         "operationId": "getFile",
+        "summary": "Get file metadata",
+        "tags": [
+          "uploads"
+        ],
         "security": [
           {
             "bearer": []
@@ -932,6 +1010,10 @@
       "x-feature": "rbac",
       "get": {
         "operationId": "getRole",
+        "summary": "Get role",
+        "tags": [
+          "roles"
+        ],
         "security": [
           {
             "bearer": []
@@ -986,6 +1068,10 @@
       },
       "patch": {
         "operationId": "updateRole",
+        "summary": "Update role",
+        "tags": [
+          "roles"
+        ],
         "security": [
           {
             "bearer": []
@@ -1061,6 +1147,10 @@
       },
       "delete": {
         "operationId": "deleteRole",
+        "summary": "Delete role",
+        "tags": [
+          "roles"
+        ],
         "security": [
           {
             "bearer": []
@@ -1099,6 +1189,10 @@
       "x-feature": "rbac",
       "post": {
         "operationId": "assignPermissions",
+        "summary": "Assign permissions",
+        "tags": [
+          "roles"
+        ],
         "security": [
           {
             "bearer": []
@@ -1181,6 +1275,10 @@
       "x-feature": "rbac",
       "get": {
         "operationId": "listUsers",
+        "summary": "List users",
+        "tags": [
+          "users"
+        ],
         "security": [
           {
             "bearer": []
@@ -1294,6 +1392,10 @@
       },
       "post": {
         "operationId": "createUser",
+        "summary": "Create user",
+        "tags": [
+          "users"
+        ],
         "security": [
           {
             "bearer": []
@@ -1372,6 +1474,10 @@
       "x-feature": "rbac",
       "get": {
         "operationId": "getUser",
+        "summary": "Get user",
+        "tags": [
+          "users"
+        ],
         "security": [
           {
             "bearer": []
@@ -1426,6 +1532,10 @@
       },
       "patch": {
         "operationId": "updateUser",
+        "summary": "Update user",
+        "tags": [
+          "users"
+        ],
         "security": [
           {
             "bearer": []
@@ -1503,6 +1613,10 @@
       },
       "delete": {
         "operationId": "deleteUser",
+        "summary": "Delete user",
+        "tags": [
+          "users"
+        ],
         "security": [
           {
             "bearer": []
@@ -1541,6 +1655,10 @@
       "x-feature": "rbac",
       "get": {
         "operationId": "listPermissions",
+        "summary": "List permissions",
+        "tags": [
+          "permissions"
+        ],
         "security": [
           {
             "bearer": []
@@ -1587,6 +1705,10 @@
       },
       "post": {
         "operationId": "createPermission",
+        "summary": "Create permission",
+        "tags": [
+          "permissions"
+        ],
         "security": [
           {
             "bearer": []
@@ -1654,6 +1776,10 @@
       "x-feature": "rbac",
       "get": {
         "operationId": "getPermission",
+        "summary": "Get permission",
+        "tags": [
+          "permissions"
+        ],
         "security": [
           {
             "bearer": []
@@ -1708,6 +1834,10 @@
       },
       "patch": {
         "operationId": "updatePermission",
+        "summary": "Update permission",
+        "tags": [
+          "permissions"
+        ],
         "security": [
           {
             "bearer": []
@@ -1783,6 +1913,10 @@
       },
       "delete": {
         "operationId": "deletePermission",
+        "summary": "Delete permission",
+        "tags": [
+          "permissions"
+        ],
         "security": [
           {
             "bearer": []

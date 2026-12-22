@@ -216,6 +216,12 @@ class PolicyMiddleware:
                         if self.runtime.settings.environment == "production"
                         else []
                     )
+                    # RFC 9110 requires a challenge on every 401.
+                    + (
+                        [(b"www-authenticate", b"Bearer")]
+                        if message["status"] == 401
+                        else []
+                    )
                 )
             await send(message)
             # @feature:notifications:start

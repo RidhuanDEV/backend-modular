@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -153,7 +154,25 @@ func apiError(err error) *APIError {
 		}
 		return &APIError{Status: status, Message: business.Message, Errors: []string{}}
 	}
+	if fault.Unreachable(err) {
+		return &APIError{Status: 503, Message: "Service unavailable", Errors: []string{}}
+	}
 	return &APIError{Status: 500, Message: "Internal server error", Errors: []string{}}
+}
+
+// failure converts err for the client and logs the cause of every server-side failure.
+func (s *Server) failure(ctx context.Context, err error) *APIError {
+	api := apiError(err)
+	if api.Status < 500 || errors.Is(err, context.Canceled) {
+		return api
+	}
+	cause := err
+	var business *fault.Error
+	if errors.As(err, &business) && business.Cause != nil {
+		cause = business.Cause
+	}
+	s.Logger.Error("request failed", "error", cause, "status", api.Status, "requestId", requestID(ctx))
+	return api
 }
 
 func (e *APIError) Error() string { return e.Message }

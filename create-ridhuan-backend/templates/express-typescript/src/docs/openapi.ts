@@ -128,7 +128,8 @@ const endpointErrors: Partial<Record<EndpointId, Record<number, string>>> = {
 /**
  * Error responses derived from what the request pipeline actually enforces:
  * validation/parsers, authentication, permissions, path lookups, write
- * conflicts, body limits, rate limiting and the generic 500 handler.
+ * conflicts, body limits, rate limiting, database outages and the generic 500
+ * handler.
  */
 function errorResponses(id: EndpointId, endpoint: Endpoint): JsonObject {
   const codes = new Map<number, string>();
@@ -153,6 +154,8 @@ function errorResponses(id: EndpointId, endpoint: Endpoint): JsonObject {
     codes.set(413, "Request body too large");
   codes.set(429, "Rate limit exceeded");
   codes.set(500, "Unexpected server error");
+  if (endpoint.module !== "system" && endpoint.module !== "docs")
+    codes.set(503, "Database unavailable");
   for (const [code, description] of Object.entries(endpointErrors[id] ?? {}))
     codes.set(Number(code), description);
   return Object.fromEntries(

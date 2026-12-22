@@ -75,6 +75,7 @@ public sealed class NotificationsController(
     [
         HttpPost,
         Endpoint(EndpointId.NotificationCreate),
+        EndpointSummary("Create notification"),
         ProducesResponseType<Success<NotificationResult>>(201)
     ]
     public async Task<ActionResult<Success<NotificationResult>>> Create(
@@ -98,6 +99,7 @@ public sealed class NotificationsController(
     [
         HttpGet,
         Endpoint(EndpointId.NotificationList),
+        EndpointSummary("List own notifications"),
         ProducesResponseType<Success<IReadOnlyList<NotificationResult>>>(200)
     ]
     public async Task<ActionResult<Success<IReadOnlyList<NotificationResult>>>> List(
@@ -118,6 +120,7 @@ public sealed class NotificationsController(
     [
         HttpPatch("{id}/read"),
         Endpoint(EndpointId.NotificationRead),
+        EndpointSummary("Mark own notification read"),
         ProducesResponseType<Success<NotificationResult>>(200)
     ]
     public async Task<ActionResult<Success<NotificationResult>>> Read(
@@ -125,7 +128,12 @@ public sealed class NotificationsController(
         CancellationToken ct
     ) => Ok(new Success<NotificationResult>(await service.MarkReadAsync(id, Context, ct)));
 
-    [HttpGet("stream"), Endpoint(EndpointId.NotificationStream), Produces("text/event-stream")]
+    [
+        HttpGet("stream"),
+        Endpoint(EndpointId.NotificationStream),
+        EndpointSummary("Stream own notifications"),
+        Produces("text/event-stream")
+    ]
     public async Task Stream(CancellationToken ct)
     {
         var actorId = Context.Actor?.Id ?? throw new ApiException(401, "Unauthorized");

@@ -54,7 +54,11 @@ def verify(binary):
             with response:
                 assert response.status == status and json.load(response) == expected
                 assert response.headers["x-request-id"] == request_id
-        for method, path, code in [("POST", "/api/catalog/1", 405), ("GET", "/docs", 404)]:
+        with urlopen(f"http://127.0.0.1:{port}/docs/openapi.json", timeout=8) as response:
+            assert json.load(response) == spec
+        with urlopen(f"http://127.0.0.1:{port}/docs", timeout=8) as response:
+            assert b"swagger-ui" in response.read()
+        for method, path, code in [("POST", "/api/catalog/1", 405), ("GET", "/missing", 404)]:
             try:
                 urlopen(Request(f"http://127.0.0.1:{port}{path}", method=method), timeout=8)
             except HTTPError as error:

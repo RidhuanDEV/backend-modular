@@ -4,6 +4,7 @@ import com.example.backend.platform.endpoint.*;
 import com.example.backend.platform.http.Api;
 import com.example.backend.platform.http.ApiException;
 import com.example.backend.platform.security.Access;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -30,6 +31,7 @@ public class NotificationController {
 
   @PostMapping
   @ResponseStatus(org.springframework.http.HttpStatus.CREATED)
+  @Operation(summary = "Create notification")
   @EndpointPolicy(EndpointId.NOTIFICATION_CREATE)
   public Api.Success<NotificationDto.Response> create(
       @Valid @RequestBody NotificationDto.Create input) {
@@ -37,6 +39,7 @@ public class NotificationController {
   }
 
   @GetMapping
+  @Operation(summary = "List own notifications")
   @EndpointPolicy(EndpointId.NOTIFICATION_LIST)
   public Api.Success<List<NotificationDto.Response>> list(
       @RequestParam(required = false) @Nullable UUID cursor, HttpServletResponse response) {
@@ -46,12 +49,14 @@ public class NotificationController {
   }
 
   @PatchMapping("/{id}/read")
+  @Operation(summary = "Mark own notification read")
   @EndpointPolicy(EndpointId.NOTIFICATION_READ)
   public Api.Success<NotificationDto.Response> read(@PathVariable UUID id) {
     return Api.Success.of(service.read(id, access.actor()));
   }
 
   @GetMapping(value = "/stream", produces = "text/event-stream")
+  @Operation(summary = "Stream own notifications")
   @EndpointPolicy(EndpointId.NOTIFICATION_STREAM)
   public SseEmitter stream(
       @RequestHeader(value = "Last-Event-ID", required = false) @Nullable UUID cursor,

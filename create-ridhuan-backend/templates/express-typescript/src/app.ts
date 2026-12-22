@@ -57,9 +57,10 @@ app.use(
     exposedHeaders,
   }),
 );
-app.use(express.json());
+// The request ID and access log come first, so a rejected body is traceable too.
 app.use(requestIdMiddleware);
 app.use(accessLogMiddleware);
+app.use(express.json());
 
 setupSwagger(app);
 

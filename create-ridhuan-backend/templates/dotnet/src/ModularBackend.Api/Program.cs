@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 // @feature:auth:start
@@ -605,7 +606,9 @@ app.UseAuthorization();
 app.UseStatusCodePages(async c =>
 {
     if (c.HttpContext.Response.ContentLength is null)
-        await c.HttpContext.Response.WriteAsJsonAsync(new Failure("Request failed", []));
+        await c.HttpContext.Response.WriteAsJsonAsync(
+            new Failure(ReasonPhrases.GetReasonPhrase(c.HttpContext.Response.StatusCode), [])
+        );
 });
 app.MapControllers();
 app.Services.GetRequiredService<EndpointRegistry>()

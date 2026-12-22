@@ -4,5 +4,7 @@
 !build.rs
 !src/
 !src/**
+!docs/
+!docs/openapi.json
 !migrations/
 !migrations/**

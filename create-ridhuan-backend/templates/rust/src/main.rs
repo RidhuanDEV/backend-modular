@@ -110,10 +110,11 @@ async fn main() -> Result<(), &'static str> {
     let listener = TcpListener::bind((host, port))
         .await
         .map_err(|_| "cannot bind listener")?;
+    let service = router(store.clone(), app)?;
     let (tx, rx) = oneshot::channel();
     let server = axum::serve(
         listener,
-        router(store.clone(), app).into_make_service_with_connect_info::<std::net::SocketAddr>(),
+        service.into_make_service_with_connect_info::<std::net::SocketAddr>(),
     )
     .with_graceful_shutdown(async {
         let _ = rx.await;

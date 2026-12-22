@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 use App\Http\Middleware\ConfiguredProxies;
 use App\Http\Middleware\EndpointMiddleware;
-use App\Support\Http\ApiException;
 use App\Support\Http\ErrorEnvelope;
+use App\Support\Http\ErrorStatus;
 use App\Support\Http\SecurityHeaders;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Application;
@@ -18,8 +17,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 $application = Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -66,16 +65,7 @@ $application = Application::configure(basePath: dirname(__DIR__))
             Throwable $error,
             Request $request,
         ): JsonResponse {
-            $status = match (true) {
-                $error instanceof ApiException => $error->status,
-                $error instanceof ValidationException => 422,
-                $error instanceof AuthorizationException => 403,
-                $error instanceof ModelNotFoundException => 404,
-                $error instanceof UniqueConstraintViolationException => 409,
-                $error instanceof HttpExceptionInterface
-                    => $error->getStatusCode(),
-                default => 500,
-            };
+            $status = ErrorStatus::of($error);
             $payload =
                 $error instanceof ValidationException
                     ? ErrorEnvelope::validationResponse(
@@ -84,7 +74,8 @@ $application = Application::configure(basePath: dirname(__DIR__))
                     )
                     : ErrorEnvelope::make(
                         match (true) {
-                            $status >= 500 => 'Service unavailable',
+                            $status === 503 => 'Service unavailable',
+                            $status >= 500 => 'Internal server error',
                             $error instanceof UniqueConstraintViolationException
                                 => 'Resource already exists',
                             $error instanceof ModelNotFoundException
@@ -93,9 +84,15 @@ $application = Application::configure(basePath: dirname(__DIR__))
                         },
                     );
             $response = response()->json($payload, $status);
+            // Unknown routes fail before the middleware assigns an ID.
             $id = $request->attributes->get('requestId');
-            if (is_string($id)) {
-                $response->headers->set('X-Request-ID', $id);
+            $response->headers->set(
+                'X-Request-ID',
+                is_string($id) ? $id : Str::uuid()->toString(),
+            );
+            if ($status === 401) {
+                // RFC 9110 requires a challenge on every 401.
+                $response->headers->set('WWW-Authenticate', 'Bearer');
             }
             if ($status === 429) {
                 $response->headers->set('Retry-After', '60');

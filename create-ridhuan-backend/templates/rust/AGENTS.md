@@ -9,7 +9,8 @@
 <!-- @feature:auth:end -->
 - `src/store.rs` owns provider validation, typed pools and the published-only query.
 - `migrations/postgresql/` and `migrations/mysql/` are independent append-only histories. `build.rs` invalidates embedded migrations.
-- `docs/openapi.json` owns the public contract. `scripts/smoke.py` checks live HTTP against it.
+- `src/docs.rs` serves the contract at `/docs`, off in production unless `DOCS_ENABLED=true`.
+- `docs/openapi.json` owns the public contract. Give every operation a summary, a tag and a `default` error. `scripts/smoke.py` checks live HTTP against it.
 
 ## Module workflow
 

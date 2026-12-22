@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+pub mod docs;
 pub mod modules;
 pub mod selection;
 pub mod store;
@@ -13,8 +14,15 @@ use axum::{
 };
 use modules::App;
 use serde_json::{Value, json};
-use std::time::{Duration, Instant};
+use std::{
+    future::{Future, poll_fn},
+    panic::{AssertUnwindSafe, catch_unwind},
+    pin::pin,
+    task::Poll,
+    time::{Duration, Instant},
+};
 use store::Store;
+use tracing::Instrument;
 
 type Reply = (StatusCode, Json<Value>);
 // `success` and `message` match the other backends. `error` stays for existing clients.
@@ -46,6 +54,18 @@ fn enveloped(response: Response) -> Response {
         HeaderValue::from_static("application/json"),
     );
     Response::from_parts(parts, Body::from(failure(status, reason).to_string()))
+}
+/// A panic ends only its own request. Without this the client sees a dropped connection.
+async fn contained<T>(work: impl Future<Output = T>) -> Option<T> {
+    let mut work = pin!(work);
+    poll_fn(
+        |context| match catch_unwind(AssertUnwindSafe(|| work.as_mut().poll(context))) {
+            Ok(Poll::Ready(value)) => Poll::Ready(Some(value)),
+            Ok(Poll::Pending) => Poll::Pending,
+            Err(_) => Poll::Ready(None),
+        },
+    )
+    .await
 }
 async fn live() -> Json<Value> {
     Json(json!({"status":"ok"}))
@@ -79,10 +99,27 @@ async fn request_context(request: Request, next: Next) -> Response {
     // A file needs time to arrive over a slow connection.
     let is_upload = request.method() == "POST" && request.uri().path() == "/api/upload";
     let deadline = Duration::from_secs(if is_upload { 60 } else { 6 });
-    let mut response = match tokio::time::timeout(deadline, next.run(request)).await {
-        Ok(response) => enveloped(response),
-        Err(_) => unavailable().into_response(),
+    // Every log line written while handling the request carries its ID.
+    let span = tracing::error_span!("request", request_id = %id);
+    let work = contained(next.run(request)).instrument(span);
+    let mut response = match tokio::time::timeout(deadline, work).await {
+        Ok(Some(response)) => enveloped(response),
+        Ok(None) => {
+            tracing::error!(request_id = %id, "request handler panicked");
+            let status = StatusCode::INTERNAL_SERVER_ERROR;
+            (status, Json(failure(status, "internal"))).into_response()
+        }
+        Err(_) => {
+            tracing::error!(request_id = %id, "request passed its deadline");
+            unavailable().into_response()
+        }
     };
+    if response.status() == StatusCode::UNAUTHORIZED {
+        // RFC 9110 requires a challenge on every 401.
+        response
+            .headers_mut()
+            .insert(header::WWW_AUTHENTICATE, HeaderValue::from_static("Bearer"));
+    }
     if let Ok(value) = HeaderValue::from_str(&id.to_string()) {
         response.headers_mut().insert("x-request-id", value);
     }
@@ -100,12 +137,13 @@ async fn request_context(request: Request, next: Next) -> Response {
     response
 }
 
-pub fn router(store: Store, app: App) -> Router {
-    Router::new()
+pub fn router(store: Store, app: App) -> Result<Router, &'static str> {
+    let router = Router::new()
         .route("/health", get(live))
         .route("/live", get(live))
         .route("/ready", get(ready))
         .with_state(store)
+        .merge(docs::routes()?)
         .merge(
             Router::new()
                 .route("/api/catalog/{id}", get(catalog))
@@ -117,5 +155,21 @@ pub fn router(store: Store, app: App) -> Router {
         // @feature:redis || otel:start
         .layer(middleware::from_fn_with_state(app, modules::guard))
         // @feature:redis || otel:end
-        .layer(middleware::from_fn(request_context))
+        .layer(middleware::from_fn(request_context));
+    Ok(router)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_panic_is_contained_and_normal_work_is_not_changed() {
+        assert_eq!(contained(async { 7 }).await, Some(7));
+        let failing = async {
+            tokio::task::yield_now().await;
+            panic!("fixture");
+        };
+        assert_eq!(contained::<()>(failing).await, None);
+    }
 }

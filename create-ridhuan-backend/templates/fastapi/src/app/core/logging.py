@@ -1,5 +1,8 @@
 import json
 import logging
+import os
+import sys
+import traceback
 
 from app.core.clock import now
 
@@ -8,6 +11,21 @@ from app.core.clock import now
 from app.platform.telemetry import trace_fields
 # @feature:otel:end
 # isort: on
+
+
+def origin(error: BaseException) -> str:
+    """Names the application line that failed. Messages stay out: they can hold user data."""
+    frames = traceback.extract_tb(error.__traceback__)
+    application = [
+        frame
+        for frame in frames
+        if "site-packages" not in frame.filename
+        and not frame.filename.startswith(sys.base_prefix)
+    ]
+    if not (application or frames):
+        return "unknown"
+    frame = (application or frames)[-1]
+    return f"{os.path.basename(frame.filename)}:{frame.lineno} {frame.name}"
 
 
 class JsonFormatter(logging.Formatter):
@@ -32,6 +50,7 @@ class JsonFormatter(logging.Formatter):
             "job_id",
             "attempt",
             "error_type",
+            "origin",
         ):
             value: object = getattr(record, key, None)
             if isinstance(value, (str, int, float)):

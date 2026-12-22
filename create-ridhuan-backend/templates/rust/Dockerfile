@@ -2,6 +2,7 @@ FROM rust:1.100.1-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7de
 WORKDIR /build
 COPY Cargo.toml Cargo.lock build.rs ./
 COPY src ./src
+COPY docs/openapi.json ./docs/openapi.json
 COPY migrations ./migrations
 RUN cargo build --locked --release
 

@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 	// @feature:redis && auth:end
 
 	"github.com/RidhuanDEV/golang-backend/internal/config"
+	"github.com/RidhuanDEV/golang-backend/internal/fault"
 	// @feature:redis && auth:start
 	"github.com/redis/go-redis/v9"
 	// @feature:redis && auth:end
@@ -332,12 +334,12 @@ func TestOpenAPIErrorsFollowPipeline(t *testing.T) {
 	}
 	// @feature:auth:start
 	users := codes("/api/users", "get")
-	for _, code := range []string{"400", "401", "403", "429", "500"} {
+	for _, code := range []string{"400", "401", "403", "429", "500", "503"} {
 		if !users[code] {
 			t.Fatalf("/api/users lacks %s", code)
 		}
 	}
-	for _, code := range []string{"404", "409", "413", "503"} {
+	for _, code := range []string{"404", "409", "413"} {
 		if users[code] {
 			t.Fatalf("/api/users documents %s", code)
 		}
@@ -412,3 +414,41 @@ func TestSSESlotCaps(t *testing.T) {
 }
 
 // @feature:notifications:end
+
+// @feature:auth:start
+func TestUnauthorizedResponsesCarryAChallenge(t *testing.T) {
+	server, err := testBareServer(testConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	response := httptest.NewRecorder()
+	server.Router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/auth/me", nil))
+	if response.Code != http.StatusUnauthorized || response.Header().Get("WWW-Authenticate") != "Bearer" {
+		t.Fatalf("status %d, challenge %q", response.Code, response.Header().Get("WWW-Authenticate"))
+	}
+}
+
+// @feature:auth:end
+
+func TestServerFailuresLogTheirCause(t *testing.T) {
+	var logs strings.Builder
+	server := &Server{Logger: slog.New(slog.NewTextHandler(&logs, nil))}
+	for _, test := range []struct {
+		err    error
+		status int
+		logged bool
+	}{
+		{errors.New("broken query"), 500, true},
+		{fault.DB(io.ErrUnexpectedEOF), 503, true},
+		{fault.New(fault.Missing, "Not found"), 404, false},
+	} {
+		logs.Reset()
+		api := server.failure(t.Context(), test.err)
+		if api.Status != test.status || (logs.Len() > 0) != test.logged {
+			t.Errorf("%v: status %d, log %q", test.err, api.Status, logs.String())
+		}
+		if strings.Contains(api.Message, "query") || strings.Contains(api.Message, "EOF") {
+			t.Errorf("response leaks the cause: %q", api.Message)
+		}
+	}
+}
