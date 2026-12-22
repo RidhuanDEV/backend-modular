@@ -11,6 +11,7 @@ import { existsSync } from "node:fs";
 import { command } from "../dist/process.js";
 import pg from "pg";
 import { createFixtureMySqlConnection } from "./mysql-fixture.mjs";
+import { stopChild } from "./stop-child.mjs";
 import { createSmtpFixture } from "./fixtures/spring-smtp.mjs";
 
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -44,7 +45,7 @@ export async function verifySpringbootRuntime(provider,mode="manual"){
  await writeFile(join(logs,"plan.json"),JSON.stringify({provider,mode,scenarioInventory,selected:selected??scenarioInventory,assertions:"Defined complete scenario tasks below",cleanup:"owned fixture resources finally; verify absence"},null,2));
  function run(name,args,cwd=project,allowed=false){const r=command(name,args,cwd,false,env);if(!allowed)assert.equal(r.status,0,(r.error?.message??"")+(r.stdout??"")+(r.stderr??""));return r;}
  const compose=(...args)=>run("docker",["compose","--project-name",owner,"-f","compose.yaml","-f","fixture.yaml","-f","optional.yaml",...args]);
- async function scenario(id,task){if(selected&&!selected.includes(id))return;try{await task();results.push({id,status:"PASS"});console.log("PASS "+id);}catch(error){results.push({id,status:"FAIL",error:error instanceof Error?error.message:String(error),stack:error instanceof Error?error.stack:undefined,cause:error instanceof Error&&error.cause instanceof Error?{message:error.cause.message,code:typeof error.cause.code==="string"?error.cause.code:undefined,stack:error.cause.stack}:undefined});console.error("FAIL "+id+": "+results.at(-1).error);if(results.at(-1).cause)console.error(JSON.stringify(results.at(-1).cause));
+ async function scenario(id,task){if(selected&&!selected.includes(id))return;console.log("START "+id);try{await task();results.push({id,status:"PASS"});console.log("PASS "+id);}catch(error){results.push({id,status:"FAIL",error:error instanceof Error?error.message:String(error),stack:error instanceof Error?error.stack:undefined,cause:error instanceof Error&&error.cause instanceof Error?{message:error.cause.message,code:typeof error.cause.code==="string"?error.cause.code:undefined,stack:error.cause.stack}:undefined});console.error("FAIL "+id+": "+results.at(-1).error);if(results.at(-1).cause)console.error(JSON.stringify(results.at(-1).cause));
    if(mode==="compose"){const state=run("docker",["compose","--project-name",owner,"-f","compose.yaml","-f","fixture.yaml","-f","optional.yaml","ps","-a","--format","json"],project,true);await writeFile(join(logs,id+"-compose-state.json"),state.stdout??"");const captured=run("docker",["compose","--project-name",owner,"-f","compose.yaml","-f","fixture.yaml","-f","optional.yaml","logs","--no-color","--tail","100","app","worker","minio","minio-init"],project,true);await writeFile(join(logs,id+"-compose.log"),(captured.stdout??"")+(captured.stderr??""));}
   }}
  async function request(path,{body,method="GET",token,status=200,headers={}}={}){
@@ -78,7 +79,7 @@ export async function verifySpringbootRuntime(provider,mode="manual"){
  }
  async function java(role,extra=[]){return run("java",["-jar","target/app.jar","--app.mode="+role,...extra]);}
  function startJava(role){const child=spawn("java",["-jar","target/app.jar","--app.mode="+role],{cwd:project,env,shell:false,windowsHide:true,stdio:["ignore","pipe","pipe"]});child.role=role;children.push(child);let output="";child.stdout.on("data",v=>output+=v);child.stderr.on("data",v=>output+=v);const ordinal=children.length;child.on("close",()=>writeFile(join(logs,role+"-"+ordinal+".log"),output.replaceAll(password,"[fixture-password]")));return child;}
- async function stop(child){if(!child||child.exitCode!==null)return;if(process.platform==="win32")run("taskkill",["/PID",String(child.pid),"/T","/F"],project,true);else child.kill("SIGTERM");await Promise.race([new Promise(r=>child.once("close",r)),wait(35000)]);}
+ async function stop(child){const outcome=await stopChild(child);if(outcome==="killed"||outcome==="stuck")console.error("Java "+child.role+" ignored the stop request: "+outcome);}
  let smtp;
  try{
   let tarball=process.env.CLI_TARBALL;if(!tarball){const packed=run("npm",["pack","--ignore-scripts","--json","--pack-destination",fixture],cli);tarball=join(fixture,JSON.parse(packed.stdout)[0].filename);}
@@ -96,7 +97,7 @@ export async function verifySpringbootRuntime(provider,mode="manual"){
   started=true;compose("up","-d","--wait",dbService,"redis");
   // Fault-injection triggers require the fixture database owner's privileges.
   // HTTP, migrations and workers continue to use the generated application account.
-  sql=provider==="mysql"?await createFixtureMySqlConnection({host:"127.0.0.1",port:dbPort,user:"root",password:env.MYSQL_ROOT_PASSWORD,database:"runtime_java",dateStrings:true}):new pg.Client({host:"127.0.0.1",port:dbPort,user:"backend",password,database:"runtime_java"});sql.on("error",error=>results.push({id:"fixture-database-connection",status:"FAIL",error:error.code??"Database connection lost"}));if(provider!=="mysql")await sql.connect();
+  sql=provider==="mysql"?await createFixtureMySqlConnection({host:"127.0.0.1",port:dbPort,user:"root",password:env.MYSQL_ROOT_PASSWORD,database:"runtime_java",dateStrings:true}):new pg.Client({host:"127.0.0.1",port:dbPort,user:"backend",password,database:"runtime_java",connectionTimeoutMillis:15000,query_timeout:60000});sql.on("error",error=>results.push({id:"fixture-database-connection",status:"FAIL",error:error.code??"Database connection lost"}));if(provider!=="mysql")await sql.connect();
   smtp=await createSmtpFixture({port:smtpPort,httpPort:smtpControl});
   if(mode==="compose"){compose("--profile","*","build");compose("up","-d","--no-build","--wait","app","worker");compose("--profile","seed","run","--rm","seeder");}
   else{
