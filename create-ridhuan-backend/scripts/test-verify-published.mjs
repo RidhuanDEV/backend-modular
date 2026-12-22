@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { reconcilePublication, signatureAudit, verifyDistribution, verifyProvenance } from "./verify-published.mjs";
+import { join } from "node:path";
+import { pinnedSources } from "./release-gate.mjs";
+import { reconcilePublication, signatureAudit, verifyDistribution, verifyProvenance, verifyTemplate } from "./verify-published.mjs";
 
 const version = "2.0.0";
 const name = "create-ridhuan-backend";
@@ -111,4 +113,9 @@ test("retry a delayed attestation but never retry an invalid signature", async (
   assert.deepEqual(waits, [5000]);
   await assert.rejects(signatureAudit(() => fail("ETIMEDOUT"), ms => waits.push(ms)));
   assert.deepEqual(waits, [5000, 5000, 10000]);
+});
+
+test("every bundled template passes the check that runs after publishing", () => {
+  const templates = join(import.meta.dirname, "../templates");
+  for (const pin of pinnedSources()) assert(verifyTemplate(join(templates, pin.id), pin) > 0, pin.id);
 });
