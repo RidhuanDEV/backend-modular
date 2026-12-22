@@ -5,6 +5,7 @@ import { lstatSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeF
 import { join, parse } from "node:path";
 import { pathToFileURL } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
+import { frontends } from "../src/frontends.mjs";
 import { installedSources, pinnedSources } from "./release-gate.mjs";
 
 const name = "create-ridhuan-backend";
@@ -128,7 +129,9 @@ export function verifyTemplate(folder, { id, source, manifestSha256 }) {
     }
   }
   walk(folder, "");
-  for (const guide of ["AGENTS.md", "CLAUDE.md", "docs/GUIDEBOOK.md"]) assert(files.has(guide), id + ": " + guide);
+  // Backends explain their modules in a guidebook, frontends in the architecture guide.
+  const guides = ["AGENTS.md", "CLAUDE.md", Object.hasOwn(frontends, id) ? "docs/ARCHITECTURE.md" : "docs/GUIDEBOOK.md"];
+  for (const guide of guides) assert(files.has(guide), id + ": " + guide);
   assert.deepEqual([...files.keys()].sort(), Object.keys(manifest.files).sort(), id + ": unexpected file inventory");
   for (const [file, digest] of files) assert.equal(digest, manifest.files[file], id + "/" + file);
   return files.size;
@@ -167,14 +170,16 @@ export async function signatureAudit(read, wait = delay) {
 }
 
 async function registryMetadata(cwd, spec, version) {
-  for (let attempt = 1; attempt <= 6; attempt++) {
+  // npm processes a new version before it can be installed. That took 12 minutes for 2.1.1.
+  const attempts = 80;
+  for (let attempt = 1; attempt <= attempts; attempt++) {
     try {
       const value = JSON.parse(npm(cwd, ["view", spec, "--json", "--prefer-online"]));
       if (value["dist-tags"]?.latest === version && value.dist?.attestations?.provenance) return value;
     } catch (error) {
-      if (attempt === 6) throw error;
+      if (attempt === attempts) throw error;
     }
-    if (attempt < 6) await delay(10000);
+    if (attempt < attempts) await delay(15000);
   }
   throw new Error("The requested latest version and provenance are unavailable");
 }
