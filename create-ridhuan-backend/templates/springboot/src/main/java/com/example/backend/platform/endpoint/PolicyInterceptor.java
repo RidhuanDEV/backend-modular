@@ -15,9 +15,6 @@ import org.springframework.web.servlet.AsyncHandlerInterceptor;
 
 @Component
 public class PolicyInterceptor implements AsyncHandlerInterceptor {
-  /** JSON only. Uploads follow the multipart limits. */
-  private static final long MAX_BODY_BYTES = 1024 * 1024;
-
   private final EndpointRegistry registry;
   // @feature:auth:start
   private final Access access;
@@ -79,8 +76,6 @@ public class PolicyInterceptor implements AsyncHandlerInterceptor {
       if (policy.internal()) identity = "user:" + access.actor();
       // @feature:auth:end
       quota.consume(policy.rateLimit(), identity);
-      if (request.getContentLengthLong() > MAX_BODY_BYTES && !multipart(request))
-        throw new ApiException(413, "Request body too large");
       // @feature:auth:start
       if (policy.internal()) access.require(policy.permission(), policy.live());
       // @feature:auth:end
@@ -103,11 +98,6 @@ public class PolicyInterceptor implements AsyncHandlerInterceptor {
       clear();
       throw failure;
     }
-  }
-
-  private static boolean multipart(HttpServletRequest request) {
-    String type = request.getContentType();
-    return type != null && type.toLowerCase(java.util.Locale.ROOT).startsWith("multipart/");
   }
 
   /** API docs reveal every route and schema; off in production unless explicitly enabled. */

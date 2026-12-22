@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-laravel.git",
-    "commit": "51249e3ddda4705e1d29fe7b3548aef8a546cb2b",
+    "commit": "cf3d7a32ef692ff2426eddce5c0ff13c97e74678",
     "dirty": false
   },
   "requirements": {
@@ -54,7 +54,7 @@
     "app/Console/Commands/VerifyContract.php": "2d8428aafde32482bf725927c1fc2527eeb2d20f77f6b4aac38b6009bfafc710",
     "app/Http/Controllers/Controller.php": "09e5cac5a69959ccf23d756cda697b993df937c106655d124ff27ca5fe24a705",
     "app/Http/Middleware/ConfiguredProxies.php": "a7171547d03d9682356996022ebec1627af1eacbe249338106fd0e2169765c42",
-    "app/Http/Middleware/EndpointMiddleware.php": "d6385c10165afcca8cccbf2ffa5cf0e6e31738aad7d5ea70c24e328263904b6a",
+    "app/Http/Middleware/EndpointMiddleware.php": "9b10ca70091f256f0c39b75bb32dc7491036ae5e61db2a49e5db11d19742f462",
     "app/Infrastructure/Cache/AccessCache.php": "06509a4ccbd6078efddeb773c9ba0026fd696ea56cd74ac3eed5b6aeb10f2dd7",
     "app/Infrastructure/Database/HardeningBackfill.php": "4e4d1fbf40780374b9827d95a9206dfe44157ee611664b737bdfd107ce1c949d",
     "app/Infrastructure/Outbox/DeliveryChild.php": "4bcd940cabbf131d0c2a26f12b1a18f664586ce299150b60c367bed762521f54",
