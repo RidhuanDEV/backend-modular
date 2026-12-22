@@ -14,8 +14,8 @@ public record StreamConnection(SocketWrapperBase<NioChannel> socket) {
       if (socket.isClosed()) return false;
       // Preserve any bytes in Tomcat's read buffer. An EOF can precede the Servlet callback,
       // notably when a proxy half-closes input while continuing to accept heartbeat writes.
-      socket.isReadyForRead();
-      return true;
+      // Since Tomcat 11.0.29 an EOF reports "ready" with nothing to read instead of throwing.
+      return !socket.isReadyForRead() || !socket.getSocketBufferHandler().isReadBufferEmpty();
     } catch (IOException ended) {
       return false;
     } finally {

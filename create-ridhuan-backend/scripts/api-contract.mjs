@@ -114,7 +114,8 @@ export async function verifyApiContract({ id: template, baseURL, credentials }) 
   const login = await send("POST", "/api/auth/login", { body: credentials });
   assert.equal(login.status, 200, `${template}: administrator login returned ${login.status}`);
   const { token } = JSON.parse(login.text).data;
-  const large = JSON.stringify({ email: credentials.email, password: "x".repeat(1_200_000) });
+  // Above the largest JSON limit of any backend: Rust allows 2 MiB, the others at most 1 MiB.
+  const large = JSON.stringify({ email: credentials.email, password: "x".repeat(2_200_000) });
   for (const [name, expected, method, path, options] of [
     // Spring Boot asks for a token before it reveals whether a route exists.
     ["unknown route", [404, 401], "GET", "/api/missing-route"],

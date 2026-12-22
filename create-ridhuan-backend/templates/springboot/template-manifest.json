@@ -7,7 +7,7 @@
   ],
   "source": {
     "repository": "https://github.com/RidhuanDEV/modular-springboot.git",
-    "commit": "569341eb895c5e036965a86365b41e6ef06629c0",
+    "commit": "188e4a173f21294ee8bb6836fab31959adfc0f8a",
     "dirty": false
   },
   "requirements": {
@@ -111,7 +111,7 @@
     "src/main/java/com/example/backend/platform/http/Present.java": "cd11ee440b298ec99e33f2fb104570e7ee97db247a32749cc506ff83fd8ee0b3",
     "src/main/java/com/example/backend/platform/http/RequestContext.java": "528cffa73e7bcd90eac15962d1ae5f33b9ffe145f18922d00fd5aa30b8427ec7",
     "src/main/java/com/example/backend/platform/http/RequestIdFilter.java": "7adbe368034af1762d54f38f8a8ae72103663e3a850bdfae2c4a56409b9ef8c8",
-    "src/main/java/com/example/backend/platform/http/StreamConnection.java": "8e0d27f723c7338b238d7aad63be99037f63f7b3ea4900c5523c29b47fc456d1",
+    "src/main/java/com/example/backend/platform/http/StreamConnection.java": "039797c2004686f2adeb6aab2904a16e4e4727667074cc4b5a29a8a74b0a126f",
     "src/main/java/com/example/backend/platform/http/StreamProtocol.java": "3cf8411cc277cc63d6fe9c2673df859a5f2ffe99420ce20e942ec7389b88b519",
     "src/main/java/com/example/backend/platform/http/StreamTransport.java": "8219dbbfde22bc3debdbf0c1a0f6f8cb6532d0d836aca5811f8e21e505185d22",
     "src/main/java/com/example/backend/platform/http/package-info.java": "e1203e79d6971e61ccf6c6201d2d3aadb5d942c1931b1080ad1940b13b4ea43a",
@@ -180,7 +180,7 @@
     "src/test/java/com/example/backend/operations/OfflineCommandsTest.java": "9b971c40a390fea41c9b606e4864f170c4567e28bae5e586d77ab782bb5ecbb5",
     "src/test/java/com/example/backend/platform/cache/AccessCacheTest.java": "c6b664393925ddab49dfdf4c7c07f3dc08124decd302dfa007a1734ec8ca69ef",
     "src/test/java/com/example/backend/platform/http/ErrorAdviceTest.java": "8230e163f4686c404c5763e193e220a1f40470829ae4ffee2432213292facf0f",
-    "src/test/java/com/example/backend/platform/http/StreamConnectionTest.java": "bb1aeed69b8c855c8599430ee2483d7f09dd5e9f65b212a1aeb9c41779e1b707",
+    "src/test/java/com/example/backend/platform/http/StreamConnectionTest.java": "b85c85ba5bb4b0d23d1e0a731c40a4eebaffb1519b6b9eddd68caeb51b1b2f87",
     "src/test/java/com/example/backend/platform/storage/StorageScopeTest.java": "e58f40c5cdf0dc6a9b807837ea67c68d862c1e31c0bd1947f83a735fc16f980d",
     "template-features.json": "2b585fd0339b68a0405b9313487a3e3b792cce1fa1b9e155c195d4c909a27be6"
   }
