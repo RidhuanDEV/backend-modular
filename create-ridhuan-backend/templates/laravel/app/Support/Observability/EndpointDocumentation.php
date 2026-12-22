@@ -23,6 +23,7 @@ use Dedoc\Scramble\Support\RouteInfo;
 use Dedoc\Scramble\Support\Type\ArrayType as InferArrayType;
 use Dedoc\Scramble\Support\Type\Reference\StaticMethodCallReferenceType;
 use Dedoc\Scramble\Support\Type\StringType as InferStringType;
+use Illuminate\Support\Str;
 
 final class EndpointDocumentation implements OperationTransformer
 {
@@ -32,6 +33,43 @@ final class EndpointDocumentation implements OperationTransformer
         'cookie: login and refresh set it as an httpOnly cookie scoped to /api/auth and omit it from the response body; ' .
         'refresh and logout read the cookie when the body has no refreshToken, and then require the X-Requested-With header (send credentials: "include" cross-origin). ' .
         'A refreshToken in the body always takes precedence.';
+
+    /** Generated modules are not listed. They get a summary from their action and name. */
+    private const SUMMARIES = [
+        'health.get' => 'Health check',
+        'live.get' => 'Process liveness',
+        'ready.get' => 'Dependency readiness',
+        'docs.ui' => 'API documentation',
+        'docs.spec' => 'OpenAPI specification',
+        'docs.moduleSpec' => 'Module specification',
+        'auth.register' => 'Register account',
+        'auth.login' => 'Login',
+        'auth.refresh' => 'Rotate refresh token',
+        'auth.logout' => 'Revoke refresh family',
+        'auth.me' => 'Current user',
+        'user.list' => 'List users',
+        'user.get' => 'Get user',
+        'user.create' => 'Create user',
+        'user.update' => 'Update user',
+        'user.delete' => 'Delete user',
+        'role.list' => 'List roles',
+        'role.get' => 'Get role',
+        'role.create' => 'Create role',
+        'role.update' => 'Update role',
+        'role.delete' => 'Delete role',
+        'role.assignPermissions' => 'Assign permissions',
+        'permission.list' => 'List permissions',
+        'permission.get' => 'Get permission',
+        'permission.create' => 'Create permission',
+        'permission.update' => 'Update permission',
+        'permission.delete' => 'Delete permission',
+        'upload.create' => 'Upload file',
+        'upload.get' => 'Get file metadata',
+        'notification.create' => 'Create notification',
+        'notification.list' => 'List own notifications',
+        'notification.read' => 'Mark own notification read',
+        'notification.stream' => 'Stream own notifications',
+    ];
 
     public function __construct(
         private readonly TypeTransformer $transformer,
@@ -46,6 +84,10 @@ final class EndpointDocumentation implements OperationTransformer
         $definition = app(EndpointRegistry::class)->get($name);
         $operation->setOperationId($name);
         $operation->setTags([$definition->module]);
+        $operation->summary(
+            self::SUMMARIES[$name] ??
+                Str::headline($definition->action . ' ' . $definition->module),
+        );
         $operation->security = $definition->authenticated
             ? [new SecurityRequirement(['bearerAuth' => []])]
             : [];
@@ -203,9 +245,7 @@ final class EndpointDocumentation implements OperationTransformer
         }
         if (
             $name === 'ready.get' ||
-            $definition->rate === 'auth' ||
-            $definition->action === 'stream' ||
-            ($definition->module === 'upload' && $definition->method === 'POST')
+            (!$probe && !str_starts_with($name, 'docs.'))
         ) {
             $statuses[] = 503;
         }

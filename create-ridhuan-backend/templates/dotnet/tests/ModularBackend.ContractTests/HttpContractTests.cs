@@ -124,6 +124,33 @@ public sealed class HttpContractTests
 
     // @feature:auth:start
     [TestMethod]
+    public async Task UnauthorizedResponsesCarryAChallenge()
+    {
+        await using var host = new TestHost();
+        using var client = host.CreateClient();
+        using var response = await client.GetAsync("/api/auth/me");
+        Assert.AreEqual(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.AreEqual("Bearer", response.Headers.WwwAuthenticate.ToString());
+    }
+
+    // The test host points at a closed port, so every query fails to connect.
+    [TestMethod]
+    public async Task UnreachableDatabaseIsUnavailableWithoutDetails()
+    {
+        if (Environment.GetEnvironmentVariable("Database__ConnectionString") is not null)
+            Assert.Inconclusive("A real database is configured");
+        await using var host = new TestHost();
+        using var client = host.CreateClient();
+        using var response = await client.PostAsJsonAsync(
+            "/api/auth/login",
+            new { email = "person@example.test", password = "Strong-pass-1" }
+        );
+        Assert.AreEqual(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<Failure>();
+        Assert.AreEqual("Service unavailable", body?.Message);
+    }
+
+    [TestMethod]
     public async Task DocumentsRefreshCookieTransport()
     {
         await using var host = new TestHost();

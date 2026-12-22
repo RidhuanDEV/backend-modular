@@ -3,6 +3,7 @@ package com.example.backend.uploads;
 import com.example.backend.platform.endpoint.*;
 import com.example.backend.platform.http.Api;
 import com.example.backend.platform.security.Access;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.UUID;
 import org.springframework.http.*;
@@ -22,6 +23,7 @@ public class UploadController {
 
   @PostMapping(consumes = "multipart/form-data")
   @ResponseStatus(HttpStatus.CREATED)
+  @Operation(summary = "Upload file")
   @EndpointPolicy(EndpointId.UPLOAD_CREATE)
   public Api.Success<UploadDto> upload(@RequestPart("file") MultipartFile file)
       throws java.io.IOException {
@@ -29,12 +31,14 @@ public class UploadController {
   }
 
   @GetMapping(value = "/{id}", produces = "application/json")
+  @Operation(summary = "Get file metadata")
   @EndpointPolicy(EndpointId.UPLOAD_GET)
   public Api.Success<UploadDto> get(@PathVariable UUID id) {
     return Api.Success.of(service.get(id, access.actor()));
   }
 
   @GetMapping(value = "/{id}", produces = "application/octet-stream")
+  @Operation(summary = "Get file metadata")
   @EndpointPolicy(EndpointId.UPLOAD_GET)
   public void download(@PathVariable UUID id, HttpServletResponse response)
       throws java.io.IOException {

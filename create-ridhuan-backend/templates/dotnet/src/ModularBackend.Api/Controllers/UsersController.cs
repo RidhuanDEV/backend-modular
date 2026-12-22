@@ -31,6 +31,7 @@ public sealed class UsersController(
     [
         HttpGet,
         Endpoint(EndpointId.UserList),
+        EndpointSummary("List users"),
         ProducesResponseType<Success<IReadOnlyList<UserProjection>>>(200)
     ]
     public async Task<ActionResult<Success<IReadOnlyList<UserProjection>>>> List(
@@ -78,7 +79,12 @@ public sealed class UsersController(
         return Ok(new Success<IReadOnlyList<UserProjection>>(result.Data, result.Meta));
     }
 
-    [HttpGet("{id}"), Endpoint(EndpointId.UserGet), ProducesResponseType<Success<UserResult>>(200)]
+    [
+        HttpGet("{id}"),
+        Endpoint(EndpointId.UserGet),
+        EndpointSummary("Get user"),
+        ProducesResponseType<Success<UserResult>>(200)
+    ]
     public async Task<ActionResult<Success<UserResult>>> Get(Guid id, CancellationToken ct)
     {
         // @feature:redis:start
@@ -97,7 +103,12 @@ public sealed class UsersController(
         return Ok(new Success<UserResult>(await service.UserAsync(id, ct)));
     }
 
-    [HttpPost, Endpoint(EndpointId.UserCreate), ProducesResponseType<Success<UserResult>>(201)]
+    [
+        HttpPost,
+        Endpoint(EndpointId.UserCreate),
+        EndpointSummary("Create user"),
+        ProducesResponseType<Success<UserResult>>(201)
+    ]
     public async Task<ActionResult<Success<UserResult>>> Create(
         CreateUserRequest input,
         CancellationToken ct
@@ -120,6 +131,7 @@ public sealed class UsersController(
     [
         HttpPatch("{id}"),
         Endpoint(EndpointId.UserUpdate),
+        EndpointSummary("Update user"),
         ProducesResponseType<Success<UserResult>>(200)
     ]
     public async Task<ActionResult<Success<UserResult>>> Update(
@@ -141,7 +153,12 @@ public sealed class UsersController(
             )
         );
 
-    [HttpDelete("{id}"), Endpoint(EndpointId.UserDelete), ProducesResponseType(204)]
+    [
+        HttpDelete("{id}"),
+        Endpoint(EndpointId.UserDelete),
+        EndpointSummary("Delete user"),
+        ProducesResponseType(204)
+    ]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
         await service.DeleteUserAsync(id, Context, ct);

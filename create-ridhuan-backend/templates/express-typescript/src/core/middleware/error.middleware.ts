@@ -15,6 +15,23 @@ const prismaClientErrors: Record<string, { status: number; message: string }> =
     P2025: { status: 404, message: "Resource not found" },
   };
 
+// The database cannot be reached or has no free connection. Retrying later can help.
+const databaseOutageCodes = new Set([
+  "P1001",
+  "P1002",
+  "P1008",
+  "P1017",
+  "P2024",
+]);
+
+function isDatabaseOutage(err: unknown): boolean {
+  return (
+    err instanceof Prisma.PrismaClientInitializationError ||
+    (err instanceof Prisma.PrismaClientKnownRequestError &&
+      databaseOutageCodes.has(err.code))
+  );
+}
+
 function isBodyParserError(
   err: unknown,
 ): err is Error & { status: number; type: string } {
@@ -56,6 +73,8 @@ export function errorMiddleware(
       method: req.method,
     });
 
+    // RFC 9110 requires a challenge on every 401.
+    if (err.statusCode === 401) res.setHeader("WWW-Authenticate", "Bearer");
     res.status(err.statusCode).json({
       success: false,
       message: err.message,
@@ -101,9 +120,10 @@ export function errorMiddleware(
     "Unhandled server error",
   );
 
-  res.status(500).json({
+  const outage = isDatabaseOutage(err);
+  res.status(outage ? 503 : 500).json({
     success: false,
-    message: "Internal Server Error",
+    message: outage ? "Service unavailable" : "Internal Server Error",
     errors: [],
   });
 }

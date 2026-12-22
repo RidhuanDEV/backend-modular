@@ -23,6 +23,13 @@ public sealed class ErrorMiddleware(
                 ? supplied
                 : Guid.NewGuid().ToString("N");
         context.Response.Headers["X-Request-ID"] = context.TraceIdentifier;
+        context.Response.OnStarting(() =>
+        {
+            // RFC 9110 requires a challenge on every 401.
+            if (context.Response.StatusCode == StatusCodes.Status401Unauthorized)
+                context.Response.Headers.WWWAuthenticate = "Bearer";
+            return Task.CompletedTask;
+        });
         // @feature:otel:start
         using var activity = BackendTelemetry.Source.StartActivity(
             "http.server",
@@ -59,6 +66,7 @@ public sealed class ErrorMiddleware(
             {
                 ApiException api => api.Status,
                 BadHttpRequestException bad => bad.StatusCode,
+                _ when IsDatabaseOutage(ex) => 503,
                 Npgsql.NpgsqlException => 503,
                 MySql.Data.MySqlClient.MySqlException => 503,
                 InvalidDataException => 400,
@@ -66,8 +74,9 @@ public sealed class ErrorMiddleware(
             };
             if (context.Response.StatusCode >= 500)
                 logger.LogError(
-                    "Request failed: {ErrorType}; {ErrorOrigin}",
+                    "Request failed: {ErrorType}; {RootErrorType}; {ErrorOrigin}",
                     ex.GetType().Name,
+                    ex.GetBaseException().GetType().Name,
                     ex.TargetSite?.DeclaringType?.FullName + "." + ex.TargetSite?.Name
                 );
             var message =
@@ -115,4 +124,21 @@ public sealed class ErrorMiddleware(
             );
         }
     }
+
+    // EF Core and the retry strategy wrap connection failures, so look through the causes.
+    private static bool IsDatabaseOutage(Exception? error) =>
+        error switch
+        {
+            null => false,
+            Npgsql.PostgresException server => server.SqlState == "53300"
+                || server.SqlState.StartsWith("08", StringComparison.Ordinal)
+                || server.SqlState.StartsWith("57P", StringComparison.Ordinal),
+            Npgsql.NpgsqlException => true,
+            MySql.Data.MySqlClient.MySqlException server => server.Number
+                is 0
+                    or 1040
+                    or 1042
+                    or 1053,
+            _ => IsDatabaseOutage(error.InnerException),
+        };
 }

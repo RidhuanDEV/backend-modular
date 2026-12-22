@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"regexp"
+	"runtime/debug"
 	"strings"
 	"time"
 
@@ -61,6 +62,10 @@ func (w *statusWriter) WriteHeader(status int) {
 	}
 	w.status = status
 	w.wrote = true
+	if status == http.StatusUnauthorized {
+		// RFC 9110 requires a challenge on every 401.
+		w.Header().Set("WWW-Authenticate", "Bearer")
+	}
 	w.ResponseWriter.WriteHeader(status)
 }
 func (w *statusWriter) Write(data []byte) (int, error) {
@@ -257,7 +262,7 @@ func (s *Server) middleware(next http.Handler) http.Handler {
 		}
 		defer func() {
 			if recovered := recover(); recovered != nil {
-				s.Logger.Error("panic recovered", "error", recovered, "requestId", id)
+				s.Logger.Error("panic recovered", "error", recovered, "requestId", id, "stack", string(debug.Stack()))
 				writeError(tracked, internal())
 			}
 			operation := tracked.endpointID

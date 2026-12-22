@@ -15,6 +15,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `GET /api/auth/me` returns the caller's permission names.
 - An access cache for user status and role permissions in all eight backends, with the `redis` feature. Entries last at most 60 seconds (`ACCESS_CACHE_TTL_SECONDS`, ASP.NET Core `Cache__AccessTtlSeconds`) and are cleared when access changes. Endpoints marked live always read the database.
 - Architecture, API and database guides for each backend, and language rules in each `AGENTS.md`.
+- Rust serves its OpenAPI document at `/docs` and `/docs/openapi.json`. Like the other backends, it hides both in production unless `DOCS_ENABLED=true`.
+- Every operation in every OpenAPI document has a summary, and lists 503 when it needs the database.
 
 ### Changed
 
@@ -32,6 +34,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Laravel answered 500 to an empty `page`. Spring Boot answered 503 to a very large one.
 - Express and ASP.NET Core could stall for seconds when Redis was unreachable. Reads now fall back to the database at once.
 - FastAPI no longer breaks a database connection when someone closes the page while the notification stream is reading.
+- Express, NestJS, Go, ASP.NET Core and Laravel answered 500 while the database was down, and Spring Boot did so at login. All of them now answer 503.
+- Every 401 carries the `WWW-Authenticate` header that HTTP requires.
+- Refused requests carry `X-Request-ID` in Express, Spring Boot and Laravel too, also for broken bodies, missing tokens and unknown routes.
+- Go logs the cause of every server error. FastAPI logs the line that failed. Rust adds the request ID to its log lines and answers 500 instead of dropping the connection when a handler panics.
+- Spring Boot reported some of its own bugs as "Malformed request" (400). They are now logged and answered with 500.
+- FastAPI answered 400 to a body over the limit. Spring Boot and Laravel did not limit JSON bodies that announce their size. All now answer 413.
+
+### Security
+
+- mysql2 3.26.1 in Express and NestJS (GHSA-f763-mv98-7rv9), Tomcat 11.0.29 in Spring Boot (GHSA-hjgg-fgrg-v37h) and league/commonmark 2.11.1 in Laravel (GHSA-3jp3-hwvj-8g9p).
 
 ## [2.0.0] - 2026-12-14
 

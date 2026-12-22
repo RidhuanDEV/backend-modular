@@ -11,7 +11,10 @@ process.env.CACHE_ENABLED = "false";
 process.env.RATE_LIMIT_STORE = "memory";
 
 function captureResponse() {
-  const response = { statusCode: 200, body: undefined };
+  const response = { statusCode: 200, body: undefined, headers: {} };
+  response.setHeader = (name, value) => {
+    response.headers[name] = value;
+  };
   response.status = (code) => {
     response.statusCode = code;
     return response;
@@ -90,6 +93,28 @@ test("expected client failures are not reported as 500", async () => {
   const unexpected = captureResponse();
   errorMiddleware(new Error("boom"), request, unexpected, () => {});
   assert.equal(unexpected.statusCode, 500);
+
+  const outage = captureResponse();
+  errorMiddleware(
+    new Prisma.PrismaClientKnownRequestError("Can't reach database server", {
+      code: "P1001",
+      clientVersion: "test",
+    }),
+    request,
+    outage,
+    () => {},
+  );
+  assert.equal(outage.statusCode, 503);
+  assert.deepEqual(outage.body, {
+    success: false,
+    message: "Service unavailable",
+    errors: [],
+  });
+
+  const { HttpError } = await import("../dist/core/errors/http-error.js");
+  const unauthorized = captureResponse();
+  errorMiddleware(HttpError.unauthorized(), request, unauthorized, () => {});
+  assert.equal(unauthorized.headers["WWW-Authenticate"], "Bearer");
 });
 
 // @feature:auth:start

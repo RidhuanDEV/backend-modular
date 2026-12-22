@@ -1,4 +1,5 @@
 import type {
+  ContentObject,
   OpenAPIObject,
   OperationObject,
   ParameterObject,
@@ -47,6 +48,41 @@ const endpointErrors: Partial<Record<EndpointId, Record<number, string>>> = {
   "notification.stream": {
     400: "Unknown or foreign Last-Event-ID cursor",
     429: "Too many open notification streams",
+  },
+  // @feature:notifications:end
+};
+
+const statusResponse = {
+  "application/json": {
+    schema: {
+      type: "object",
+      required: ["success", "data"],
+      properties: {
+        success: { type: "boolean", enum: [true] },
+        data: {
+          type: "object",
+          required: ["status"],
+          properties: { status: { type: "string" } },
+        },
+      },
+    },
+  },
+};
+const documentResponse = {
+  "application/json": { schema: { type: "object" } },
+};
+
+// Success bodies the Swagger plugin cannot read from the handler's return type.
+const successContent: Partial<Record<EndpointId, ContentObject>> = {
+  "health.get": statusResponse,
+  "live.get": statusResponse,
+  "ready.get": statusResponse,
+  "docs.ui": { "text/html": { schema: { type: "string" } } },
+  "docs.spec": documentResponse,
+  "docs.moduleSpec": documentResponse,
+  // @feature:notifications:start
+  "notification.stream": {
+    "text/event-stream": { schema: { type: "string" } },
   },
   // @feature:notifications:end
 };
@@ -101,8 +137,8 @@ function documentRefreshCookie(
 /**
  * Error responses derived from what the request pipeline actually enforces:
  * ValidationPipe/body parser, AccessGuard authentication and permissions, path
- * lookups, write conflicts (Prisma P2002/P2003), body limits, rate limiting
- * and the generic 500 filter.
+ * lookups, write conflicts (Prisma P2002/P2003), body limits, rate limiting,
+ * database outages and the generic 500 filter.
  */
 function errorResponses(
   id: EndpointId,
@@ -133,6 +169,8 @@ function errorResponses(
   if (hasBody) codes.set(413, "Request body too large");
   codes.set(429, "Rate limit exceeded");
   codes.set(500, "Unexpected server error");
+  if (definition.module !== "system" && definition.module !== "docs")
+    codes.set(503, "Database unavailable");
   for (const [code, description] of Object.entries(endpointErrors[id] ?? {}))
     codes.set(Number(code), description);
   return Object.fromEntries(
@@ -192,6 +230,10 @@ export function documentContract(document: OpenAPIObject): void {
       if (refreshCookieOperations.has(operation.operationId))
         documentRefreshCookie(operation.operationId, operation);
       // @feature:auth:end
+      const content = successContent[operation.operationId];
+      const succeeded = operation.responses["200"];
+      if (content && succeeded && !("$ref" in succeeded))
+        succeeded.content = content;
       operation.responses = {
         ...operation.responses,
         ...errorResponses(

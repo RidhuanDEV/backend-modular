@@ -263,8 +263,11 @@ test("expected Prisma and body-parser failures are not reported as 500", async (
   const { ExecutionContextHost } =
     await import("@nestjs/core/helpers/execution-context-host");
   const { Prisma } = await import("../generated/prisma/client");
-  const captured: { status?: number } = {};
+  const captured: { status?: number; challenge?: string } = {};
   const response = {
+    setHeader(name: string, value: string) {
+      if (name === "WWW-Authenticate") captured.challenge = value;
+    },
     status(code: number) {
       captured.status = code;
       return this;
@@ -291,6 +294,18 @@ test("expected Prisma and body-parser failures are not reported as 500", async (
     host,
   );
   assert.equal(captured.status, 400);
+  filter.catch(
+    new Prisma.PrismaClientKnownRequestError("Can't reach database server", {
+      code: "P1001",
+      clientVersion: "test",
+    }),
+    host,
+  );
+  assert.equal(captured.status, 503);
+  const { UnauthorizedException } = await import("@nestjs/common");
+  filter.catch(new UnauthorizedException(), host);
+  assert.equal(captured.status, 401);
+  assert.equal(captured.challenge, "Bearer");
 });
 
 test("unexpected failures log the stack server-side without exposing it", async () => {

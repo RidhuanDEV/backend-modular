@@ -19,6 +19,7 @@ public sealed class AuthController(
     [
         HttpPost("register"),
         Endpoint(EndpointId.AuthRegister),
+        EndpointSummary("Register account"),
         ProducesResponseType<Success<AuthUserResult>>(201)
     ]
     public async Task<ActionResult<Success<AuthUserResult>>> Register(
@@ -35,6 +36,7 @@ public sealed class AuthController(
     [
         HttpPost("login"),
         Endpoint(EndpointId.AuthLogin),
+        EndpointSummary("Login"),
         ProducesResponseType<Success<AuthTokensResult>>(200)
     ]
     public async Task<ActionResult<Success<AuthTokensResult>>> Login(
@@ -53,6 +55,7 @@ public sealed class AuthController(
     [
         HttpPost("refresh"),
         Endpoint(EndpointId.AuthRefresh),
+        EndpointSummary("Rotate refresh token"),
         ProducesResponseType<Success<AuthTokensResult>>(200)
     ]
     public async Task<ActionResult<Success<AuthTokensResult>>> Refresh(
@@ -72,7 +75,12 @@ public sealed class AuthController(
             )
         );
 
-    [HttpPost("logout"), Endpoint(EndpointId.AuthLogout), ProducesResponseType(204)]
+    [
+        HttpPost("logout"),
+        Endpoint(EndpointId.AuthLogout),
+        EndpointSummary("Revoke refresh family"),
+        ProducesResponseType(204)
+    ]
     public async Task<IActionResult> Logout(RefreshTokenRequest input, CancellationToken ct)
     {
         await service.LogoutAsync(cookies.Token(Request, input.RefreshToken), Context, ct);
@@ -83,6 +91,7 @@ public sealed class AuthController(
     [
         HttpGet("me"),
         Endpoint(EndpointId.AuthMe),
+        EndpointSummary("Current user"),
         ProducesResponseType<Success<CurrentUserResult>>(200)
     ]
     public async Task<ActionResult<Success<CurrentUserResult>>> Me(CancellationToken ct) =>

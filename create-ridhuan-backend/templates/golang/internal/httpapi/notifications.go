@@ -101,7 +101,7 @@ func (s *Server) mountNotifications() {
 			return nil, badRequest("Invalid notification cursor")
 		}
 		if err != nil {
-			return nil, apiError(err)
+			return nil, s.failure(ctx, err)
 		}
 		// @feature:audit:start
 		s.Audit.Read(ctx, s.policy(ctx, "notification.list"), actor, "")
@@ -134,7 +134,7 @@ func (s *Server) mountNotifications() {
 			return nil, badRequest("Invalid notification cursor")
 		}
 		if err != nil {
-			return nil, apiError(err)
+			return nil, s.failure(ctx, err)
 		}
 		unreadOnly := !has
 		if status := s.sse.acquire(actor.ID); status != 0 {

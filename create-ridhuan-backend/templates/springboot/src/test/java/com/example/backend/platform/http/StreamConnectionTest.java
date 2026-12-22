@@ -8,6 +8,7 @@ import java.io.EOFException;
 import java.util.Set;
 import java.util.concurrent.locks.ReentrantLock;
 import org.apache.tomcat.util.net.NioEndpoint;
+import org.apache.tomcat.util.net.SocketBufferHandler;
 import org.junit.jupiter.api.Test;
 
 class StreamConnectionTest {
@@ -23,10 +24,23 @@ class StreamConnectionTest {
   }
 
   @Test
+  void eofReportedAsReadyWithoutBytesEndsStream() throws Exception {
+    var socket = mock(NioEndpoint.NioSocketWrapper.class);
+    when(socket.getLock()).thenReturn(new ReentrantLock());
+    when(socket.isReadyForRead()).thenReturn(true);
+    when(socket.getSocketBufferHandler()).thenReturn(new SocketBufferHandler(16, 16, false));
+    assertFalse(new StreamConnection(socket).active());
+  }
+
+  @Test
   void idleAndBufferedInputRemainAliveWithoutConsumingBytes() throws Exception {
     var socket = mock(NioEndpoint.NioSocketWrapper.class);
     when(socket.getLock()).thenReturn(new ReentrantLock());
     when(socket.isReadyForRead()).thenReturn(false, true);
+    var buffers = new SocketBufferHandler(16, 16, false);
+    buffers.configureReadBufferForWrite();
+    buffers.getReadBuffer().put((byte) 1);
+    when(socket.getSocketBufferHandler()).thenReturn(buffers);
     var connection = new StreamConnection(socket);
     assertTrue(connection.active());
     assertTrue(connection.active());

@@ -26,6 +26,7 @@ public sealed class RolesController(
     [
         HttpGet,
         Endpoint(EndpointId.RoleList),
+        EndpointSummary("List roles"),
         ProducesResponseType<Success<IReadOnlyList<RoleResult>>>(200)
     ]
     public async Task<ActionResult<Success<IReadOnlyList<RoleResult>>>> List(CancellationToken ct)
@@ -47,7 +48,12 @@ public sealed class RolesController(
         return Ok(new Success<IReadOnlyList<RoleResult>>(await service.RolesAsync(ct)));
     }
 
-    [HttpGet("{id}"), Endpoint(EndpointId.RoleGet), ProducesResponseType<Success<RoleResult>>(200)]
+    [
+        HttpGet("{id}"),
+        Endpoint(EndpointId.RoleGet),
+        EndpointSummary("Get role"),
+        ProducesResponseType<Success<RoleResult>>(200)
+    ]
     public async Task<ActionResult<Success<RoleResult>>> Get(Guid id, CancellationToken ct)
     {
         // @feature:redis:start
@@ -67,7 +73,12 @@ public sealed class RolesController(
         return Ok(new Success<RoleResult>(await service.RoleAsync(id, ct)));
     }
 
-    [HttpPost, Endpoint(EndpointId.RoleCreate), ProducesResponseType<Success<RoleResult>>(201)]
+    [
+        HttpPost,
+        Endpoint(EndpointId.RoleCreate),
+        EndpointSummary("Create role"),
+        ProducesResponseType<Success<RoleResult>>(201)
+    ]
     public async Task<ActionResult<Success<RoleResult>>> Create(
         CreateRoleRequest input,
         CancellationToken ct
@@ -80,6 +91,7 @@ public sealed class RolesController(
     [
         HttpPatch("{id}"),
         Endpoint(EndpointId.RoleUpdate),
+        EndpointSummary("Update role"),
         ProducesResponseType<Success<RoleResult>>(200)
     ]
     public async Task<ActionResult<Success<RoleResult>>> Update(
@@ -88,7 +100,12 @@ public sealed class RolesController(
         CancellationToken ct
     ) => Ok(new Success<RoleResult>(await service.UpdateRoleAsync(id, input.Name, Context, ct)));
 
-    [HttpDelete("{id}"), Endpoint(EndpointId.RoleDelete), ProducesResponseType(204)]
+    [
+        HttpDelete("{id}"),
+        Endpoint(EndpointId.RoleDelete),
+        EndpointSummary("Delete role"),
+        ProducesResponseType(204)
+    ]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
         await service.DeleteRoleAsync(id, Context, ct);
@@ -98,6 +115,7 @@ public sealed class RolesController(
     [
         HttpPost("{id}/permissions"),
         Endpoint(EndpointId.RoleAssignPermissions),
+        EndpointSummary("Assign permissions"),
         ProducesResponseType<Success<RoleResult>>(200)
     ]
     public async Task<ActionResult<Success<RoleResult>>> Assign(

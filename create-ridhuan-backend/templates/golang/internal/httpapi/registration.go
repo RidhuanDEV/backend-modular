@@ -121,7 +121,7 @@ func (s *Server) enforce(ep Endpoint) func(huma.Context, func(huma.Context)) {
 			var err error
 			claims, err = s.Auth.VerifyAccessToken(ctx.Header("Authorization"))
 			if err != nil {
-				writeError(w, err)
+				writeError(w, s.failure(ctx.Context(), err))
 				return
 			}
 		}
@@ -151,11 +151,11 @@ func (s *Server) enforce(ep Endpoint) func(huma.Context, func(huma.Context)) {
 			var err error
 			actor, err = s.loadActor(ctx.Context(), ep, claims)
 			if err != nil {
-				writeError(w, err)
+				writeError(w, s.failure(ctx.Context(), err))
 				return
 			}
 			if err = s.authorize(ctx.Context(), ep, actor); err != nil {
-				writeError(w, err)
+				writeError(w, s.failure(ctx.Context(), err))
 				return
 			}
 			if tracked, ok := w.(*statusWriter); ok {
@@ -219,7 +219,7 @@ func register[I, T any](s *Server, id EndpointID, handler func(context.Context, 
 		// @feature:redis:end
 		result, err := handler(ctx, input, actor)
 		if err != nil {
-			return nil, apiError(err)
+			return nil, s.failure(ctx, err)
 		}
 		// @feature:redis:start
 		// @feature:auth:start
@@ -289,7 +289,7 @@ func raw[I any](s *Server, id EndpointID, handler func(context.Context, *I) (*ra
 	huma.Register(s.Docs, s.operation(id), func(ctx context.Context, input *I) (*rawOutput, error) {
 		out, err := handler(ctx, input)
 		if err != nil {
-			return nil, apiError(err)
+			return nil, s.failure(ctx, err)
 		}
 		// @feature:audit:start
 		s.Audit.Read(ctx, s.policy(ctx, id), nil, "")
@@ -321,8 +321,8 @@ func (s *Server) documentErrors() {
 			allowed[409] = write
 			allowed[413] = op.RequestBody != nil
 			allowed[429] = ep.ID != "health.get" && ep.ID != "live.get" && ep.ID != "ready.get"
-			// Readiness, an unavailable auth rate store, or disabled uploads.
-			allowed[503] = ep.ID == "ready.get" || ep.Rate == RateAuth || ep.ID == "upload.create"
+			// Database outage, an unavailable auth rate store, or disabled uploads.
+			allowed[503] = ep.ID == "ready.get" || (ep.Module != "system" && ep.Module != "docs")
 			for code := range op.Responses {
 				status, err := strconv.Atoi(code)
 				if err == nil && status >= 400 && !allowed[status] {

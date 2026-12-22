@@ -148,6 +148,7 @@ public class SecurityConfiguration {
                     .authenticationEntryPoint(
                         (r, s, e) -> {
                           s.setStatus(401);
+                          s.setHeader("WWW-Authenticate", "Bearer");
                           s.setContentType("application/json");
                           mapper.writeValue(s.getOutputStream(), Api.Failure.of("Unauthorized"));
                         }))

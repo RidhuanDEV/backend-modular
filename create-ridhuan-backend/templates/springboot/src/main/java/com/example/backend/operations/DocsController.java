@@ -2,6 +2,7 @@ package com.example.backend.operations;
 
 import com.example.backend.platform.endpoint.*;
 import com.example.backend.platform.http.ApiException;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.Paths;
 import java.util.Locale;
@@ -36,6 +37,7 @@ public class DocsController {
   }
 
   @GetMapping("/docs/specs/{module}.json")
+  @Operation(summary = "Module specification")
   @EndpointPolicy(EndpointId.DOCS_MODULE_SPEC)
   public OpenAPI module(
       @PathVariable String module, jakarta.servlet.http.HttpServletRequest request)

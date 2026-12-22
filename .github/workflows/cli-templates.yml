@@ -91,7 +91,7 @@ jobs:
       - name: Verify bundled templates match submodules
         run: test -z "$(git status --porcelain -- templates/)" || (echo "Bundled templates drifted from submodules; run npm run prepare:templates." && git status --short -- templates/ && exit 1)
       - run: npm run build
-      - run: node --test scripts/test-framework-catalog.mjs scripts/test-quality-matrix.mjs scripts/test-release-gate.mjs scripts/test-verify-published.mjs scripts/test-preflight-runtime.mjs scripts/test-frontend-contract.mjs scripts/test-frontend-scaffold.mjs scripts/test-install-retry.mjs scripts/test-stop-child.mjs
+      - run: node --test scripts/test-framework-catalog.mjs scripts/test-quality-matrix.mjs scripts/test-release-gate.mjs scripts/test-verify-published.mjs scripts/test-preflight-runtime.mjs scripts/test-frontend-contract.mjs scripts/test-frontend-scaffold.mjs scripts/test-install-retry.mjs scripts/test-stop-child.mjs scripts/test-api-contract.mjs
       - run: python3 -B scripts/test_runtime_diagnostics.py
       - name: Generate consumer and Compose matrices
         id: catalog
@@ -507,7 +507,7 @@ jobs:
           export POSTGRES_PASSWORD="$(openssl rand -hex 32)"
           export JWT_SECRET="$(openssl rand -hex 32)"
           export ADMIN_EMAIL=admin@example.test ADMIN_PASSWORD="$(openssl rand -hex 24)"
-          export CONTRACT_EMAIL="$ADMIN_EMAIL" CONTRACT_PASSWORD="$ADMIN_PASSWORD" RATE_LIMIT_MAX=100000
+          export CONTRACT_EMAIL="$ADMIN_EMAIL" CONTRACT_PASSWORD="$ADMIN_PASSWORD" RATE_LIMIT_MAX=100000 DOCS_ENABLED=true
           checks="$GITHUB_WORKSPACE/source/create-ridhuan-backend/scripts"
           for db in postgresql mysql; do
             node node_modules/create-ridhuan-backend/dist/bin/index.js "stack-$db" -t rust --database "$db" --mode docker --preset full --deployment api-worker
@@ -543,6 +543,7 @@ jobs:
               docker compose --profile seed run --rm seed
               node "$checks/frontend-contract.mjs" rust http://127.0.0.1:8080
               node "$checks/strict-validation.mjs" rust http://127.0.0.1:8080
+              node "$checks/api-contract.mjs" rust http://127.0.0.1:8080
               docker compose --profile background ps --status running --services | grep -Fx worker
               docker compose run --rm --no-deps api recover-uploads
             )

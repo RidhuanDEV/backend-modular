@@ -10,6 +10,7 @@ from pydantic import SecretStr, ValidationError
 
 from app.api.registry import REGISTRY, EndpointId
 from app.core.clock import in_zone
+from app.core.errors import ApiError
 from app.core.event_loop import run
 from app.core.settings import Settings
 from app.main import create_app
@@ -349,6 +350,33 @@ def test_unmatched_requests_keep_the_envelope() -> None:
     assert wrong.headers["allow"] == "GET"
 
 
+def test_refused_requests_state_the_reason() -> None:
+    app = create_app(settings())
+
+    @app.post("/body-fixture")
+    async def body(value: dict[str, str]) -> None:
+        del value
+
+    async def call() -> tuple[httpx.Response, httpx.Response]:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://fixture"
+        ) as client:
+            return (
+                await client.post("/body-fixture", json={"value": "x" * 1_100_000}),
+                await client.get("/unauthorized-fixture"),
+            )
+
+    @app.get("/unauthorized-fixture")
+    async def unauthorized() -> None:
+        raise ApiError(401, "Authentication required")
+
+    large, refused = asyncio.run(call())
+    assert large.status_code == 413
+    assert large.json() == {"success": False, "message": "Request body exceeds limit"}
+    assert refused.status_code == 401
+    assert refused.headers["www-authenticate"] == "Bearer"
+
+
 def test_unexpected_errors_keep_the_envelope(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -382,6 +410,7 @@ def test_unexpected_errors_keep_the_envelope(
         and entry.get("message") == "Unhandled application error"
         and entry.get("request_id") == "11111111-1111-4111-8111-111111111111"
         and entry.get("error_type") == "RuntimeError"
+        and str(entry.get("origin")).endswith(" boom")
         for entry in entries
     )
 

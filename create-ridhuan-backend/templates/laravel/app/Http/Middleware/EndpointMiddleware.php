@@ -18,13 +18,12 @@ use App\Support\Audit\Audit;
 use App\Support\Config\Settings;
 use App\Support\Endpoint\EndpointRegistry;
 use App\Support\Http\ApiException;
+use App\Support\Http\ErrorStatus;
 use App\Support\Http\SecurityHeaders;
 // @feature:otel:start
 use App\Support\Observability\Telemetry;
 // @feature:otel:end
 use Closure;
-use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
 // @feature:redis:start
 use Illuminate\Http\JsonResponse;
 // @feature:redis:end
@@ -37,13 +36,14 @@ use Illuminate\Support\Facades\Gate;
 // @feature:rbac:end
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
 final class EndpointMiddleware
 {
+    /** JSON only. Uploads follow their own limit. */
+    private const MAX_BODY_BYTES = 1024 * 1024;
+
     // prettier-ignore
     public function __construct(
         private readonly EndpointRegistry $registry,
@@ -128,6 +128,16 @@ final class EndpointMiddleware
                     );
                 }
                 // @feature:auth:end
+            }
+            if (
+                (int) $request->header('Content-Length', '0') >
+                    self::MAX_BODY_BYTES &&
+                !str_starts_with(
+                    strtolower((string) $request->header('Content-Type', '')),
+                    'multipart/',
+                )
+            ) {
+                throw new ApiException(413, 'Request body too large');
             }
             auth()->forgetGuards();
             $actorId = null;
@@ -279,15 +289,7 @@ final class EndpointMiddleware
 
             return $response;
         } catch (Throwable $error) {
-            $status = match (true) {
-                $error instanceof ApiException => $error->status,
-                $error instanceof ValidationException => 422,
-                $error instanceof AuthorizationException => 403,
-                $error instanceof ModelNotFoundException => 404,
-                $error instanceof HttpExceptionInterface
-                    => $error->getStatusCode(),
-                default => 500,
-            };
+            $status = ErrorStatus::of($error);
             throw $error;
         } finally {
             // @feature:otel:start

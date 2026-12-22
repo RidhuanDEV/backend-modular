@@ -4,6 +4,7 @@ import com.example.backend.platform.endpoint.*;
 import com.example.backend.platform.http.Api;
 import com.example.backend.platform.security.Access;
 import com.example.backend.users.UserDto;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -24,12 +25,14 @@ public class AuthController {
 
   @PostMapping("/register")
   @ResponseStatus(org.springframework.http.HttpStatus.CREATED)
+  @Operation(summary = "Register account")
   @EndpointPolicy(EndpointId.AUTH_REGISTER)
   public Api.Success<UserDto.Safe> register(@Valid @RequestBody AuthDto.Register input) {
     return Api.Success.of(service.register(input));
   }
 
   @PostMapping("/login")
+  @Operation(summary = "Login")
   @EndpointPolicy(EndpointId.AUTH_LOGIN)
   public Api.Success<AuthDto.TokenResponse> login(
       @Valid @RequestBody AuthDto.Login input, HttpServletResponse response) {
@@ -37,6 +40,7 @@ public class AuthController {
   }
 
   @PostMapping("/refresh")
+  @Operation(summary = "Rotate refresh token")
   @EndpointPolicy(EndpointId.AUTH_REFRESH)
   public Api.Success<AuthDto.TokenResponse> refresh(
       @Valid @RequestBody AuthDto.RefreshRequest input,
@@ -48,6 +52,7 @@ public class AuthController {
 
   @PostMapping("/logout")
   @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+  @Operation(summary = "Revoke refresh family")
   @EndpointPolicy(EndpointId.AUTH_LOGOUT)
   public void logout(
       @Valid @RequestBody AuthDto.RefreshRequest input,
@@ -58,6 +63,7 @@ public class AuthController {
   }
 
   @GetMapping("/me")
+  @Operation(summary = "Current user")
   @EndpointPolicy(EndpointId.AUTH_ME)
   public Api.Success<UserDto.Current> me() {
     var user = access.active(access.actor());

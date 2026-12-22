@@ -31,6 +31,7 @@ use Carbon\CarbonImmutable;
 use Firebase\JWT\JWT;
 // @feature:auth:end
 use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 // @feature:auth:start
@@ -120,6 +121,69 @@ final class BoundaryTest extends TestCase
                 flags: JSON_THROW_ON_ERROR,
             ),
         );
+    }
+
+    public function test_a_database_outage_is_unavailable_and_a_query_bug_is_not(): void
+    {
+        $handler = app(ExceptionHandler::class);
+        $render = static fn(
+            string $message,
+            int|string $code,
+        ) => $handler->render(
+            Request::create('/api/users'),
+            new QueryException(
+                'pgsql',
+                'SELECT private_column FROM private_table',
+                [],
+                self::databaseError($message, $code),
+            ),
+        );
+        foreach (
+            [
+                ['connection refused', '08006'],
+                ['terminating connection', '57P01'],
+                ['Too many connections', 1040],
+                ['server closed the connection unexpectedly', 'HY000'],
+            ]
+            as [$message, $code]
+        ) {
+            $response = $render($message, $code);
+            self::assertSame(503, $response->getStatusCode(), $message);
+            self::assertStringNotContainsString(
+                'private',
+                (string) $response->getContent(),
+            );
+        }
+        $bug = $render('undefined column', '42703');
+        self::assertSame(500, $bug->getStatusCode());
+        self::assertStringNotContainsString(
+            'private',
+            (string) $bug->getContent(),
+        );
+        self::assertNotNull($bug->headers->get('X-Request-ID'));
+    }
+
+    public function test_unauthorized_responses_carry_a_challenge(): void
+    {
+        $response = app(ExceptionHandler::class)->render(
+            Request::create('/api/users'),
+            new ApiException(401, 'Authentication required'),
+        );
+        self::assertSame('Bearer', $response->headers->get('WWW-Authenticate'));
+    }
+
+    /** PDO sets SQLSTATE text as the code, which the constructor does not accept. */
+    private static function databaseError(
+        string $message,
+        int|string $code,
+    ): \PDOException {
+        $error = new \PDOException($message);
+        new \ReflectionProperty(\Exception::class, 'code')->setValue(
+            $error,
+            $code,
+        );
+
+        return $error;
     }
 
     public function test_generator_invalid_concern_is_a_real_nonzero_exit_and_preserves_registry(): void

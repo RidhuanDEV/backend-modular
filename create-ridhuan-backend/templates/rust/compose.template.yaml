@@ -62,6 +62,7 @@ services:
       <<: *connection
       APP_BIND: 0.0.0.0
       APP_ENV: production
+      DOCS_ENABLED: "${DOCS_ENABLED:-false}"
       # @feature:auth:start
       JWT_SECRET: "${JWT_SECRET:?required}"
       # @feature:auth:end

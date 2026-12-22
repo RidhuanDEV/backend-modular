@@ -1,12 +1,16 @@
 package fault
 
 import (
+	"context"
 	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"fmt"
 	"github.com/go-sql-driver/mysql"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
+	"io"
+	"net"
 	"regexp"
 	"strings"
 	"unicode/utf8"
@@ -34,6 +38,28 @@ type Error struct {
 func (e *Error) Error() string            { return e.Message }
 func (e *Error) Unwrap() error            { return e.Cause }
 func New(kind Kind, message string) error { return &Error{Kind: kind, Message: message} }
+
+// Unreachable reports whether err means the database is down, overloaded or too slow.
+// Retrying later can help, so callers answer 503 instead of 500.
+func Unreachable(err error) bool {
+	if errors.Is(err, context.Canceled) {
+		return false
+	}
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) {
+		return strings.HasPrefix(pg.Code, "08") || strings.HasPrefix(pg.Code, "57P") || pg.Code == "53300"
+	}
+	var my *mysql.MySQLError
+	if errors.As(err, &my) {
+		return my.Number == 1040 || my.Number == 1053
+	}
+	var connect *pgconn.ConnectError
+	var network net.Error
+	// SafeToRetry also covers a pooled connection that turned out to be closed.
+	return errors.As(err, &connect) || errors.As(err, &network) || pgconn.SafeToRetry(err) ||
+		errors.Is(err, driver.ErrBadConn) || errors.Is(err, mysql.ErrInvalidConn) ||
+		errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF)
+}
 func DB(err error) error {
 	if err == nil {
 		return nil
@@ -66,6 +92,9 @@ func DB(err error) error {
 		case "40001", "40P01":
 			return New(Duplicate, "Concurrent change; retry the request")
 		}
+	}
+	if Unreachable(err) {
+		return &Error{Kind: Unavailable, Message: "Service unavailable", Cause: err}
 	}
 	return &Error{Kind: Internal, Message: "Internal server error", Cause: err}
 }

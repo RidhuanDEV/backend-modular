@@ -26,6 +26,7 @@ public sealed class PermissionsController(
     [
         HttpGet,
         Endpoint(EndpointId.PermissionList),
+        EndpointSummary("List permissions"),
         ProducesResponseType<Success<IReadOnlyList<PermissionResult>>>(200)
     ]
     public async Task<ActionResult<Success<IReadOnlyList<PermissionResult>>>> List(
@@ -52,6 +53,7 @@ public sealed class PermissionsController(
     [
         HttpGet("{id}"),
         Endpoint(EndpointId.PermissionGet),
+        EndpointSummary("Get permission"),
         ProducesResponseType<Success<PermissionResult>>(200)
     ]
     public async Task<ActionResult<Success<PermissionResult>>> Get(Guid id, CancellationToken ct)
@@ -76,6 +78,7 @@ public sealed class PermissionsController(
     [
         HttpPost,
         Endpoint(EndpointId.PermissionCreate),
+        EndpointSummary("Create permission"),
         ProducesResponseType<Success<PermissionResult>>(201)
     ]
     public async Task<ActionResult<Success<PermissionResult>>> Create(
@@ -92,6 +95,7 @@ public sealed class PermissionsController(
     [
         HttpPatch("{id}"),
         Endpoint(EndpointId.PermissionUpdate),
+        EndpointSummary("Update permission"),
         ProducesResponseType<Success<PermissionResult>>(200)
     ]
     public async Task<ActionResult<Success<PermissionResult>>> Update(
@@ -105,7 +109,12 @@ public sealed class PermissionsController(
             )
         );
 
-    [HttpDelete("{id}"), Endpoint(EndpointId.PermissionDelete), ProducesResponseType(204)]
+    [
+        HttpDelete("{id}"),
+        Endpoint(EndpointId.PermissionDelete),
+        EndpointSummary("Delete permission"),
+        ProducesResponseType(204)
+    ]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
         await service.DeletePermissionAsync(id, Context, ct);
