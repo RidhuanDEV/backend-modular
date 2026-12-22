@@ -11,7 +11,7 @@ assert(["postgresql","mysql"].includes(database));
 const root=resolve(import.meta.dirname,".."),scratch=await mkdtemp(join(tmpdir(),"springboot-consumer-"));
 const project=join(scratch,"verified-java"),diagnostics=await mkdtemp(join(tmpdir(),"spring-consumer-logs-"));
  const results=[];
-function run(id,name,args,cwd=project){const result=command(name,args,cwd);const log=join(diagnostics,id+".log");writeFileSync(log,(result.stdout??"")+"\n"+(result.stderr??""));results.push({id,exitCode:result.status,error:result.error?.message,log});return result;}
+function run(id,name,args,cwd=project){console.log("START "+id);const result=command(name,args,cwd);const log=join(diagnostics,id+".log");writeFileSync(log,(result.stdout??"")+"\n"+(result.stderr??""));results.push({id,exitCode:result.status,error:result.error?.message,log});return result;}
 function requirePass(result){assert.equal(result.status,0,result.stderr||result.stdout);}
 try{
  let archive=process.env.CLI_TARBALL;
